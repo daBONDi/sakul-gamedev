@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+  <title>Kugelparkour</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; overflow: hidden; background: #8fd3ff; font-family: system-ui, sans-serif; color: #fff; user-select: none; touch-action: none; }
+    canvas { display: block; }
+    .kasten { background: rgba(20, 25, 50, 0.72); border-radius: 12px; padding: 8px 14px; }
+    #hud { position: fixed; top: 12px; left: 12px; font-size: 18px; line-height: 1.5; }
+    #hud b { color: #ffd166; }
+    #hilfe { position: fixed; top: 12px; right: 12px; font-size: 14px; line-height: 1.5; }
+    #meldung { position: fixed; left: 50%; top: 20%; transform: translateX(-50%); font-size: 30px; font-weight: bold; text-shadow: 0 2px 6px #000; pointer-events: none; transition: opacity 0.4s; opacity: 0; white-space: nowrap; }
+    #blitz { position: fixed; inset: 0; background: #ff3b30; opacity: 0; pointer-events: none; transition: opacity 0.35s; }
+    .overlay { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(15, 25, 60, 0.78); text-align: center; padding: 16px; overflow-y: auto; }
+    .versteckt { display: none !important; }
+    h1 { font-size: clamp(36px, 8vw, 64px); margin: 0 0 6px; color: #ffd166; text-shadow: 0 4px 0 #b5651d; }
+    h2 { font-size: 40px; margin: 0 0 10px; color: #ffd166; }
+    button { font: inherit; font-size: 20px; padding: 10px 22px; margin: 6px; border: none; border-radius: 12px; background: #ffd166; color: #3a2400; font-weight: bold; cursor: pointer; box-shadow: 0 4px 0 #b5851d; }
+    button:hover { filter: brightness(1.1); }
+    button:active { transform: translateY(3px); box-shadow: 0 1px 0 #b5851d; }
+    #levelListe { display: grid; grid-template-columns: repeat(4, 140px); gap: 10px; margin: 14px 0; }
+    @media (max-width: 640px) { #levelListe { grid-template-columns: repeat(2, 140px); } }
+    .lvl { margin: 0; padding: 10px 6px; font-size: 16px; line-height: 1.3; background: #4f8cff; color: #fff; box-shadow: 0 4px 0 #2a5bb5; }
+    .lvl small { display: block; font-size: 13px; font-weight: normal; opacity: 0.9; }
+    .lvl.zu { background: #555b70; box-shadow: 0 4px 0 #333; cursor: not-allowed; opacity: 0.7; }
+    .lvl.fertig { background: #2fb36b; box-shadow: 0 4px 0 #1b7a45; }
+    #farben { display: flex; gap: 10px; justify-content: center; margin: 6px 0; }
+    .farbe { width: 38px; height: 38px; border-radius: 50%; border: 4px solid transparent; cursor: pointer; padding: 0; margin: 0; box-shadow: none; }
+    .farbe.aktiv { border-color: #fff; }
+    .info { font-size: 15px; opacity: 0.9; line-height: 1.6; }
+    #gewinnText { font-size: 22px; line-height: 1.6; margin-bottom: 10px; }
+    /* Touch-Steuerung */
+    #stick { position: fixed; left: 24px; bottom: 24px; width: 130px; height: 130px; border-radius: 50%; background: rgba(255,255,255,0.18); border: 3px solid rgba(255,255,255,0.4); }
+    #knopf { position: absolute; left: 40px; top: 40px; width: 50px; height: 50px; border-radius: 50%; background: rgba(255,255,255,0.6); }
+    #sprungKnopf { position: fixed; right: 28px; bottom: 34px; width: 100px; height: 100px; border-radius: 50%; background: rgba(255,209,102,0.55); border: 3px solid rgba(255,255,255,0.6); font-size: 18px; font-weight: bold; display: flex; align-items: center; justify-content: center; }
+  </style>
+  <script type="importmap">
+    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
+  </script>
+</head>
+<body>
+  <div id="hud" class="kasten versteckt">
+    <div id="hudName">Level 1</div>
+    <div>⏱️ <b id="hudZeit">0.0</b> s</div>
+    <div>🪙 <b id="hudMuenzen">0/0</b></div>
+    <div>💀 <b id="hudTode">0</b></div>
+  </div>
+  <div id="hilfe" class="kasten versteckt">
+    WASD / Pfeile = rollen<br>
+    Leertaste = springen<br>
+    Maus ziehen / Q E = Kamera<br>
+    R = zum Checkpoint · Esc = Menü
+  </div>
+  <div id="meldung"></div>
+  <div id="blitz"></div>
+
+  <div id="stick" class="versteckt"><div id="knopf"></div></div>
+  <div id="sprungKnopf" class="versteckt">SPRUNG</div>
+
+  <div id="menu" class="overlay">
+    <h1>🟠 Kugelparkour</h1>
+    <div class="info">Roll deine Kugel über die Plattformen bis zum goldenen Ring!</div>
+    <div class="info" style="margin-top:10px">Deine Kugel-Farbe:</div>
+    <div id="farben"></div>
+    <div id="weiterBox" class="versteckt"><button id="weiterBtn">▶ Weiterspielen</button></div>
+    <div id="levelListe"></div>
+    <div class="info">
+      🧊 Eis = rutschig · 🟩 Grün = Trampolin · 🔥 Lava = nicht berühren · 🟥 Drehstäbe schubsen dich weg<br>
+      🚩 Fahnen sind Checkpoints · 🪙 Sammle alle Münzen!
+    </div>
+  </div>
+
+  <div id="gewinn" class="overlay versteckt">
+    <h2 id="gewinnTitel">🎉 Geschafft!</h2>
+    <div id="gewinnText"></div>
+    <div>
+      <button id="naechstesBtn">Nächstes Level ▶</button>
+      <button id="nochmalBtn">🔁 Nochmal</button>
+      <button id="menuBtn">🏠 Menü</button>
+    </div>
+  </div>
+
+<script type="module">
+import * as THREE from 'three';
+
+// ===================== Grundeinstellungen =====================
+const R = 0.5;            // Radius der Kugel
+const SCHWERKRAFT = 28;
+const SPRUNG = 10;
+const TRAMPOLIN = 18;
+const MAX_TEMPO = 9;
+const FARBEN = ['#ff8c1a', '#3a86ff', '#ff006e', '#38b000', '#8338ec', '#ffd60a'];
+
+// ===================== Speicherstand =====================
+let save = { frei: 1, beste: {}, muenzen: {}, farbe: 0 };
+try { const s = JSON.parse(localStorage.getItem('kugelparkour-v1')); if (s) save = Object.assign(save, s); } catch (e) {}
+function speichern() { try { localStorage.setItem('kugelparkour-v1', JSON.stringify(save)); } catch (e) {} }
+
+// ===================== Three.js Szene =====================
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x8fd3ff);
+scene.fog = new THREE.Fog(0x8fd3ff, 45, 150);
+const camera = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, 0.1, 400);
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x6080a0, 1.3));
+const sonne = new THREE.DirectionalLight(0xffffff, 2.2);
+sonne.castShadow = true;
+sonne.shadow.mapSize.set(2048, 2048);
+Object.assign(sonne.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 120 });
+sonne.shadow.bias = -0.0005;
+scene.add(sonne, sonne.target);
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+// ----- Texturen -----
+function canvasTex(w, h, malen) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  malen(c.getContext('2d'));
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+const kachelTex = canvasTex(64, 64, g => {
+  g.fillStyle = '#ffffff'; g.fillRect(0, 0, 64, 64);
+  g.fillStyle = '#e4e4e4'; g.fillRect(0, 0, 32, 32); g.fillRect(32, 32, 32, 32);
+  g.strokeStyle = 'rgba(0,0,0,0.18)'; g.lineWidth = 2; g.strokeRect(1, 1, 62, 62);
+});
+const lavaTex = canvasTex(128, 128, g => {
+  g.fillStyle = '#ff5a00'; g.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 40; i++) {
+    g.fillStyle = Math.random() < 0.5 ? '#ffb000' : '#d62800';
+    g.beginPath(); g.arc(Math.random() * 128, Math.random() * 128, 4 + Math.random() * 12, 0, 7); g.fill();
+  }
+});
+const streifenTex = canvasTex(64, 16, g => {
+  for (let i = 0; i < 4; i++) { g.fillStyle = i % 2 ? '#ffffff' : '#ff2d55'; g.fillRect(i * 16, 0, 16, 16); }
+});
+const trampTex = canvasTex(64, 64, g => {
+  g.fillStyle = '#3ddc5a'; g.fillRect(0, 0, 64, 64);
+  g.strokeStyle = '#b6ffbf'; g.lineWidth = 5;
+  g.beginPath(); g.arc(32, 32, 20, 0, 7); g.stroke();
+  g.beginPath(); g.arc(32, 32, 8, 0, 7); g.stroke();
+});
+trampTex.wrapS = trampTex.wrapT = THREE.ClampToEdgeWrapping;
+
+// Box mit Kacheln, die nicht verzerrt werden (1 Kachel = 2 Einheiten)
+function boxGeo(w, h, d, kachel = 2) {
+  const g = new THREE.BoxGeometry(w, h, d);
+  const uv = g.attributes.uv;
+  const masse = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
+  for (let f = 0; f < 6; f++) for (let i = 0; i < 4; i++) {
+    const k = f * 4 + i;
+    uv.setXY(k, uv.getX(k) * masse[f][0] / kachel, uv.getY(k) * masse[f][1] / kachel);
+  }
+  return g;
+}
+
+// ----- Wolken (Deko) -----
+const wolkenMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+for (let i = 0; i < 40; i++) {
+  const w = new THREE.Group();
+  const n = 3 + Math.floor(Math.random() * 3);
+  for (let j = 0; j < n; j++) {
+    const k = new THREE.Mesh(new THREE.SphereGeometry(2 + Math.random() * 2, 10, 8), wolkenMat);
+    k.position.set(j * 2.5, Math.random(), Math.random() * 1.5);
+    w.add(k);
+  }
+  const winkel = Math.random() * Math.PI * 2, abst = 40 + Math.random() * 60;
+  w.position.set(10 + Math.cos(winkel) * abst, -25 + Math.random() * 60, -35 + Math.sin(winkel) * abst);
+  scene.add(w);
+}
+
+// ===================== Kugel =====================
+let kugelMat = new THREE.MeshStandardMaterial({ roughness: 0.35 });
+function kugelFarbe(nr) {
+  const farbe = FARBEN[nr];
+  kugelMat.map = canvasTex(256, 128, g => {
+    for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#ffffff' : farbe; g.fillRect(i * 32, 0, 32, 128); }
+    g.fillStyle = farbe; g.fillRect(0, 0, 256, 14); g.fillRect(0, 114, 256, 14);
+  });
+  kugelMat.needsUpdate = true;
+}
+kugelFarbe(save.farbe);
+const kugel = new THREE.Mesh(new THREE.SphereGeometry(R, 32, 20), kugelMat);
+kugel.castShadow = true;
+scene.add(kugel);
+
+const pos = new THREE.Vector3(), vel = new THREE.Vector3();
+const letztePos = new THREE.Vector3();
+
+// ===================== Level-Bausteine =====================
+const levelGruppe = new THREE.Group();
+scene.add(levelGruppe);
+let solids = [], muenzen = [], checkpoints = [], ziel = null, startPunkt = new THREE.Vector3();
+let tiefsterPunkt = 0, levelFarbe = 0x4f8cff;
+
+function matFuer(typ, bewegt) {
+  if (typ === 'eis') return new THREE.MeshStandardMaterial({ color: 0xc8f2ff, map: kachelTex, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.85 });
+  if (typ === 'trampolin') return new THREE.MeshStandardMaterial({ color: 0xffffff, map: trampTex, emissive: 0x115522, roughness: 0.6 });
+  if (typ === 'lava') return new THREE.MeshStandardMaterial({ color: 0xffffff, map: lavaTex, emissive: 0xff3300, emissiveIntensity: 0.7 });
+  if (typ === 'dreher') return new THREE.MeshStandardMaterial({ color: 0xffffff, map: streifenTex, roughness: 0.5 });
+  return new THREE.MeshStandardMaterial({ color: bewegt ? 0xb388ff : levelFarbe, map: kachelTex, roughness: 0.8 });
+}
+
+// x, oben (= Höhe der Oberfläche), z, Breite, Höhe, Tiefe
+function box(x, oben, z, w, h, d, typ, o = {}) {
+  const bewegt = !!(o.bewege || o.dreh);
+  const mesh = new THREE.Mesh(boxGeo(w, h, d), matFuer(typ, bewegt));
+  mesh.castShadow = typ !== 'lava';
+  mesh.receiveShadow = true;
+  if (typ === 'dreher') { mesh.material.map = streifenTex; }
+  const p = new THREE.Vector3(x, oben - h / 2, z);
+  mesh.position.copy(p);
+  levelGruppe.add(mesh);
+  const s = {
+    mesh, typ, hx: w / 2, hy: h / 2, hz: d / 2,
+    pos: p, altPos: p.clone(), basis: p.clone(),
+    rot: 0, altRot: 0, dreh: o.dreh || 0, bewege: null,
+  };
+  if (o.bewege) {
+    const [achse, weite, tempo, phase = 0] = o.bewege;
+    s.bewege = { achse: { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] }[achse], weite, tempo, phase };
+  }
+  solids.push(s);
+  if (typ !== 'dreher') tiefsterPunkt = Math.min(tiefsterPunkt, oben);
+  return s;
+}
+
+const muenzGeo = new THREE.CylinderGeometry(0.38, 0.38, 0.1, 24);
+const muenzMat = new THREE.MeshStandardMaterial({ color: 0xffcc00, metalness: 0.7, roughness: 0.25, emissive: 0x664400 });
+
+const B = {
+  P: (x, o, z, w, d, opt) => box(x, o, z, w, 1, d, 'normal', opt),          // normale Plattform
+  E: (x, o, z, w, d, opt) => box(x, o, z, w, 1, d, 'eis', opt),             // Eis
+  T: (x, o, z, w, d, opt) => box(x, o, z, w, 0.6, d, 'trampolin', opt),     // Trampolin
+  L: (x, o, z, w, d, opt) => box(x, o, z, w, 1, d, 'lava', opt),            // Lava
+  D: (x, o, z, laenge, dreh) => box(x, o + 0.85, z, laenge, 0.7, 0.7, 'dreher', { dreh }), // Drehstab
+  start(x, o, z) { startPunkt.set(x, o + R, z); },
+  muenze(x, o, z) {
+    const m = new THREE.Mesh(muenzGeo, muenzMat);
+    m.rotation.x = Math.PI / 2;
+    m.position.set(x, o + 0.65, z);
+    m.castShadow = true;
+    levelGruppe.add(m);
+    muenzen.push({ mesh: m, weg: false });
+  },
+  cp(x, o, z) {
+    const g = new THREE.Group();
+    const stange = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.2), new THREE.MeshStandardMaterial({ color: 0xdddddd }));
+    stange.position.y = 1.1;
+    const fahne = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.5, 0.05), new THREE.MeshStandardMaterial({ color: 0xff3b30 }));
+    fahne.position.set(0.42, 1.9, 0);
+    g.add(stange, fahne);
+    g.position.set(x + 1.2, o, z);
+    levelGruppe.add(g);
+    checkpoints.push({ punkt: new THREE.Vector3(x, o + R, z), fahne, aktiv: false });
+  },
+  ziel(x, o, z) {
+    const g = new THREE.Group();
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.1, 0.14, 12, 40),
+      new THREE.MeshStandardMaterial({ color: 0xffd700, metalness: 0.8, roughness: 0.2, emissive: 0x996600 }));
+    ring.position.y = 1.4;
+    const strahl = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 6, 32, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0xfff1a0, transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false }));
+    strahl.position.y = 3;
+    g.add(ring, strahl);
+    g.position.set(x, o, z);
+    levelGruppe.add(g);
+    ziel = { punkt: new THREE.Vector3(x, o + R, z), ring };
+  },
+};
+
+// ===================== Die Level =====================
+// Vorwärts ist Richtung -z.
+const LEVELS = [
+  { name: 'Erste Schritte', farbe: 0x4f8cff, bau(b) {
+    b.start(0, 0, 1);
+    b.P(0, 0, 0, 6, 6);
+    b.P(0, 0, -9, 3, 12);
+    b.P(0, 0, -19, 3, 4);
+    b.P(0, 0, -25.5, 3, 4);
+    b.P(0, 1, -31, 3, 3);
+    b.P(0, 2, -35.5, 3, 3);
+    b.P(0, 2, -42, 6, 6);
+    b.cp(0, 0, -19);
+    b.muenze(0, 0, -8); b.muenze(0, 0, -12); b.muenze(0, 1.2, -22.25); b.muenze(0, 1, -31); b.muenze(0, 2, -35.5);
+    b.ziel(0, 2, -42);
+  }},
+  { name: 'Um die Ecke', farbe: 0xff9f1c, bau(b) {
+    b.start(0, 0, 1);
+    b.P(0, 0, 0, 5, 5);
+    b.P(0, 0, -7, 2, 5);
+    b.P(3, 0, -11.5, 8, 2);
+    b.P(10, 0.5, -11.5, 2, 2);
+    b.P(14, 1, -11.5, 2, 2);
+    b.P(18, 1.5, -11.5, 2, 2);
+    b.P(18, 1.5, -17, 3, 3);
+    b.P(18, 1.5, -23.5, 3, 3);
+    b.P(14, 2, -28, 2, 2);
+    b.P(18, 2.5, -32, 2, 2);
+    b.P(14, 3, -36, 2, 2);
+    b.P(16, 3, -43, 6, 6);
+    b.cp(18, 1.5, -23.5);
+    b.muenze(3, 0, -11.5); b.muenze(14, 1, -11.5); b.muenze(18, 1.5, -17); b.muenze(14, 2, -28); b.muenze(14, 3, -36);
+    b.ziel(16, 3, -43);
+  }},
+  { name: 'Fahrstuhl', farbe: 0x2ec4b6, bau(b) {
+    b.start(0, 0, 1);
+    b.P(0, 0, 0, 5, 5);
+    b.P(0, 0, -10, 3, 3, { bewege: ['z', 4, 1] });
+    b.P(0, 0, -20, 4, 4);
+    b.P(0, 0, -26, 3, 3, { bewege: ['x', 4, 1.5] });
+    b.P(0, 0, -32, 3, 3, { bewege: ['x', 4, 1.5, Math.PI] });
+    b.P(0, 0, -38, 4, 4);
+    b.P(0, 1, -44, 3, 3, { bewege: ['y', 2.5, 1] });
+    b.P(0, 4, -50, 5, 5);
+    b.cp(0, 0, -38);
+    b.muenze(0, 0, -20); b.muenze(0, 0, -26); b.muenze(0, 0, -32); b.muenze(0, 3, -44); b.muenze(-1.5, 4, -49);
+    b.ziel(0, 4, -51);
+  }},
+  { name: 'Eis & Trampolin', farbe: 0x90a4ff, bau(b) {
+    b.start(0, 0, 1);
+    b.P(0, 0, 0, 5, 5);
+    b.E(0, 0, -11, 3, 16);
+    b.E(4, 0, -20.5, 11, 3);
+    b.T(11, 0, -20.5, 3, 3);
+    b.P(17, 5, -20.5, 6, 6);
+    b.E(17, 5, -28, 3, 4);
+    b.E(17, 5, -35, 3, 4);
+    b.T(17, 5, -40.5, 3, 3);
+    b.P(17, 10, -47, 5, 5);
+    b.cp(17, 5, -20.5);
+    b.muenze(0, 0, -10); b.muenze(5, 0, -20.5); b.muenze(17, 5, -28); b.muenze(17, 5, -35); b.muenze(17, 8, -43);
+    b.ziel(17, 10, -47);
+  }},
+  { name: 'Drehstäbe', farbe: 0xffbf69, bau(b) {
+    b.start(0, 0, 1);
+    b.P(0, 0, 0, 5, 5);
+    b.P(0, 0, -18, 5, 30);
+    b.D(0, 0, -10, 5, 1.5);
+    b.D(0, 0, -18, 5, -2);
+    b.D(0, 0, -26, 6, 2.5);
+    b.P(0, 0, -38, 4, 4);
+    b.P(0, 0, -46, 8, 2, { dreh: 0.8 });
+    b.P(0, 0, -54, 4, 4);
+    b.P(0, 0, -62, 6, 6);
+    b.cp(0, 0, -38);
+    b.muenze(0, 0, -6); b.muenze(2, 0, -14); b.muenze(-2, 0, -22); b.muenze(0, 0, -30); b.muenze(0, 0, -54);
+    b.ziel(0, 0, -62);
+  }},
+  { name: 'Heißer Boden', farbe: 0x8d99ae, bau(b) {
+    b.start(0, 0.3, 1);
+    b.P(0, 0.3, 0, 5, 5);
+    b.L(0, 0, -18.75, 12, 32.5);
+    b.P(0, 0.3, -6, 2, 7);
+    b.P(-2, 0.3, -10.5, 6, 2);
+    b.P(-4, 0.3, -15, 2, 7);
+    b.P(0, 0.3, -19.5, 10, 2);
+    b.P(4, 0.3, -24, 2, 7);
+    b.P(1.5, 0.3, -29.5, 1.6, 1.6);
+    b.P(-1.5, 0.3, -32.5, 1.6, 1.6);
+    b.P(0, 0.3, -38, 5, 5);
+    b.cp(0, 0.3, -38);
+    b.L(0, -1, -48, 14, 15);
+    b.P(0, 1, -44, 3, 3, { bewege: ['x', 3, 1.2] });
+    b.P(0, 1, -50, 3, 3, { bewege: ['x', 3, 1.2, Math.PI] });
+    b.P(0, 1, -56, 5, 5);
+    b.muenze(0, 0.3, -6); b.muenze(-4, 0.3, -15); b.muenze(4, 0.3, -24); b.muenze(-1.5, 0.3, -32.5); b.muenze(0, 1, -50);
+    b.ziel(0, 1, -56);
+  }},
+  { name: 'Balancieren', farbe: 0xf15bb5, bau(b) {
+    b.start(0, 0, 1);
+    b.P(0, 0, 0, 5, 5);
+    b.P(0, 0, -9, 1.2, 13);
+    b.P(3.4, 0, -16.1, 8, 1.2);
+    b.P(7, 0, -22, 1.2, 12);
+    b.P(7, 0, -33, 1.2, 6, { bewege: ['x', 2, 1] });
+    b.P(7, 0, -40, 4, 4);
+    b.cp(7, 0, -40);
+    b.P(7, 0, -50, 1.6, 16);
+    b.D(7, 0, -50, 4, 1.2);
+    b.P(7, 0, -63, 6, 6);
+    b.muenze(0, 0, -9); b.muenze(5, 0, -16.1); b.muenze(7, 0, -24); b.muenze(7, 0, -46); b.muenze(7, 0, -55);
+    b.ziel(7, 0, -63);
+  }},
+  { name: 'Himmelsturm', farbe: 0x00bbf9, bau(b) {
+    b.start(0, 0, 1);
+    b.P(0, 0, 0, 5, 5);
+    b.T(0, 0, -3.75, 2.5, 2.5);
+    b.P(0, 5, -10, 4, 4);
+    b.P(5, 5, -10, 3, 3, { bewege: ['y', 3.5, 0.8] });
+    b.P(10, 10, -10, 4, 4);
+    b.cp(10, 10, -10);
+    b.P(10, 10, -17, 7, 1.5, { dreh: 0.9 });
+    b.P(10, 10, -24, 3, 3);
+    b.E(10, 10, -30, 3, 6);
+    b.T(10, 10, -34.5, 3, 3);
+    b.P(10, 15, -40, 4, 4);
+    b.cp(10, 15, -40);
+    b.P(10, 15, -44.5, 1.5, 1.5);
+    b.P(12, 15.5, -47.5, 1.5, 1.5);
+    b.P(9, 16, -50.5, 1.5, 1.5);
+    b.P(10, 16, -58, 5, 8);
+    b.D(10, 16, -58, 5, 2);
+    b.P(10, 16, -67, 6, 6);
+    b.muenze(0, 5, -10); b.muenze(10, 10, -24); b.muenze(10, 13, -36.5); b.muenze(12, 15.5, -47.5); b.muenze(10, 16, -55);
+    b.ziel(10, 16, -67);
+  }},
+];
+
+// ===================== Spielzustand =====================
+let zustand = 'menu';      // 'menu' | 'spiel' | 'gewonnen'
+let levelNr = 0, levelZeit = 0, simZeit = 0, tode = 0, gesammelt = 0;
+let checkpoint = new THREE.Vector3();
+let getragen = null;                 // Plattform, auf der die Kugel liegt
+let bodenTyp = null;                 // Untergrund im letzten Schritt
+const bodenTempo = new THREE.Vector3();
+let coyote = 0, sprungPuffer = 0, gestorben = false;
+let kamYaw = 0, kamPitch = 0.38, kamAbstand = 9;
+
+function levelBauen(nr) {
+  levelGruppe.traverse(o => { if (o.geometry && o.geometry !== muenzGeo) o.geometry.dispose(); });
+  levelGruppe.clear();
+  solids = []; muenzen = []; checkpoints = []; ziel = null; tiefsterPunkt = 0;
+  levelFarbe = LEVELS[nr].farbe;
+  LEVELS[nr].bau(B);
+  levelNr = nr;
+  simZeit = 0;
+  kinematik(0);
+  for (const s of solids) { s.altPos.copy(s.pos); s.altRot = s.rot; }
+}
+
+function levelStarten(nr) {
+  levelBauen(nr);
+  levelZeit = 0; tode = 0; gesammelt = 0;
+  checkpoint.copy(startPunkt);
+  respawn(false);
+  kamYaw = 0;
+  camera.position.copy(pos).add(new THREE.Vector3(0, 4, 9));
+  zustand = 'spiel';
+  zeige('menu', false); zeige('gewinn', false); zeige('hud', true); zeige('hilfe', true);
+  document.getElementById('hudName').textContent = `Level ${nr + 1}: ${LEVELS[nr].name}`;
+  meldung(`Level ${nr + 1}: ${LEVELS[nr].name}`);
+}
+
+function respawn(zaehlen = true) {
+  pos.copy(checkpoint).y += 0.3;
+  vel.set(0, 0, 0);
+  getragen = null; bodenTyp = null; coyote = 0;
+  letztePos.copy(pos);
+  if (zaehlen) {
+    tode++;
+    const b = document.getElementById('blitz');
+    b.style.transition = 'none'; b.style.opacity = 0.5;
+    requestAnimationFrame(() => { b.style.transition = 'opacity 0.35s'; b.style.opacity = 0; });
+    ton(200, 0.3, 'sawtooth', 80);
+  }
+}
+
+// ===================== Physik =====================
+function kinematik(t) {
+  for (const s of solids) {
+    s.altPos.copy(s.pos); s.altRot = s.rot;
+    if (s.bewege) {
+      const k = Math.sin(t * s.bewege.tempo + s.bewege.phase) * s.bewege.weite;
+      const a = s.bewege.achse;
+      s.pos.set(s.basis.x + a[0] * k, s.basis.y + a[1] * k, s.basis.z + a[2] * k);
+    }
+    if (s.dreh) s.rot = t * s.dreh;
+    s.mesh.position.copy(s.pos);
+    s.mesh.rotation.y = s.rot;
+  }
+}
+
+// Kugel mitnehmen, wenn die Plattform sich bewegt oder dreht
+function mitnehmen(s, p) {
+  const dx = p.x - s.altPos.x, dz = p.z - s.altPos.z;
+  const c0 = Math.cos(s.altRot), s0 = Math.sin(s.altRot);
+  const lx = dx * c0 - dz * s0, lz = dx * s0 + dz * c0;          // in Plattform-Koordinaten
+  const c1 = Math.cos(s.rot), s1 = Math.sin(s.rot);
+  p.x = s.pos.x + lx * c1 + lz * s1;
+  p.z = s.pos.z - lx * s1 + lz * c1;
+  p.y += s.pos.y - s.altPos.y;
+}
+
+const klemm = (v, a, b) => v < a ? a : v > b ? b : v;
+
+function kollision(s, dt, boden) {
+  const dx = pos.x - s.pos.x, dy = pos.y - s.pos.y, dz = pos.z - s.pos.z;
+  const c = Math.cos(s.rot), sn = Math.sin(s.rot);
+  const lx = dx * c - dz * sn, lz = dx * sn + dz * c, ly = dy;
+  const cx = klemm(lx, -s.hx, s.hx), cy = klemm(ly, -s.hy, s.hy), cz = klemm(lz, -s.hz, s.hz);
+  let nx = lx - cx, ny = ly - cy, nz = lz - cz;
+  const d2 = nx * nx + ny * ny + nz * nz;
+  if (d2 > R * R) return;
+  let d = Math.sqrt(d2), tief;
+  if (d < 1e-6) {
+    const ox = s.hx - Math.abs(lx), oy = s.hy - Math.abs(ly), oz = s.hz - Math.abs(lz);
+    nx = ny = nz = 0;
+    if (oy <= ox && oy <= oz) { ny = Math.sign(ly) || 1; tief = oy + R; }
+    else if (ox <= oz) { nx = Math.sign(lx) || 1; tief = ox + R; }
+    else { nz = Math.sign(lz) || 1; tief = oz + R; }
+  } else { nx /= d; ny /= d; nz /= d; tief = R - d; }
+
+  if (s.typ === 'lava') { gestorben = true; return; }
+
+  // Normale in Welt-Koordinaten
+  const wx = nx * c + nz * sn, wy = ny, wz = -nx * sn + nz * c;
+  pos.x += wx * tief; pos.y += wy * tief; pos.z += wz * tief;
+
+  // Geschwindigkeit der Oberfläche an der Berührstelle
+  const rx = cx * c + cz * sn, rz = -cx * sn + cz * c;
+  const svx = (s.pos.x - s.altPos.x) / dt + s.dreh * rz;
+  const svy = (s.pos.y - s.altPos.y) / dt;
+  const svz = (s.pos.z - s.altPos.z) / dt - s.dreh * rx;
+
+  const istBoden = wy > 0.6;
+  if (istBoden) bodenTempo.set(svx, svy, svz);
+  const mitgen = s === getragen;           // wird schon mitgenommen
+  const ex = mitgen ? 0 : svx, ey = mitgen ? 0 : svy, ez = mitgen ? 0 : svz;
+  let rvx = vel.x - ex, rvy = vel.y - ey, rvz = vel.z - ez;
+  const vn = rvx * wx + rvy * wy + rvz * wz;
+  if (vn < 0) {
+    const abprall = s.typ === 'dreher' ? 1.6 : 1;
+    rvx -= wx * vn * abprall; rvy -= wy * vn * abprall; rvz -= wz * vn * abprall;
+  }
+  if (istBoden) {
+    vel.set(rvx, rvy, rvz);       // ab jetzt relativ zur Plattform
+    if (s.typ === 'trampolin') {
+      vel.y = TRAMPOLIN;
+      ton(300, 0.25, 'sine', 900);
+      return;
+    }
+    boden.s = s;
+  } else {
+    vel.set(rvx + ex, rvy + ey, rvz + ez);
+  }
+}
+
+const tasten = {};
+const touch = { x: 0, z: 0 };
+
+function schritt(dt) {
+  simZeit += dt;
+  levelZeit += dt;
+  kinematik(simZeit);
+  if (getragen) mitnehmen(getragen, pos);
+
+  // Steuerung relativ zur Kamera
+  let ex = (tasten.KeyD || tasten.ArrowRight ? 1 : 0) - (tasten.KeyA || tasten.ArrowLeft ? 1 : 0) + touch.x;
+  let ez = (tasten.KeyW || tasten.ArrowUp ? 1 : 0) - (tasten.KeyS || tasten.ArrowDown ? 1 : 0) + touch.z;
+  const len = Math.hypot(ex, ez);
+  if (len > 1) { ex /= len; ez /= len; }
+  const fx = -Math.sin(kamYaw), fz = -Math.cos(kamYaw);
+  const rx = Math.cos(kamYaw), rz = -Math.sin(kamYaw);
+  const dirX = fx * ez + rx * ex, dirZ = fz * ez + rz * ex;
+
+  let beschl, bremse;
+  if (bodenTyp === 'eis') { beschl = 9; bremse = 0.3; }
+  else if (bodenTyp) { beschl = 34; bremse = 3.8; }
+  else { beschl = 15; bremse = 0.4; }
+
+  const vorher = Math.hypot(vel.x, vel.z);
+  vel.x += dirX * beschl * dt; vel.z += dirZ * beschl * dt;
+  const nachher = Math.hypot(vel.x, vel.z);
+  const grenze = Math.max(vorher, MAX_TEMPO);
+  if (nachher > grenze) { vel.x *= grenze / nachher; vel.z *= grenze / nachher; }
+  const f = Math.exp(-bremse * dt);
+  vel.x *= f; vel.z *= f;
+
+  // Springen (mit etwas Gnade: kurz nach der Kante geht es noch)
+  sprungPuffer -= dt; coyote -= dt;
+  if (sprungPuffer > 0 && coyote > 0) {
+    if (getragen) { vel.add(bodenTempo); getragen = null; }
+    vel.y = SPRUNG;
+    sprungPuffer = 0; coyote = 0;
+    ton(500, 0.12, 'square', 750);
+  }
+
+  vel.y -= SCHWERKRAFT * dt;
+  pos.addScaledVector(vel, dt);
+
+  const boden = { s: null };
+  for (const s of solids) kollision(s, dt, boden);
+
+  if (gestorben) { gestorben = false; respawn(); return; }
+
+  if (getragen && !boden.s) vel.add(bodenTempo);  // von der Plattform gerollt
+  getragen = boden.s;
+  bodenTyp = boden.s ? boden.s.typ : null;
+  if (boden.s) coyote = 0.12;
+
+  if (pos.y < tiefsterPunkt - 14) respawn();
+}
+
+// ===================== Ereignisse im Level =====================
+function pruefen() {
+  for (const m of muenzen) {
+    if (!m.weg && m.mesh.position.distanceTo(pos) < 1.0) {
+      m.weg = true; m.mesh.visible = false; gesammelt++;
+      ton(880, 0.1, 'square', 1320);
+    }
+  }
+  for (const cp of checkpoints) {
+    if (!cp.aktiv && cp.punkt.distanceTo(pos) < 2.2) {
+      cp.aktiv = true;
+      cp.fahne.material.color.set(0x34c759);
+      checkpoint.copy(cp.punkt);
+      meldung('🚩 Checkpoint!');
+      ton(660, 0.25, 'triangle', 990);
+    }
+  }
+  if (ziel && ziel.punkt.distanceTo(pos) < 1.6) gewonnen();
+}
+
+function gewonnen() {
+  zustand = 'gewonnen';
+  ton(523, 0.15, 'square'); setTimeout(() => ton(659, 0.15, 'square'), 150); setTimeout(() => ton(784, 0.35, 'square'), 300);
+  const nr = levelNr;
+  const alt = save.beste[nr];
+  const rekord = alt === undefined || levelZeit < alt;
+  if (rekord) save.beste[nr] = levelZeit;
+  save.muenzen[nr] = Math.max(save.muenzen[nr] || 0, gesammelt);
+  save.frei = Math.max(save.frei, Math.min(nr + 2, LEVELS.length));
+  speichern();
+  const letztes = nr === LEVELS.length - 1;
+  document.getElementById('gewinnTitel').textContent = letztes ? '🏆 Alle Level geschafft!' : '🎉 Geschafft!';
+  document.getElementById('gewinnText').innerHTML =
+    `⏱️ Zeit: <b>${levelZeit.toFixed(1)} s</b> ${rekord ? '⭐ Neuer Rekord!' : `(Rekord: ${alt.toFixed(1)} s)`}<br>` +
+    `🪙 Münzen: <b>${gesammelt}/${muenzen.length}</b><br>💀 Abgestürzt: <b>${tode}</b>`;
+  document.getElementById('naechstesBtn').classList.toggle('versteckt', letztes);
+  zeige('gewinn', true);
+}
+
+// ===================== Sound =====================
+let audio = null;
+function ton(freq, dauer, typ = 'sine', ziel) {
+  try {
+    if (!audio) audio = new AudioContext();
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.type = typ;
+    o.frequency.setValueAtTime(freq, audio.currentTime);
+    if (ziel) o.frequency.exponentialRampToValueAtTime(ziel, audio.currentTime + dauer);
+    g.gain.setValueAtTime(0.12, audio.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + dauer);
+    o.connect(g).connect(audio.destination);
+    o.start(); o.stop(audio.currentTime + dauer);
+  } catch (e) {}
+}
+
+// ===================== Oberfläche =====================
+function zeige(id, an) { document.getElementById(id).classList.toggle('versteckt', !an); }
+let meldungTimer;
+function meldung(text) {
+  const m = document.getElementById('meldung');
+  m.textContent = text; m.style.opacity = 1;
+  clearTimeout(meldungTimer);
+  meldungTimer = setTimeout(() => m.style.opacity = 0, 1600);
+}
+
+function menuZeigen() {
+  zustand = 'menu';
+  zeige('gewinn', false); zeige('hud', false); zeige('hilfe', false);
+  zeige('weiterBox', false);
+  const liste = document.getElementById('levelListe');
+  liste.innerHTML = '';
+  LEVELS.forEach((lv, i) => {
+    const b = document.createElement('button');
+    const frei = i < save.frei;
+    const fertig = save.beste[i] !== undefined;
+    b.className = 'lvl' + (frei ? '' : ' zu') + (fertig ? ' fertig' : '');
+    b.innerHTML = `${frei ? '' : '🔒 '}Level ${i + 1}<small>${lv.name}</small>` +
+      (fertig ? `<small>⏱️ ${save.beste[i].toFixed(1)} s · 🪙 ${save.muenzen[i] || 0}/5</small>` : '');
+    if (frei) b.onclick = () => levelStarten(i);
+    liste.appendChild(b);
+  });
+  zeige('menu', true);
+}
+
+function pausieren() {
+  menuZeigen();
+  zustand = 'pause';
+  zeige('weiterBox', true);
+}
+
+const farbBox = document.getElementById('farben');
+FARBEN.forEach((f, i) => {
+  const b = document.createElement('button');
+  b.className = 'farbe' + (i === save.farbe ? ' aktiv' : '');
+  b.style.background = f;
+  b.onclick = () => {
+    save.farbe = i; speichern(); kugelFarbe(i);
+    farbBox.querySelectorAll('.farbe').forEach((x, j) => x.classList.toggle('aktiv', j === i));
+  };
+  farbBox.appendChild(b);
+});
+
+document.getElementById('weiterBtn').onclick = () => {
+  zustand = 'spiel'; zeige('menu', false); zeige('hud', true); zeige('hilfe', true);
+};
+document.getElementById('naechstesBtn').onclick = () => levelStarten(levelNr + 1);
+document.getElementById('nochmalBtn').onclick = () => levelStarten(levelNr);
+document.getElementById('menuBtn').onclick = () => menuZeigen();
+
+// ===================== Eingabe =====================
+addEventListener('keydown', e => {
+  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+  tasten[e.code] = true;
+  if (e.code === 'Space' && !e.repeat) sprungPuffer = 0.15;
+  if (e.code === 'Escape') {
+    if (zustand === 'spiel') pausieren();
+    else if (zustand === 'pause') document.getElementById('weiterBtn').click();
+  }
+  if (e.code === 'KeyR' && zustand === 'spiel') respawn();
+  if (e.code === 'Enter' && zustand === 'gewonnen') {
+    if (levelNr < LEVELS.length - 1) levelStarten(levelNr + 1); else menuZeigen();
+  }
+});
+addEventListener('keyup', e => { tasten[e.code] = false; });
+addEventListener('blur', () => { for (const k in tasten) tasten[k] = false; });
+
+// Kamera mit Maus / Finger ziehen
+let ziehen = null;
+renderer.domElement.addEventListener('pointerdown', e => { ziehen = { id: e.pointerId, x: e.clientX, y: e.clientY }; });
+addEventListener('pointermove', e => {
+  if (!ziehen || ziehen.id !== e.pointerId) return;
+  kamYaw -= (e.clientX - ziehen.x) * 0.006;
+  kamPitch = klemm(kamPitch + (e.clientY - ziehen.y) * 0.004, 0.05, 1.3);
+  ziehen.x = e.clientX; ziehen.y = e.clientY;
+});
+addEventListener('pointerup', e => { if (ziehen && ziehen.id === e.pointerId) ziehen = null; });
+addEventListener('wheel', e => { kamAbstand = klemm(kamAbstand + e.deltaY * 0.01, 5, 18); });
+
+// Touch-Joystick
+if (matchMedia('(pointer: coarse)').matches) {
+  zeige('stick', true); zeige('sprungKnopf', true);
+  const stick = document.getElementById('stick'), knopf = document.getElementById('knopf');
+  let sid = null;
+  const bewegen = e => {
+    const r = stick.getBoundingClientRect();
+    let x = (e.clientX - r.left - r.width / 2) / (r.width / 2);
+    let y = (e.clientY - r.top - r.height / 2) / (r.height / 2);
+    const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
+    touch.x = x; touch.z = -y;
+    knopf.style.left = (40 + x * 40) + 'px'; knopf.style.top = (40 + y * 40) + 'px';
+  };
+  stick.addEventListener('pointerdown', e => { e.stopPropagation(); sid = e.pointerId; stick.setPointerCapture(sid); bewegen(e); });
+  stick.addEventListener('pointermove', e => { if (e.pointerId === sid) bewegen(e); });
+  const los = e => { if (e.pointerId !== sid) return; sid = null; touch.x = touch.z = 0; knopf.style.left = knopf.style.top = '40px'; };
+  stick.addEventListener('pointerup', los); stick.addEventListener('pointercancel', los);
+  document.getElementById('sprungKnopf').addEventListener('pointerdown', e => { e.stopPropagation(); sprungPuffer = 0.15; });
+}
+
+// ===================== Hauptschleife =====================
+const rollAchse = new THREE.Vector3(), rollQuat = new THREE.Quaternion();
+const kamZiel = new THREE.Vector3();
+let zuletzt = performance.now(), menuWinkel = 0;
+
+function schleife(jetzt) {
+  requestAnimationFrame(schleife);
+  const dt = Math.min((jetzt - zuletzt) / 1000, 1 / 20);
+  zuletzt = jetzt;
+
+  if (zustand === 'spiel') {
+    if (tasten.KeyQ) kamYaw += 2.2 * dt;
+    if (tasten.KeyE) kamYaw -= 2.2 * dt;
+    const n = 4;
+    for (let i = 0; i < n; i++) schritt(dt / n);
+    pruefen();
+    document.getElementById('hudZeit').textContent = levelZeit.toFixed(1);
+    document.getElementById('hudMuenzen').textContent = `${gesammelt}/${muenzen.length}`;
+    document.getElementById('hudTode').textContent = tode;
+  } else if (zustand === 'menu') {
+    simZeit += dt;
+    kinematik(simZeit);
+  }
+
+  // Kugel rollen lassen
+  const bx = pos.x - letztePos.x, bz = pos.z - letztePos.z;
+  const weg = Math.hypot(bx, bz);
+  if (weg > 1e-5 && weg < 2) {
+    rollAchse.set(bz / weg, 0, -bx / weg);
+    rollQuat.setFromAxisAngle(rollAchse, weg / R);
+    kugel.quaternion.premultiply(rollQuat);
+  }
+  letztePos.copy(pos);
+  kugel.position.copy(pos);
+
+  // Deko-Animationen
+  for (const m of muenzen) m.mesh.rotation.z += dt * 3;
+  if (ziel) ziel.ring.rotation.y += dt * 1.5;
+  lavaTex.offset.y += dt * 0.08; lavaTex.offset.x = Math.sin(jetzt / 2000) * 0.1;
+
+  // Kamera
+  if (zustand === 'menu') {
+    menuWinkel += dt * 0.15;
+    kamZiel.set(pos.x + Math.sin(menuWinkel) * 22, pos.y + 12, pos.z - 15 + Math.cos(menuWinkel) * 22);
+    camera.position.lerp(kamZiel, 1 - Math.exp(-2 * dt));
+    camera.lookAt(pos.x, pos.y, pos.z - 15);
+  } else {
+    const h = Math.cos(kamPitch) * kamAbstand;
+    kamZiel.set(pos.x + Math.sin(kamYaw) * h, pos.y + Math.sin(kamPitch) * kamAbstand + 0.8, pos.z + Math.cos(kamYaw) * h);
+    camera.position.lerp(kamZiel, 1 - Math.exp(-10 * dt));
+    camera.lookAt(pos.x, pos.y + 0.6, pos.z);
+  }
+
+  sonne.position.set(pos.x + 15, pos.y + 30, pos.z + 10);
+  sonne.target.position.copy(pos);
+
+  renderer.render(scene, camera);
+}
+
+// Start: Level 1 im Hintergrund zeigen
+levelBauen(0);
+checkpoint.copy(startPunkt);
+respawn(false);
+camera.position.set(0, 12, 20);
+menuZeigen();
+requestAnimationFrame(schleife);
+</script>
+</body>
+</html>
