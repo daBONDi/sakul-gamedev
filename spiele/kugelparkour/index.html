@@ -32,6 +32,24 @@
     .farbe.aktiv { border-color: #fff; }
     .info { font-size: 15px; opacity: 0.9; line-height: 1.6; }
     #gewinnText { font-size: 22px; line-height: 1.6; margin-bottom: 10px; }
+    /* Editor */
+    #editor button { font-size: 15px; padding: 6px 10px; margin: 2px; box-shadow: 0 3px 0 #b5851d; }
+    #edOben { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); display: flex; gap: 4px; align-items: center; flex-wrap: wrap; justify-content: center; max-width: 96vw; }
+    #edOben input { font: inherit; font-size: 16px; padding: 6px 8px; border-radius: 8px; border: none; width: 170px; }
+    #edUnten { position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%); max-width: 96vw; text-align: center; }
+    #edWerkzeuge { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; }
+    #edWerkzeuge button { background: #e8e8f0; color: #222; box-shadow: 0 3px 0 #999; }
+    #edWerkzeuge button.aktiv { background: #4f8cff; color: #fff; box-shadow: 0 3px 0 #2a5bb5; }
+    #edOptionen { margin-top: 6px; font-size: 15px; display: flex; flex-wrap: wrap; gap: 6px 14px; justify-content: center; align-items: center; }
+    #edOptionen b { display: inline-block; min-width: 26px; color: #ffd166; }
+    #edOptionen select { font: inherit; font-size: 15px; padding: 5px; border-radius: 8px; }
+    #edHilfe { position: fixed; top: 70px; left: 10px; font-size: 13px; line-height: 1.5; max-width: 230px; }
+    #eigeneBox { margin: 4px 0 14px; }
+    #eigeneBox h3 { margin: 6px 0; }
+    .eigenZeile { display: flex; align-items: center; justify-content: center; gap: 4px; margin: 4px 0; }
+    .eigenZeile span { min-width: 150px; text-align: left; font-weight: bold; }
+    .eigenZeile button { font-size: 15px; padding: 6px 10px; margin: 0; }
+    #teilenLink { width: min(600px, 90vw); font-size: 15px; padding: 8px; border-radius: 8px; border: none; margin: 10px 0; }
     /* Touch-Steuerung */
     #stick { position: fixed; left: 24px; bottom: 24px; width: 130px; height: 130px; border-radius: 50%; background: rgba(255,255,255,0.18); border: 3px solid rgba(255,255,255,0.4); }
     #knopf { position: absolute; left: 40px; top: 40px; width: 50px; height: 50px; border-radius: 50%; background: rgba(255,255,255,0.6); }
@@ -67,6 +85,11 @@
     <div id="farben"></div>
     <div id="weiterBox" class="versteckt"><button id="weiterBtn">▶ Weiterspielen</button></div>
     <div id="levelListe"></div>
+    <div id="eigeneBox">
+      <h3>🛠️ Eigene Level</h3>
+      <button id="neuBtn">➕ Neues Level bauen</button>
+      <div id="eigeneListe"></div>
+    </div>
     <div class="info">
       🧊 Eis = rutschig · 🟩 Grün = Trampolin · 🔥 Lava = nicht berühren · 🟥 Drehstäbe schubsen dich weg · ⚡ Gelbe Pfeile = Turbo · 🩷 Rosa Plattformen verschwinden!<br>
       🚩 Fahnen sind Checkpoints · 🪙 Sammle alle Münzen!
@@ -80,6 +103,60 @@
       <button id="naechstesBtn">Nächstes Level ▶</button>
       <button id="nochmalBtn">🔁 Nochmal</button>
       <button id="menuBtn">🏠 Menü</button>
+    </div>
+  </div>
+
+  <div id="editor" class="versteckt">
+    <div id="edOben" class="kasten">
+      <input id="edName" maxlength="30" placeholder="Name vom Level">
+      <button id="edTesten">▶ Testen</button>
+      <button id="edSpeichern">💾 Speichern</button>
+      <button id="edTeilen">🔗 Teilen</button>
+      <button id="edUndo">↩ Zurück</button>
+      <button id="edMenu">🏠 Menü</button>
+    </div>
+    <div id="edHilfe" class="kasten">
+      <b>Klicken</b> = Teil setzen<br>
+      <b>Ziehen</b> = Kamera drehen<br>
+      <b>WASD</b> = Kamera bewegen<br>
+      <b>Mausrad</b> = zoomen<br>
+      <b>R / F</b> = Bauhöhe hoch / runter<br>
+      <b>Z</b> = Rückgängig<br>
+      Du brauchst einen 🟠 Start und ein 🏁 Ziel!
+    </div>
+    <div id="edUnten" class="kasten">
+      <div id="edWerkzeuge"></div>
+      <div id="edOptionen">
+        <span id="edGroesse">Breite <button data-a="w-">−</button><b id="edW">3</b><button data-a="w+">+</button>
+        <span id="edLaenge">Länge <button data-a="d-">−</button><b id="edD">3</b><button data-a="d+">+</button></span></span>
+        <span>Höhe <button data-a="h-">▼</button><b id="edH">0</b><button data-a="h+">▲</button></span>
+        <select id="edBewegung">
+          <option value="">Steht still</option>
+          <option value="x">↔ Fährt links-rechts</option>
+          <option value="z">↕ Fährt vor-zurück</option>
+          <option value="y">⬍ Fährt hoch-runter</option>
+          <option value="d">🔄 Dreht sich</option>
+          <option value="b">🩷 Blinkt</option>
+        </select>
+        <button id="edRichtung">Richtung ⬆</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="teilen" class="overlay versteckt">
+    <h2>🔗 Level teilen</h2>
+    <div class="info">Schick diesen Link an deine Freunde. Wer ihn öffnet, spielt dein Level!</div>
+    <input id="teilenLink" readonly>
+    <div><button id="teilenKopieren">📋 Kopieren</button><button id="teilenZu">Schließen</button></div>
+  </div>
+
+  <div id="freund" class="overlay versteckt">
+    <h2>🎁 Level von einem Freund</h2>
+    <div id="freundName" style="font-size: 26px; margin-bottom: 14px;"></div>
+    <div>
+      <button id="freundSpielen">▶ Spielen</button>
+      <button id="freundBauen">🛠️ Umbauen</button>
+      <button id="freundMenu">🏠 Menü</button>
     </div>
   </div>
 
@@ -677,20 +754,28 @@ const bodenTempo = new THREE.Vector3();
 let coyote = 0, sprungPuffer = 0, gestorben = false;
 let kamYaw = 0, kamPitch = 0.38, kamAbstand = 9;
 
-function levelBauen(nr) {
+let eigenes = null;        // eigenes Level (oder von einem Freund), sonst null
+let ausEditor = false;     // wird gerade aus dem Editor getestet?
+
+function levelBauen(lv) {
   levelGruppe.traverse(o => { if (o.geometry && o.geometry !== muenzGeo) o.geometry.dispose(); });
   levelGruppe.clear();
   solids = []; muenzen = []; checkpoints = []; ziel = null; tiefsterPunkt = 0;
-  levelFarbe = LEVELS[nr].farbe;
-  LEVELS[nr].bau(B);
-  levelNr = nr;
+  levelFarbe = lv.farbe;
+  lv.bau(B);
   simZeit = 0;
   kinematik(0);
   for (const s of solids) { s.altPos.copy(s.pos); s.altRot = s.rot; }
 }
 
-function levelStarten(nr) {
-  levelBauen(nr);
+function levelStarten(nr, eigen = null) {
+  eigenes = eigen;
+  const lv = eigen || LEVELS[nr];
+  if (!eigen) { levelNr = nr; ausEditor = false; }
+  levelBauen(lv);
+  kugel.visible = true;
+  editorAus();
+  if (matchMedia('(pointer: coarse)').matches) { zeige('stick', true); zeige('sprungKnopf', true); }
   levelZeit = 0; tode = 0; gesammelt = 0;
   checkpoint.copy(startPunkt);
   respawn(false);
@@ -698,8 +783,9 @@ function levelStarten(nr) {
   camera.position.copy(pos).add(new THREE.Vector3(0, 4, 9));
   zustand = 'spiel';
   zeige('menu', false); zeige('gewinn', false); zeige('hud', true); zeige('hilfe', true);
-  document.getElementById('hudName').textContent = `Level ${nr + 1}: ${LEVELS[nr].name}`;
-  meldung(`Level ${nr + 1}: ${LEVELS[nr].name}`);
+  const titel = eigen ? `🛠️ ${lv.name}` : `Level ${nr + 1}: ${lv.name}`;
+  document.getElementById('hudName').textContent = titel;
+  meldung(titel);
 }
 
 function respawn(zaehlen = true) {
@@ -887,6 +973,16 @@ function pruefen() {
 function gewonnen() {
   zustand = 'gewonnen';
   ton(523, 0.15, 'square'); setTimeout(() => ton(659, 0.15, 'square'), 150); setTimeout(() => ton(784, 0.35, 'square'), 300);
+  if (eigenes) {
+    document.getElementById('gewinnTitel').textContent = '🎉 Geschafft!';
+    document.getElementById('gewinnText').innerHTML =
+      `⏱️ Zeit: <b>${levelZeit.toFixed(1)} s</b><br>🪙 Münzen: <b>${gesammelt}/${muenzen.length}</b><br>💀 Abgestürzt: <b>${tode}</b>`;
+    zeige('naechstesBtn', false);
+    document.getElementById('menuBtn').textContent = ausEditor ? '🛠️ Weiterbauen' : '🏠 Menü';
+    zeige('gewinn', true);
+    return;
+  }
+  document.getElementById('menuBtn').textContent = '🏠 Menü';
   const nr = levelNr;
   const alt = save.beste[nr];
   const rekord = alt === undefined || levelZeit < alt;
@@ -929,8 +1025,17 @@ function meldung(text) {
   meldungTimer = setTimeout(() => m.style.opacity = 0, 1600);
 }
 
-function menuZeigen() {
+function menuZeigen(pause = false) {
+  if (!pause && (zustand === 'editor' || eigenes)) {      // wieder Level 1 im Hintergrund zeigen
+    eigenes = null; ausEditor = false;
+    levelBauen(LEVELS[0]);
+    checkpoint.copy(startPunkt);
+    respawn(false);
+  }
+  editorAus();
+  kugel.visible = true;
   zustand = 'menu';
+  eigeneListeZeigen();
   zeige('gewinn', false); zeige('hud', false); zeige('hilfe', false);
   zeige('weiterBox', false);
   const liste = document.getElementById('levelListe');
@@ -949,7 +1054,7 @@ function menuZeigen() {
 }
 
 function pausieren() {
-  menuZeigen();
+  menuZeigen(true);
   zustand = 'pause';
   zeige('weiterBox', true);
 }
@@ -970,20 +1075,23 @@ document.getElementById('weiterBtn').onclick = () => {
   zustand = 'spiel'; zeige('menu', false); zeige('hud', true); zeige('hilfe', true);
 };
 document.getElementById('naechstesBtn').onclick = () => levelStarten(levelNr + 1);
-document.getElementById('nochmalBtn').onclick = () => levelStarten(levelNr);
-document.getElementById('menuBtn').onclick = () => menuZeigen();
+document.getElementById('nochmalBtn').onclick = () => levelStarten(levelNr, eigenes);
+document.getElementById('menuBtn').onclick = () => { if (eigenes && ausEditor) editorOeffnen(); else menuZeigen(); };
 
 // ===================== Eingabe =====================
 addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;           // beim Namen-Tippen nichts steuern
+  if (zustand === 'editor') { editorTaste(e); return; }
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   tasten[e.code] = true;
   if (e.code === 'Space' && !e.repeat) sprungPuffer = 0.15;
   if (e.code === 'Escape') {
-    if (zustand === 'spiel') pausieren();
+    if (zustand === 'spiel' && eigenes && ausEditor) editorOeffnen();
+    else if (zustand === 'spiel') pausieren();
     else if (zustand === 'pause') document.getElementById('weiterBtn').click();
   }
   if (e.code === 'KeyR' && zustand === 'spiel') respawn();
-  if (e.code === 'Enter' && zustand === 'gewonnen') {
+  if (e.code === 'Enter' && zustand === 'gewonnen' && !eigenes) {
     if (levelNr < LEVELS.length - 1) levelStarten(levelNr + 1); else menuZeigen();
   }
 });
@@ -992,15 +1100,26 @@ addEventListener('blur', () => { for (const k in tasten) tasten[k] = false; });
 
 // Kamera mit Maus / Finger ziehen
 let ziehen = null;
-renderer.domElement.addEventListener('pointerdown', e => { ziehen = { id: e.pointerId, x: e.clientX, y: e.clientY }; });
+renderer.domElement.addEventListener('pointerdown', e => { ziehen = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, bewegt: false }; });
+renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('pointermove', e => {
+  if (zustand === 'editor') { ed.maus.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ed.mausDa = e.target === renderer.domElement; }
   if (!ziehen || ziehen.id !== e.pointerId) return;
+  if (!ziehen.bewegt && Math.hypot(e.clientX - ziehen.sx, e.clientY - ziehen.sy) < 6) return;
+  ziehen.bewegt = true;
   kamYaw -= (e.clientX - ziehen.x) * 0.006;
   kamPitch = klemm(kamPitch + (e.clientY - ziehen.y) * 0.004, 0.05, 1.3);
   ziehen.x = e.clientX; ziehen.y = e.clientY;
 });
-addEventListener('pointerup', e => { if (ziehen && ziehen.id === e.pointerId) ziehen = null; });
-addEventListener('wheel', e => { kamAbstand = klemm(kamAbstand + e.deltaY * 0.01, 5, 18); });
+addEventListener('pointerup', e => {
+  if (!ziehen || ziehen.id !== e.pointerId) return;
+  if (zustand === 'editor' && !ziehen.bewegt && e.button === 0) editorKlick(e.clientX, e.clientY);
+  ziehen = null;
+});
+addEventListener('wheel', e => {
+  if (zustand === 'editor') ed.abst = klemm(ed.abst + e.deltaY * 0.03, 6, 70);
+  else kamAbstand = klemm(kamAbstand + e.deltaY * 0.01, 5, 18);
+});
 
 // Touch-Joystick
 if (matchMedia('(pointer: coarse)').matches) {
@@ -1021,6 +1140,368 @@ if (matchMedia('(pointer: coarse)').matches) {
   stick.addEventListener('pointerup', los); stick.addEventListener('pointercancel', los);
   document.getElementById('sprungKnopf').addEventListener('pointerdown', e => { e.stopPropagation(); sprungPuffer = 0.15; });
 }
+
+// ===================== Level-Editor =====================
+// Ein eigenes Level ist eine Liste von Teilen: [Typ, x, Höhe, z, Breite, Länge, Extra]
+const WERKZEUGE = [
+  { t: 'P', icon: '🟦', name: 'Plattform', w: 3, d: 3, farbe: 0x4f8cff },
+  { t: 'E', icon: '🧊', name: 'Eis', w: 3, d: 3, farbe: 0xc8f2ff },
+  { t: 'T', icon: '🟩', name: 'Trampolin', w: 3, d: 3, farbe: 0x3ddc5a },
+  { t: 'L', icon: '🔥', name: 'Lava', w: 4, d: 4, farbe: 0xff5a00 },
+  { t: 'V', icon: '⚡', name: 'Turbo', w: 3, d: 3, farbe: 0xffd60a },
+  { t: 'D', icon: '🟥', name: 'Drehstab', w: 5, d: 1, farbe: 0xff2d55 },
+  { t: 'M', icon: '🪙', name: 'Münze', farbe: 0xffcc00 },
+  { t: 'C', icon: '🚩', name: 'Checkpoint', farbe: 0xff3b30 },
+  { t: 'S', icon: '🟠', name: 'Start', farbe: 0xff8c1a },
+  { t: 'Z', icon: '🏁', name: 'Ziel', farbe: 0xffd700 },
+  { t: 'X', icon: '🧽', name: 'Radierer' },
+];
+const RICHTUNGEN = [['v', '⬆'], ['l', '⬅'], ['h', '⬇'], ['r', '➡']];
+const SPIEL_ADRESSE = 'https://dabondi.github.io/sakul-gamedev/spiele/kugelparkour/';
+
+const ed = {
+  daten: null, slot: null, geaendert: false, verlauf: [],
+  wz: 0, w: 3, d: 3, hoehe: 0, bewegung: '', richtung: 0,
+  ziel: new THREE.Vector3(), abst: 22, maus: new THREE.Vector2(), mausDa: false,
+};
+
+// Bauhilfen nur im Editor sichtbar
+const gitter = new THREE.GridHelper(60, 60, 0xffffff, 0xffffff);
+gitter.material.transparent = true; gitter.material.opacity = 0.35;
+gitter.visible = false;
+scene.add(gitter);
+const geistMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.45, depthWrite: false });
+const geistBox = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), geistMat);
+const geistKugel = new THREE.Mesh(new THREE.SphereGeometry(0.45, 16, 12), geistMat);
+geistBox.visible = geistKugel.visible = false;
+scene.add(geistBox, geistKugel);
+
+let musterEigene = [];
+try { musterEigene = JSON.parse(localStorage.getItem('kugelparkour-eigene')) || []; } catch (e) {}
+function eigeneSpeichern() { try { localStorage.setItem('kugelparkour-eigene', JSON.stringify(musterEigene)); } catch (e) {} }
+
+// Level-Daten in Spiel-Bausteine umwandeln
+function baueTeile(b, liste, markieren) {
+  liste.forEach((e, i) => {
+    const vorher = levelGruppe.children.length;
+    const [t, x, y, z, w, d, m] = e;
+    const opt = {};
+    if (m === 'x' || m === 'y' || m === 'z') opt.bewege = [m, 3, 1];
+    if (m === 'd') opt.dreh = 0.8;
+    if (m === 'b') opt.blink = [3, 0];
+    if (t === 'P') b.P(x, y, z, w, d, opt);
+    else if (t === 'E') b.E(x, y, z, w, d, opt);
+    else if (t === 'T') b.T(x, y, z, w, d);
+    else if (t === 'L') b.L(x, y, z, w, d);
+    else if (t === 'V') b.V(x, y, z, w, d, m || 'v');
+    else if (t === 'D') b.D(x, y, z, w, 1.8);
+    else if (t === 'M') b.muenze(x, y, z);
+    else if (t === 'C') b.cp(x, y, z);
+    else if (t === 'Z') b.ziel(x, y, z);
+    else if (t === 'S') {
+      b.start(x, y, z);
+      if (markieren) {
+        const mk = new THREE.Mesh(new THREE.SphereGeometry(R, 20, 14), new THREE.MeshStandardMaterial({ color: 0xff8c1a, transparent: true, opacity: 0.7 }));
+        mk.position.set(x, y + R, z);
+        levelGruppe.add(mk);
+      }
+    }
+    if (markieren) for (let k = vorher; k < levelGruppe.children.length; k++) levelGruppe.children[k].userData.idx = i;
+  });
+}
+function alsLevel(daten) {
+  return { name: daten.n || 'Mein Level', farbe: 0x4f8cff, bau: b => baueTeile(b, daten.o, false) };
+}
+
+// Daten aus einem Link prüfen (man weiß nie, was drin steht)
+function datenPruefen(d) {
+  if (!d || !Array.isArray(d.o)) return null;
+  const o = [];
+  for (const e of d.o.slice(0, 800)) {
+    if (!Array.isArray(e) || typeof e[0] !== 'string' || e[0].length !== 1 || !'PETLVDMCSZ'.includes(e[0])) continue;
+    const n = k => { const v = Number(e[k]); return Number.isFinite(v) ? klemm(v, -500, 500) : 0; };
+    const g = k => klemm(n(k) || 1, 0.5, 40);
+    const m = ['', 'x', 'y', 'z', 'd', 'b', 'v', 'l', 'h', 'r'].includes(e[6]) ? e[6] : '';
+    o.push([e[0], n(1), n(2), n(3), g(4), g(5), m]);
+  }
+  return { n: String(d.n || 'Freundes-Level').slice(0, 30), o };
+}
+function kodieren(d) {
+  const bytes = new TextEncoder().encode(JSON.stringify(d));
+  let bin = ''; for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function dekodieren(code) {
+  const bin = atob(code.replace(/-/g, '+').replace(/_/g, '/'));
+  return JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0))));
+}
+function linkFuer(daten) {
+  const basis = /^(localhost|127\.)/.test(location.hostname) ? SPIEL_ADRESSE : location.origin + location.pathname;
+  return basis + '#lvl=' + kodieren(daten);
+}
+
+function editorStarten(daten, slot) {
+  ed.daten = JSON.parse(JSON.stringify(daten));
+  ed.slot = slot; ed.geaendert = false; ed.verlauf = [];
+  ed.ziel.set(0, 0, -6); ed.hoehe = 0;
+  kamYaw = 0; kamPitch = 0.8;
+  document.getElementById('edName').value = ed.daten.n || '';
+  editorOeffnen();
+}
+
+function editorOeffnen() {
+  zustand = 'editor';
+  eigenes = null;
+  ['menu', 'gewinn', 'hud', 'hilfe', 'freund', 'teilen', 'stick', 'sprungKnopf'].forEach(id => zeige(id, false));
+  zeige('editor', true);
+  kugel.visible = false;
+  gitter.visible = true;
+  editorNeuBauen();
+  editorUI();
+}
+
+function editorAus() {
+  zeige('editor', false);
+  gitter.visible = geistBox.visible = geistKugel.visible = false;
+}
+
+function editorNeuBauen() {
+  levelBauen({ farbe: 0x4f8cff, bau: b => baueTeile(b, ed.daten.o, true) });
+}
+
+function editorUI() {
+  const box = document.getElementById('edWerkzeuge');
+  box.innerHTML = '';
+  WERKZEUGE.forEach((w, i) => {
+    const b = document.createElement('button');
+    b.textContent = `${w.icon} ${w.name}`;
+    if (i === ed.wz) b.className = 'aktiv';
+    b.onclick = () => {
+      ed.wz = i;
+      if (w.w) { ed.w = w.w; ed.d = w.d; }
+      editorUI();
+    };
+    box.appendChild(b);
+  });
+  const w = WERKZEUGE[ed.wz];
+  document.getElementById('edW').textContent = ed.w;
+  document.getElementById('edD').textContent = ed.d;
+  document.getElementById('edH').textContent = ed.hoehe;
+  zeige('edGroesse', !!w.w);
+  zeige('edLaenge', !!w.w && w.t !== 'D');
+  zeige('edBewegung', w.t === 'P' || w.t === 'E');
+  zeige('edRichtung', w.t === 'V');
+  document.getElementById('edBewegung').value = ed.bewegung;
+  document.getElementById('edRichtung').textContent = 'Richtung ' + RICHTUNGEN[ed.richtung][1];
+}
+
+document.getElementById('edOptionen').addEventListener('click', e => {
+  const a = e.target.dataset && e.target.dataset.a;
+  if (!a) return;
+  if (a === 'w-') ed.w = Math.max(1, ed.w - 1);
+  if (a === 'w+') ed.w = Math.min(30, ed.w + 1);
+  if (a === 'd-') ed.d = Math.max(1, ed.d - 1);
+  if (a === 'd+') ed.d = Math.min(30, ed.d + 1);
+  if (a === 'h-') ed.hoehe -= 1;
+  if (a === 'h+') ed.hoehe += 1;
+  editorUI();
+});
+document.getElementById('edBewegung').onchange = e => { ed.bewegung = e.target.value; };
+document.getElementById('edRichtung').onclick = () => { ed.richtung = (ed.richtung + 1) % 4; editorUI(); };
+
+function merken() {
+  ed.verlauf.push(JSON.stringify(ed.daten.o));
+  if (ed.verlauf.length > 100) ed.verlauf.shift();
+  ed.geaendert = true;
+}
+function rueckgaengig() {
+  if (!ed.verlauf.length) return;
+  ed.daten.o = JSON.parse(ed.verlauf.pop());
+  editorNeuBauen();
+}
+
+const strahl = new THREE.Raycaster();
+const bauEbene = new THREE.Plane();
+const treffer = new THREE.Vector3();
+
+// Wo zeigt die Maus hin? (auf der Bauhöhe, schön am Gitter ausgerichtet)
+function bauPunkt(ndc) {
+  strahl.setFromCamera(ndc, camera);
+  bauEbene.set(new THREE.Vector3(0, 1, 0), -ed.hoehe);
+  if (!strahl.ray.intersectPlane(bauEbene, treffer)) return null;
+  const w = WERKZEUGE[ed.wz];
+  const breite = w.w ? ed.w : 1, laenge = w.w && w.t !== 'D' ? ed.d : 1;
+  const x = Math.round(treffer.x - breite / 2) + breite / 2;
+  const z = Math.round(treffer.z - laenge / 2) + laenge / 2;
+  return { x, z, breite, laenge };
+}
+
+function editorKlick(cx, cy) {
+  const ndc = new THREE.Vector2(cx / innerWidth * 2 - 1, -(cy / innerHeight) * 2 + 1);
+  const w = WERKZEUGE[ed.wz];
+  if (w.t === 'X') {
+    strahl.setFromCamera(ndc, camera);
+    const hits = strahl.intersectObjects(levelGruppe.children, true);
+    for (const h of hits) {
+      let o = h.object;
+      while (o && o.userData.idx === undefined) o = o.parent;
+      if (o) { merken(); ed.daten.o.splice(o.userData.idx, 1); editorNeuBauen(); ton(200, 0.1, 'square', 120); return; }
+    }
+    return;
+  }
+  const p = bauPunkt(ndc);
+  if (!p) return;
+  merken();
+  if (w.t === 'S' || w.t === 'Z') ed.daten.o = ed.daten.o.filter(e => e[0] !== w.t);   // nur 1 Start / 1 Ziel
+  let extra = '';
+  if (w.t === 'P' || w.t === 'E') extra = ed.bewegung;
+  if (w.t === 'V') extra = RICHTUNGEN[ed.richtung][0];
+  ed.daten.o.push([w.t, p.x, ed.hoehe, p.z, p.breite, p.laenge, extra]);
+  editorNeuBauen();
+  ton(600, 0.06, 'square', 800);
+}
+
+function editorTaste(e) {
+  tasten[e.code] = true;
+  if (e.code === 'KeyR') { ed.hoehe += 1; editorUI(); }
+  if (e.code === 'KeyF') { ed.hoehe -= 1; editorUI(); }
+  if (e.code === 'KeyZ' || (e.ctrlKey && e.code === 'KeyY')) rueckgaengig();
+  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+}
+
+function editorUpdate(dt) {
+  // Kamera fliegen lassen
+  let ex = (tasten.KeyD || tasten.ArrowRight ? 1 : 0) - (tasten.KeyA || tasten.ArrowLeft ? 1 : 0);
+  let ez = (tasten.KeyW || tasten.ArrowUp ? 1 : 0) - (tasten.KeyS || tasten.ArrowDown ? 1 : 0);
+  if (tasten.KeyQ) kamYaw += 2 * dt;
+  if (tasten.KeyE) kamYaw -= 2 * dt;
+  const tempo = 8 + ed.abst * 0.6;
+  ed.ziel.x += (-Math.sin(kamYaw) * ez + Math.cos(kamYaw) * ex) * tempo * dt;
+  ed.ziel.z += (-Math.cos(kamYaw) * ez - Math.sin(kamYaw) * ex) * tempo * dt;
+  ed.ziel.y += (ed.hoehe - ed.ziel.y) * Math.min(1, dt * 6);
+  const h = Math.cos(kamPitch) * ed.abst;
+  kamZiel.set(ed.ziel.x + Math.sin(kamYaw) * h, ed.ziel.y + Math.sin(kamPitch) * ed.abst, ed.ziel.z + Math.cos(kamYaw) * h);
+  camera.position.lerp(kamZiel, 1 - Math.exp(-12 * dt));
+  camera.lookAt(ed.ziel);
+
+  gitter.position.set(Math.round(ed.ziel.x), ed.hoehe + 0.02, Math.round(ed.ziel.z));
+
+  // Vorschau ("Geist") vom Teil, das man gleich setzt
+  const w = WERKZEUGE[ed.wz];
+  geistBox.visible = geistKugel.visible = false;
+  if (!ed.mausDa || w.t === 'X') return;
+  const p = bauPunkt(ed.maus);
+  if (!p) return;
+  geistMat.color.set(w.farbe);
+  if (w.w) {
+    const hoch = w.t === 'T' ? 0.6 : w.t === 'D' ? 0.7 : 1;
+    const dick = w.t === 'D' ? 0.7 : p.laenge;
+    const y = w.t === 'D' ? ed.hoehe + 0.5 : ed.hoehe - hoch / 2;
+    geistBox.scale.set(p.breite, hoch, dick);
+    geistBox.position.set(p.x, y, p.z);
+    geistBox.visible = true;
+  } else {
+    geistKugel.position.set(p.x, ed.hoehe + 0.6, p.z);
+    geistKugel.visible = true;
+  }
+}
+
+function editorTesten() {
+  const hatStart = ed.daten.o.some(e => e[0] === 'S'), hatZiel = ed.daten.o.some(e => e[0] === 'Z');
+  if (!hatStart || !hatZiel) { meldung(!hatStart ? 'Setz zuerst einen 🟠 Start!' : 'Setz zuerst ein 🏁 Ziel!'); return false; }
+  return true;
+}
+
+document.getElementById('edName').addEventListener('input', e => { ed.daten.n = e.target.value; ed.geaendert = true; });
+document.getElementById('edTesten').onclick = () => {
+  if (!editorTesten()) return;
+  ausEditor = true;
+  levelStarten(0, alsLevel(ed.daten));
+};
+function editorSpeichern() {
+  if (!ed.daten.n) ed.daten.n = 'Mein Level ' + (musterEigene.length + 1);
+  document.getElementById('edName').value = ed.daten.n;
+  const kopie = JSON.parse(JSON.stringify(ed.daten));
+  if (ed.slot === null || !musterEigene[ed.slot]) { musterEigene.push(kopie); ed.slot = musterEigene.length - 1; }
+  else musterEigene[ed.slot] = kopie;
+  eigeneSpeichern();
+  ed.geaendert = false;
+  meldung('💾 Gespeichert!');
+}
+document.getElementById('edSpeichern').onclick = editorSpeichern;
+document.getElementById('edTeilen').onclick = () => {
+  if (!editorTesten()) return;
+  editorSpeichern();
+  teilenZeigen(ed.daten);
+};
+document.getElementById('edUndo').onclick = rueckgaengig;
+document.getElementById('edMenu').onclick = () => {
+  if (ed.geaendert && !confirm('Dein Level ist noch nicht gespeichert. Trotzdem zum Menü?')) return;
+  menuZeigen();
+};
+
+function teilenZeigen(daten) {
+  const feld = document.getElementById('teilenLink');
+  feld.value = linkFuer(daten);
+  zeige('teilen', true);
+  feld.focus(); feld.select();
+}
+document.getElementById('teilenKopieren').onclick = async () => {
+  const feld = document.getElementById('teilenLink');
+  feld.select();
+  try { await navigator.clipboard.writeText(feld.value); } catch (e) { document.execCommand('copy'); }
+  document.getElementById('teilenKopieren').textContent = '✅ Kopiert!';
+  setTimeout(() => document.getElementById('teilenKopieren').textContent = '📋 Kopieren', 1500);
+};
+document.getElementById('teilenZu').onclick = () => zeige('teilen', false);
+
+// Liste der eigenen Level im Menü
+function eigeneListeZeigen() {
+  const liste = document.getElementById('eigeneListe');
+  liste.innerHTML = '';
+  musterEigene.forEach((d, i) => {
+    const zeile = document.createElement('div');
+    zeile.className = 'eigenZeile';
+    const name = document.createElement('span');
+    name.textContent = d.n || 'Ohne Namen';
+    zeile.appendChild(name);
+    const knopf = (text, fn) => { const b = document.createElement('button'); b.textContent = text; b.onclick = fn; zeile.appendChild(b); };
+    knopf('▶', () => {
+      if (!d.o.some(e => e[0] === 'S') || !d.o.some(e => e[0] === 'Z')) { alert('Dem Level fehlt noch Start oder Ziel. Bau es fertig!'); return; }
+      ausEditor = false; levelStarten(0, alsLevel(d));
+    });
+    knopf('✏️', () => editorStarten(d, i));
+    knopf('🔗', () => teilenZeigen(d));
+    knopf('🗑️', () => {
+      if (!confirm(`"${d.n}" wirklich löschen?`)) return;
+      musterEigene.splice(i, 1); eigeneSpeichern(); eigeneListeZeigen();
+    });
+    liste.appendChild(zeile);
+  });
+}
+document.getElementById('neuBtn').onclick = () => editorStarten({
+  n: '', o: [['P', 0, 0, 0, 5, 5, ''], ['S', 0.5, 0, 0.5, 1, 1, '']],
+}, null);
+
+// Wurde das Spiel mit einem Freundes-Link geöffnet?
+let freundDaten = null;
+function freundLinkPruefen() {
+  const m = location.hash.match(/^#lvl=([A-Za-z0-9_-]+)/);
+  if (!m) return false;
+  try { freundDaten = datenPruefen(dekodieren(m[1])); } catch (e) { freundDaten = null; }
+  if (!freundDaten) { meldung('😕 Der Level-Link ist kaputt'); return false; }
+  document.getElementById('freundName').textContent = '„' + freundDaten.n + '“';
+  zeige('menu', false);
+  zeige('freund', true);
+  return true;
+}
+document.getElementById('freundSpielen').onclick = () => {
+  zeige('freund', false);
+  ausEditor = false;
+  levelStarten(0, alsLevel(freundDaten));
+};
+document.getElementById('freundBauen').onclick = () => { zeige('freund', false); editorStarten(freundDaten, null); };
+document.getElementById('freundMenu').onclick = () => { zeige('freund', false); menuZeigen(); };
 
 // ===================== Hauptschleife =====================
 const rollAchse = new THREE.Vector3(), rollQuat = new THREE.Quaternion();
@@ -1063,7 +1544,9 @@ function schleife(jetzt) {
   lavaTex.offset.y += dt * 0.08; lavaTex.offset.x = Math.sin(jetzt / 2000) * 0.1;
 
   // Kamera
-  if (zustand === 'menu') {
+  if (zustand === 'editor') {
+    editorUpdate(dt);
+  } else if (zustand === 'menu') {
     menuWinkel += dt * 0.15;
     kamZiel.set(pos.x + Math.sin(menuWinkel) * 22, pos.y + 12, pos.z - 15 + Math.cos(menuWinkel) * 22);
     camera.position.lerp(kamZiel, 1 - Math.exp(-2 * dt));
@@ -1075,18 +1558,20 @@ function schleife(jetzt) {
     camera.lookAt(pos.x, pos.y + 0.6, pos.z);
   }
 
-  sonne.position.set(pos.x + 15, pos.y + 30, pos.z + 10);
-  sonne.target.position.copy(pos);
+  const fokus = zustand === 'editor' ? ed.ziel : pos;
+  sonne.position.set(fokus.x + 15, fokus.y + 30, fokus.z + 10);
+  sonne.target.position.copy(fokus);
 
   renderer.render(scene, camera);
 }
 
 // Start: Level 1 im Hintergrund zeigen
-levelBauen(0);
+levelBauen(LEVELS[0]);
 checkpoint.copy(startPunkt);
 respawn(false);
 camera.position.set(0, 12, 20);
 menuZeigen();
+freundLinkPruefen();
 requestAnimationFrame(schleife);
 </script>
 </body>
