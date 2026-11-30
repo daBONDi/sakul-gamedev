@@ -14,7 +14,7 @@
     #hilfe { position: fixed; top: 12px; right: 12px; font-size: 14px; line-height: 1.5; }
     #meldung { position: fixed; left: 50%; top: 20%; transform: translateX(-50%); font-size: 30px; font-weight: bold; text-shadow: 0 2px 6px #000; pointer-events: none; transition: opacity 0.4s; opacity: 0; white-space: nowrap; }
     #blitz { position: fixed; inset: 0; background: #ff3b30; opacity: 0; pointer-events: none; transition: opacity 0.35s; }
-    .overlay { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(15, 25, 60, 0.78); text-align: center; padding: 16px; overflow-y: auto; }
+    .overlay { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: safe center; background: rgba(15, 25, 60, 0.78); text-align: center; padding: 16px; overflow-y: auto; }
     .versteckt { display: none !important; }
     h1 { font-size: clamp(36px, 8vw, 64px); margin: 0 0 6px; color: #ffd166; text-shadow: 0 4px 0 #b5651d; }
     h2 { font-size: 40px; margin: 0 0 10px; color: #ffd166; }
@@ -68,7 +68,7 @@
     <div id="weiterBox" class="versteckt"><button id="weiterBtn">▶ Weiterspielen</button></div>
     <div id="levelListe"></div>
     <div class="info">
-      🧊 Eis = rutschig · 🟩 Grün = Trampolin · 🔥 Lava = nicht berühren · 🟥 Drehstäbe schubsen dich weg · ⚡ Gelbe Pfeile = Turbo<br>
+      🧊 Eis = rutschig · 🟩 Grün = Trampolin · 🔥 Lava = nicht berühren · 🟥 Drehstäbe schubsen dich weg · ⚡ Gelbe Pfeile = Turbo · 🩷 Rosa Plattformen verschwinden!<br>
       🚩 Fahnen sind Checkpoints · 🪙 Sammle alle Münzen!
     </div>
   </div>
@@ -239,7 +239,9 @@ function box(x, oben, z, w, h, d, typ, o = {}) {
     mesh, typ, hx: w / 2, hy: h / 2, hz: d / 2,
     pos: p, altPos: p.clone(), basis: p.clone(),
     rot: o.rot || 0, altRot: o.rot || 0, dreh: o.dreh || 0, bewege: null,
+    aktiv: true, blink: o.blink || null,
   };
+  if (o.blink) { mesh.material.color.set(0xff8fab); mesh.material.transparent = true; }
   if (o.bewege) {
     const [achse, weite, tempo, phase = 0] = o.bewege;
     s.bewege = { achse: { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] }[achse], weite, tempo, phase };
@@ -546,6 +548,123 @@ const LEVELS = [
     b.muenze(0, -1, -13); b.muenze(0, -1, -28); b.muenze(-1.2, 4, -52); b.muenze(0, 5, -74); b.muenze(0, 8, -91);
     b.ziel(0, 8, -104);
   }},
+  { name: 'Blinklicht', farbe: 0x9d4edd, bau(b) {
+    b.start(0, 0, 1);
+    b.P(0, 0, 0, 5, 5);
+    b.P(0, 0, -6, 3, 3, { blink: [3, 0] });
+    b.P(0, 0, -11, 3, 3, { blink: [3, 1] });
+    b.P(0, 0, -16, 3, 3, { blink: [3, 2] });
+    b.P(0, 0, -22, 4, 4);
+    b.cp(0, 0, -22);
+    b.P(-2, 0, -28, 2, 6, { blink: [4, 0] });
+    b.P(2, 0, -28, 2, 6, { blink: [4, 2] });
+    b.P(0, 0, -35, 4, 4);
+    b.cp(0, 0, -35);
+    b.P(0, 0, -41, 3, 3, { bewege: ['x', 3, 1], blink: [3, 0.5] });
+    b.P(0, 0, -47, 6, 6);
+    b.muenze(0, 0, -11); b.muenze(-1.2, 0, -22); b.muenze(-2, 0, -28); b.muenze(2, 0, -30); b.muenze(0, 0, -41);
+    b.ziel(0, 0, -47);
+  }},
+  { name: 'Turbo-Achterbahn', farbe: 0x00f5d4, bau(b) {
+    b.start(0, 0, 1);
+    b.P(0, 0, 0, 5, 5);
+    b.P(0, 0, -6, 3, 7);
+    b.V(0, 0, -11, 3, 3, 'v');
+    b.P(0, -2, -22, 4, 10);
+    b.V(0, -2, -28.5, 3, 3, 'l');
+    b.P(-12.5, -3, -28.5, 11, 4);
+    b.cp(-12.5, -3, -28.5);
+    b.V(-12.5, -3, -32, 3, 3, 'v');
+    b.P(-12.5, -3, -44, 4, 12);
+    b.V(-12.5, -3, -51.5, 3, 3, 'r');
+    b.P(0, -3, -51.5, 6, 6);
+    b.muenze(0, 0, -6); b.muenze(0, -2, -22); b.muenze(-16, -3, -28.5); b.muenze(-12.5, -3, -44); b.muenze(-6, -1, -51.5);
+    b.ziel(0, -3, -51.5);
+  }},
+  { name: 'Karussell', farbe: 0x6a4c93, bau(b) {
+    b.start(0, 0, 1);
+    b.P(0, 0, 0, 5, 5);
+    b.P(0, 0, -8, 9, 2, { dreh: 0.7 });
+    b.P(0, 0, -16, 3, 3);
+    b.P(0, 0, -24, 9, 2, { dreh: -0.9 });
+    b.P(0, 0, -32, 3, 3);
+    b.cp(0, 0, -32);
+    b.P(0, 0, -40, 9, 1.6, { dreh: 0.6 });
+    b.P(0, 0, -40, 1.6, 9, { dreh: 0.6 });
+    b.P(0, 0, -48, 3, 3);
+    b.P(0, 0, -56, 6, 6);
+    b.D(0, 0, -56, 6, 1.8);
+    b.P(0, 0, -64, 5, 5);
+    b.muenze(0, 0, -16); b.muenze(3, 0, -24); b.muenze(0, 0, -40); b.muenze(0, 0, -48); b.muenze(-2.5, 0, -58);
+    b.ziel(0, 0, -64);
+  }},
+  { name: 'Wolkentreppe', farbe: 0xa0c4ff, bau(b) {
+    b.start(0, 0, 1);
+    b.P(0, 0, 0, 5, 5);
+    b.T(0, 0, -3.75, 2.5, 2.5);
+    b.P(0, 5, -10, 4, 4);
+    b.T(0, 5, -13.25, 2.5, 2.5);
+    b.P(0, 10, -19, 4, 4);
+    b.cp(0, 10, -19);
+    b.P(3.5, 11, -19, 2, 2, { blink: [3, 0] });
+    b.P(6, 12, -19, 2, 2, { blink: [3, 1] });
+    b.P(8.5, 13, -19, 2, 2, { blink: [3, 2] });
+    b.P(13, 13, -19, 4, 4);
+    b.cp(13, 13, -19);
+    b.P(13, 13, -25, 3, 3, { bewege: ['y', 3, 0.8] });
+    b.P(13, 17, -31, 3, 3);
+    b.P(13, 17, -38, 7, 1.5, { dreh: 1 });
+    b.P(13, 17, -46, 5, 5);
+    b.muenze(0, 5, -10); b.muenze(6, 12, -19); b.muenze(13, 15, -25); b.muenze(13, 17, -31); b.muenze(13, 17, -38);
+    b.ziel(13, 17, -46);
+  }},
+  { name: 'Lavafluss', farbe: 0x5c677d, bau(b) {
+    b.start(0, 0.3, 1);
+    b.P(0, 0.3, 0, 5, 5);
+    b.L(0, 0, -30, 16, 55);
+    b.P(0, 0.3, -6, 3, 3, { bewege: ['z', 2, 1] });
+    b.P(0, 0.3, -13, 3, 3, { bewege: ['x', 3, 1.4] });
+    b.P(0, 0.3, -19, 3, 3, { blink: [3, 0] });
+    b.P(0, 0.3, -25, 4, 4);
+    b.cp(0, 0.3, -25);
+    b.V(0, 0.3, -29, 3, 3, 'v');
+    b.P(0, 0.3, -42, 4, 10);
+    b.cp(0, 0.3, -42);
+    b.P(-1.5, 0.3, -49.5, 1.6, 1.6, { blink: [2.5, 0] });
+    b.P(1.5, 0.3, -52.5, 1.6, 1.6, { blink: [2.5, 1.25] });
+    b.P(0, 0.3, -59, 6, 6);
+    b.muenze(0, 0.3, -13); b.muenze(0, 0.3, -19); b.muenze(0, 1, -34); b.muenze(-1.2, 0.3, -44); b.muenze(1.5, 0.3, -52.5);
+    b.ziel(0, 0.3, -59);
+  }},
+  { name: 'Meister der Kugel', farbe: 0xe0e0e0, bau(b) {
+    b.start(0, 0, 1);
+    b.P(0, 0, 0, 5, 5);
+    b.P(0, 0, -8, 1.2, 8, { bewege: ['x', 2, 1.2] });
+    b.P(0, 0, -16, 3, 3);
+    b.P(0, 0, -22, 3, 3, { blink: [3, 0] });
+    b.P(0, 0, -28, 3, 3, { blink: [3, 1.5] });
+    b.P(0, 0, -34, 4, 4);
+    b.cp(0, 0, -34);
+    b.V(0, 0, -37.5, 3, 3, 'v');
+    b.E(0, -1, -48, 4, 14);
+    b.P(0, 0, -55.5, 4, 1);            // Mauer am Ende vom Eis
+    b.P(5, -1, -52, 6, 4);
+    b.cp(5, -1, -52);
+    b.T(10, -1, -52, 2.5, 2.5);
+    b.P(16, 4, -52, 4, 4);
+    b.cp(16, 4, -52);
+    b.P(16, 4, -59, 7, 1.5, { dreh: 1.1 });
+    b.P(16, 4, -66, 3, 3);
+    b.P(16, 4, -72, 3, 3, { bewege: ['y', 3, 1] });
+    b.P(16, 8, -78, 4, 4);
+    b.cp(16, 8, -78);
+    b.P(16, 8, -88, 1.6, 16);
+    b.D(16, 8, -85, 4, 1.5);
+    b.D(16, 8, -91, 4, -1.8);
+    b.P(16, 8, -100, 7, 7);
+    b.muenze(0, 0, -8); b.muenze(0, 0, -28); b.muenze(0, -1, -46); b.muenze(16, 4, -66); b.muenze(16, 8, -88);
+    b.ziel(16, 8, -100);
+  }},
 ];
 
 // ===================== Spielzustand =====================
@@ -607,7 +726,14 @@ function kinematik(t) {
       s.pos.set(s.basis.x + a[0] * k, s.basis.y + a[1] * k, s.basis.z + a[2] * k);
     }
     if (s.dreh) s.rot = t * s.dreh;
-    else s.altRot = s.rot;
+    if (s.blink) {                       // [Dauer eines Durchgangs, Versatz]
+      const [dauer, versatz] = s.blink;
+      const ph = ((t + versatz) % dauer + dauer) % dauer;
+      const an = dauer * 0.55;
+      s.aktiv = ph < an;
+      s.mesh.visible = s.aktiv;
+      s.mesh.material.opacity = ph > an - 0.7 ? (Math.sin(t * 25) > 0 ? 0.25 : 0.8) : 1;  // flackert kurz vorher
+    }
     s.mesh.position.copy(s.pos);
     s.mesh.rotation.y = s.rot;
   }
@@ -633,7 +759,7 @@ function kollision(s, dt, boden) {
   const cx = klemm(lx, -s.hx, s.hx), cy = klemm(ly, -s.hy, s.hy), cz = klemm(lz, -s.hz, s.hz);
   let nx = lx - cx, ny = ly - cy, nz = lz - cz;
   const d2 = nx * nx + ny * ny + nz * nz;
-  if (d2 > R * R) return;
+  if (d2 > R * R || !s.aktiv) return;
   let d = Math.sqrt(d2), tief;
   if (d < 1e-6) {
     const ox = s.hx - Math.abs(lx), oy = s.hy - Math.abs(ly), oz = s.hz - Math.abs(lz);
