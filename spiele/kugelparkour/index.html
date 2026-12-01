@@ -1235,9 +1235,55 @@ function dekodieren(code) {
   const bin = atob(code.replace(/-/g, '+').replace(/_/g, '/'));
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0))));
 }
-function linkFuer(daten) {
+// Kurzes Link-Format: "Name~P0,0,0,5,5S.5,0,.5Z3,1,-8" und dann noch gezippt
+const OHNE_GROESSE = 'MCSZ';   // Münze, Checkpoint, Start, Ziel brauchen keine Breite/Länge
+function zahlKurz(v) {
+  return String(Math.round(v * 100) / 100).replace(/^(-?)0\./, '$1.');
+}
+function kurzText(d) {
+  let t = String(d.n || '').replace(/~/g, '') + '~';
+  for (const [typ, x, y, z, w, l, m] of d.o) {
+    const zahlen = OHNE_GROESSE.includes(typ) ? [x, y, z] : [x, y, z, w, l];
+    t += typ + zahlen.map(zahlKurz).join(',') + (m || '');
+  }
+  return t;
+}
+function ausKurzText(t) {
+  const i = t.indexOf('~');
+  const o = [];
+  for (const [, typ, zahlen, m] of t.slice(i + 1).matchAll(/([A-Z])([-0-9.,]*)([a-z]?)/g)) {
+    const z = zahlen.split(',').map(Number);
+    o.push([typ, z[0], z[1], z[2], z[3] || 1, z[4] || 1, m]);
+  }
+  return { n: t.slice(0, i), o };
+}
+async function zippen(text, richtung) {
+  const strom = richtung === 'zu' ? new CompressionStream('deflate-raw') : new DecompressionStream('deflate-raw');
+  const daten = richtung === 'zu' ? new TextEncoder().encode(text) : text;
+  const antwort = new Response(new Blob([daten]).stream().pipeThrough(strom));
+  return new Uint8Array(await antwort.arrayBuffer());
+}
+function zuBase64(bytes) {
+  let bin = ''; for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function ausBase64(code) {
+  return Uint8Array.from(atob(code.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+}
+async function linkFuer(daten) {
   const basis = /^(localhost|127\.)/.test(location.hostname) ? SPIEL_ADRESSE : location.origin + location.pathname;
-  return basis + '#lvl=' + kodieren(daten);
+  const text = kurzText(daten);
+  if (window.CompressionStream) {
+    try { return basis + '#k=' + zuBase64(await zippen(text, 'zu')); } catch (e) {}
+  }
+  return basis + '#t=' + encodeURIComponent(text);
+}
+async function linkLesen(hash) {
+  let m;
+  if ((m = hash.match(/^#k=([A-Za-z0-9_-]+)/))) return ausKurzText(new TextDecoder().decode(await zippen(ausBase64(m[1]), 'auf')));
+  if ((m = hash.match(/^#t=(.+)/))) return ausKurzText(decodeURIComponent(m[1]));
+  if ((m = hash.match(/^#lvl=([A-Za-z0-9_-]+)/))) return dekodieren(m[1]);   // alte lange Links gehen weiter
+  return undefined;
 }
 
 function editorStarten(daten, slot) {
@@ -1440,9 +1486,9 @@ document.getElementById('edMenu').onclick = () => {
   menuZeigen();
 };
 
-function teilenZeigen(daten) {
+async function teilenZeigen(daten) {
   const feld = document.getElementById('teilenLink');
-  feld.value = linkFuer(daten);
+  feld.value = await linkFuer(daten);
   zeige('teilen', true);
   feld.focus(); feld.select();
 }
@@ -1485,10 +1531,11 @@ document.getElementById('neuBtn').onclick = () => editorStarten({
 
 // Wurde das Spiel mit einem Freundes-Link geöffnet?
 let freundDaten = null;
-function freundLinkPruefen() {
-  const m = location.hash.match(/^#lvl=([A-Za-z0-9_-]+)/);
-  if (!m) return false;
-  try { freundDaten = datenPruefen(dekodieren(m[1])); } catch (e) { freundDaten = null; }
+async function freundLinkPruefen() {
+  let roh;
+  try { roh = await linkLesen(location.hash); } catch (e) { roh = null; }
+  if (roh === undefined) return false;
+  freundDaten = datenPruefen(roh);
   if (!freundDaten) { meldung('😕 Der Level-Link ist kaputt'); return false; }
   document.getElementById('freundName').textContent = '„' + freundDaten.n + '“';
   zeige('menu', false);
