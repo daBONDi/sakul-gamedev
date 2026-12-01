@@ -1322,8 +1322,13 @@ async function linkFuer(daten) {
   }
   return basis + code;
 }
+// Telefonbuch für Merk-Links: 4-Zeichen-Code → Level-Link (ohne Adresse davor)
+// Beispiel: 'ab12': '#bBE1pbmkAAAAACgqAAgACkAAABw',  → Link: …/kugelparkour/#ab12
+const MERK_LEVEL = {
+};
 async function linkLesen(hash) {
   let m;
+  if ((m = hash.match(/^#([a-z0-9]{4})$/)) && MERK_LEVEL[m[1]]) return linkLesen(MERK_LEVEL[m[1]]);
   if ((m = hash.match(/^#b([A-Za-z0-9_-]+)$/))) return auspacken(ausBase64(m[1]));
   if ((m = hash.match(/^#z([A-Za-z0-9_-]+)$/))) return auspacken(await zippen(ausBase64(m[1]), 'auf'));
   // ältere Link-Arten gehen weiter:
