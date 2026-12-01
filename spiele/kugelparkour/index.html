@@ -1259,7 +1259,7 @@ function ausKurzText(t) {
 }
 async function zippen(text, richtung) {
   const strom = richtung === 'zu' ? new CompressionStream('deflate-raw') : new DecompressionStream('deflate-raw');
-  const daten = richtung === 'zu' ? new TextEncoder().encode(text) : text;
+  const daten = typeof text === 'string' ? new TextEncoder().encode(text) : text;
   const antwort = new Response(new Blob([daten]).stream().pipeThrough(strom));
   return new Uint8Array(await antwort.arrayBuffer());
 }
@@ -1270,19 +1270,66 @@ function zuBase64(bytes) {
 function ausBase64(code) {
   return Uint8Array.from(atob(code.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 }
+// Noch kürzer: jedes Teil wird in ganz wenige Bytes gepackt.
+// Ein Byte für Typ + Extra, dann der Abstand zum vorigen Teil (in halben Kästchen) und die Größe.
+const TYPEN = 'PETLVDMCSZ', EXTRAS = ['', 'x', 'y', 'z', 'd', 'b', 'v', 'l', 'h', 'r'];
+function packen(d) {
+  const bytes = [];
+  const zahl = v => { do { let b = v & 127; v >>>= 7; if (v) b |= 128; bytes.push(b); } while (v); };
+  const plusMinus = v => zahl(v >= 0 ? v * 2 : -v * 2 - 1);   // -1 → 1, 1 → 2, -2 → 3 ...
+  const name = new TextEncoder().encode(String(d.n || '').slice(0, 30));
+  zahl(name.length); bytes.push(...name);
+  let vx = 0, vy = 0, vz = 0;
+  for (const [typ, x, y, z, w, l, m] of d.o) {
+    const t = TYPEN.indexOf(typ), e = Math.max(0, EXTRAS.indexOf(m || ''));
+    if (t < 0) continue;
+    bytes.push(t * 16 + e);
+    const hx = Math.round(x * 2), hy = Math.round(y * 2), hz = Math.round(z * 2);
+    plusMinus(hx - vx); plusMinus(hy - vy); plusMinus(hz - vz);
+    vx = hx; vy = hy; vz = hz;
+    if (!OHNE_GROESSE.includes(typ)) zahl(Math.round(w * 2));
+    if (!OHNE_GROESSE.includes(typ) && typ !== 'D') zahl(Math.round(l * 2));
+  }
+  return new Uint8Array(bytes);
+}
+function auspacken(bytes) {
+  let i = 0;
+  const zahl = () => { let v = 0, s = 0, b; do { b = bytes[i++]; if (b === undefined) throw 'kaputt'; v += (b & 127) * 2 ** s; s += 7; } while (b & 128); return v; };
+  const plusMinus = () => { const v = zahl(); return v % 2 ? -(v + 1) / 2 : v / 2; };
+  const nl = zahl();
+  const n = new TextDecoder().decode(bytes.slice(i, i + nl)); i += nl;
+  const o = [];
+  let vx = 0, vy = 0, vz = 0;
+  while (i < bytes.length && o.length < 800) {
+    const k = bytes[i++], typ = TYPEN[k >> 4], m = EXTRAS[k & 15] || '';
+    vx += plusMinus(); vy += plusMinus(); vz += plusMinus();
+    let w = 2, l = 2;
+    if (!OHNE_GROESSE.includes(typ)) w = zahl();
+    if (!OHNE_GROESSE.includes(typ) && typ !== 'D') l = zahl();
+    o.push([typ, vx / 2, vy / 2, vz / 2, w / 2, l / 2, m]);
+  }
+  return { n, o };
+}
 async function linkFuer(daten) {
   const basis = /^(localhost|127\.)/.test(location.hostname) ? SPIEL_ADRESSE : location.origin + location.pathname;
-  const text = kurzText(daten);
+  const roh = packen(daten);
+  let code = '#b' + zuBase64(roh);
   if (window.CompressionStream) {
-    try { return basis + '#k=' + zuBase64(await zippen(text, 'zu')); } catch (e) {}
+    try {
+      const gezippt = '#z' + zuBase64(await zippen(roh, 'zu'));
+      if (gezippt.length < code.length) code = gezippt;   // nimm das Kürzere
+    } catch (e) {}
   }
-  return basis + '#t=' + encodeURIComponent(text);
+  return basis + code;
 }
 async function linkLesen(hash) {
   let m;
+  if ((m = hash.match(/^#b([A-Za-z0-9_-]+)$/))) return auspacken(ausBase64(m[1]));
+  if ((m = hash.match(/^#z([A-Za-z0-9_-]+)$/))) return auspacken(await zippen(ausBase64(m[1]), 'auf'));
+  // ältere Link-Arten gehen weiter:
   if ((m = hash.match(/^#k=([A-Za-z0-9_-]+)/))) return ausKurzText(new TextDecoder().decode(await zippen(ausBase64(m[1]), 'auf')));
   if ((m = hash.match(/^#t=(.+)/))) return ausKurzText(decodeURIComponent(m[1]));
-  if ((m = hash.match(/^#lvl=([A-Za-z0-9_-]+)/))) return dekodieren(m[1]);   // alte lange Links gehen weiter
+  if ((m = hash.match(/^#lvl=([A-Za-z0-9_-]+)/))) return dekodieren(m[1]);
   return undefined;
 }
 
