@@ -101,7 +101,8 @@ const LEVELS = [
 ];
 
 let lvlNr = 0, lvl, karte, breite, hoehe;
-let held, gegner, sachen, schuesse, feuerbaelle, teilchen, wetter, boss, kaefig, portal;
+let held, boss, kaefig, portal;
+let gegner = [], sachen = [], schuesse = [], feuerbaelle = [], teilchen = [], wetter = [];
 let kamera = 0, zustand = 'titel', zeit = 0, flocken = 0, flockenLevel = 0, meldungZeit = 0;
 
 function kachel(c, r) {
