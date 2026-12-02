@@ -935,19 +935,21 @@ function updateEisloecher(dt, mitte) {
 }
 
 // ----- Schneeballschlacht mit dem Yeti -----
-const duell = { getroffen: 0, wurf: 2, an: false };
+const duell = { getroffen: 0, wurf: 2, an: false, schuetteln: 0 };
 function updateDuell(dt, mitte) {
   const a = aufgabe('yeti'), yeti = npcs.yeti.mesh, h = held;
   const d = Math.hypot(h.x - ORTE.yeti.x, h.z - ORTE.yeti.z);
   duell.an = a.status === 'aktiv' && d < 35;
-  const zielX = duell.an ? ORTE.yeti.x + Math.sin(zeit * 0.9) * 6 : ORTE.yeti.x;
+  duell.schuetteln -= dt;
+  const zielX = duell.an ? ORTE.yeti.x + Math.sin(zeit * 0.9) * 6 + Math.sin(zeit * 2.3) * 1 : ORTE.yeti.x;
   yeti.position.x += (zielX - yeti.position.x) * Math.min(1, dt * 3);
   yeti.position.y = hoehe(yeti.position.x, yeti.position.z) + (duell.an ? Math.abs(Math.sin(zeit * 3)) * 0.3 : 0);
   yeti.children.forEach(c => { if (c.name === 'arm') c.rotation.z = duell.an ? Math.sin(zeit * 4) * 0.6 : 0; });
+  yeti.rotation.z = duell.schuetteln > 0 ? Math.sin(zeit * 40) * 0.1 : 0;
   if (!duell.an) return;
   duell.wurf -= dt;
   if (duell.wurf <= 0) {
-    duell.wurf = 1.3 + Math.random() * 0.7;
+    duell.wurf = 1.2 + Math.random() * 0.6;
     wirfKugel(yeti.position.clone().add(new THREE.Vector3(0, 4.5, 0)), mitte, 1, 0.9, 'schnee');
   }
 }
@@ -1336,6 +1338,11 @@ function bewegeHeld(dt) {
       if (zeit > hitzeGesagt) { zeigeMeldung('🔥 Viel zu heiß! Hier kommst du nicht weiter.'); hitzeGesagt = zeit + 4; }
     }
   }
+  // Während des Kampfs gegen Rußflügel bleibt man im Krater
+  if (russ.wach && !russ.tot) {
+    const dx = h.x - ORTE.krater.x, dz = h.z - ORTE.krater.z, d = Math.hypot(dx, dz);
+    if (d > 22) { h.x = ORTE.krater.x + dx / d * 22; h.z = ORTE.krater.z + dz / d * 22; }
+  }
   const warAmBoden = h.amBoden;
   h.vy -= SCHWERKRAFT * dt;
   h.y += h.vy * dt;
@@ -1454,8 +1461,9 @@ function update(dt) {
     if (s.leben > 0) bossTreffer(s, p);
     if (s.leben > 0 && duell.an) {
       const y = npcs.yeti.mesh.position;
-      if (Math.hypot(p.x - y.x, p.z - y.z) < 2 && p.y > y.y && p.y < y.y + 5.5) {
+      if (duell.schuetteln <= 0 && Math.hypot(p.x - y.x, p.z - y.z) < 2 && p.y > y.y && p.y < y.y + 5.5) {
         s.leben = 0; poff(p.x, p.y, p.z, '#ffffff', 10, 4);
+        duell.schuetteln = 0.8;   // Bruno schüttelt sich kurz den Schnee ab
         piep(600, 0.12, 'square', 0.07, 900);
         fortschritt('yeti');
         const a = aufgabe('yeti');
@@ -1560,7 +1568,7 @@ function update(dt) {
   for (const id of Object.keys(NPCS)) {
     const n = npcs[id], o = n.mesh.position;
     const d = Math.hypot(o.x - h.x, o.z - h.z);
-    if (d < 25 && !(id === 'yeti' && duell.an)) schauZu(n.mesh, h.x, h.z);
+    if (d < 25) schauZu(n.mesh, h.x, h.z);
     if (d < 5) {
       if (!n.nah || markeVon(id) === 'fertig') { n.nah = true; sprich(id); }
     } else if (d > 8) n.nah = false;
@@ -1807,7 +1815,7 @@ function updateRuss(dt, mitte) {
     b.wurf = (1.4 + Math.random() * 0.5) / wut;
     wirfKugel(m.position.clone().add(new THREE.Vector3(0, 3, 0)), mitte, wut > 1 ? 3 : 1, 1.0, 'feuer', 6);
   }
-  if (m.position.clone().add(new THREE.Vector3(0, 2.5, 0)).distanceTo(mitte) < 3) aua(m.position.x, m.position.z, 1.5);
+  if (m.position.clone().add(new THREE.Vector3(0, 2.5, 0)).distanceTo(mitte) < 3) aua(m.position.x, m.position.z, 0.8);
 }
 
 function bewegeDeko(dt) {
