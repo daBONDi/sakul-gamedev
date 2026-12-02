@@ -831,7 +831,7 @@ function update(dt) {
   sachen = sachen.filter(s => !s.weg);
 
   // Ziel-Portal
-  if (portal && Math.abs(mitte.x - portal.x) < 0.8 && Math.abs(mitte.y - portal.mesh.position.y) < 6) {
+  if (portal && mitte.x > portal.x - 0.8) {
     zustand = 'geschafft';
     [600, 800, 1000, 1300].forEach((f, i) => setTimeout(() => piep(f, 0.15, 'square', 0.06), i * 110));
     zeigeSchirm();
