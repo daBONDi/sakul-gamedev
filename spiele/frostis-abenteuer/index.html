@@ -82,7 +82,7 @@ const ORTE = {
   olga:    { x: 166, z: 16 },      // Eule am Eisturm
   turm:    { x: 185, z: 0 },
   pingu:   { x: 150, z: -150 },    // Pinguin-Mama
-  burg:    { x: 0, z: 208 },       // Vulkan-Burg
+  burg:    { x: 0, z: 200 },       // Vulkan-Burg
 };
 const LAVA_Z = 146;                // Mitte des Lava-Flusses
 
@@ -92,7 +92,7 @@ const FLACH = [
   { ...ORTE.see, r: 45, rand: 16, h: 0.4 },
   { ...ORTE.turm, r: 20, rand: 14, h: 3 },
   { ...ORTE.pingu, r: 16, rand: 12, h: 3 },
-  { x: 0, z: 205, r: 38, rand: 18, h: 8 },
+  { x: 0, z: 200, r: 36, rand: 14, h: 8 },
 ];
 // Wie hoch ist der Boden an dieser Stelle?
 function hoehe(x, z) {
@@ -104,8 +104,8 @@ function hoehe(x, z) {
   }
   const rand = Math.max(Math.abs(x), Math.abs(z));
   h += glatt(222, 290, rand) * 50;                                // Berge am Rand
-  const dv = Math.hypot(x, z - 280);
-  h += 60 * (1 - glatt(0, 75, dv)) - 20 * (1 - glatt(0, 9, dv));    // Vulkan mit Krater
+  const dv = Math.hypot(x, z - 300);
+  h += 70 * (1 - glatt(0, 65, dv)) - 20 * (1 - glatt(0, 9, dv));    // Vulkan mit Krater
   const t = glatt(6, 12, Math.abs(z - LAVA_Z));
   h = h * t - 3 * (1 - t);                                         // Lava-Fluss
   return h;
@@ -118,7 +118,7 @@ function bodenFarbe(x, z, y, c) {
   if (see < 47) schnee.set('#a8e4ff');
   if (Math.sin(x * 0.3) * Math.sin(z * 0.27) > 0.6) schnee.offsetHSL(0, 0, -0.04);
   const vulkan = glatt(95, 135, z);
-  c.copy(schnee).lerp(new THREE.Color(z > 168 ? '#5b4a47' : '#3a3034'), vulkan);
+  c.copy(schnee).lerp(new THREE.Color(z > 164 ? '#5b4a47' : '#3a3034'), vulkan);
   if (y > 22 && z < 120) c.lerp(new THREE.Color('#8fa3b8'), glatt(22, 40, y) * 0.6);
   if (Math.abs(z - LAVA_Z) < 12) c.lerp(new THREE.Color('#1d1517'), 1 - glatt(6, 12, Math.abs(z - LAVA_Z)));
   return c;
@@ -184,7 +184,7 @@ const rnd = () => (saat = (saat * 16807) % 2147483647) / 2147483647;
 // Lava-Fluss und Vulkan-Glut
 const lavaMat = leucht('#ff5a1f');
 teil(scene, box, lavaMat, 0, -1.3, LAVA_Z, 600, 0.2, 18);
-teil(scene, zylGeo, lavaMat, 0, hoehe(0, 280) + 0.5, 280, 8, 0.3, 8);
+teil(scene, zylGeo, lavaMat, 0, hoehe(0, 300) + 0.5, 300, 8, 0.3, 8);
 
 // ----- Hindernisse: Kisten (eckig) und Säulen (rund) -----
 const kisten = [];
@@ -304,8 +304,9 @@ function schild(x, z, text) {
   [[-14, -8], [14, -10], [-16, 12], [16, 14], [0, -20]].forEach(([x, z]) => {
     const y = hoehe(x, z);
     teil(scene, iglu, schneeMat, x, y, z, 4.5);
-    const tuer = teil(scene, box, lambert('#2a3a55'), 0, 0, 0, 1.6, 2, 1);
-    tuer.position.set(x + Math.sign(-x) * 4.2, y + 1, z);
+    const l = Math.hypot(x, z), dx = -x / l, dz = -z / l;
+    const tuer = teil(scene, box, lambert('#2a3a55'), x + dx * 4.2, y + 1, z + dz * 4.2, 1.6, 2, 1);
+    tuer.rotation.y = Math.atan2(dx, dz);
     saeule(x, z, 4.6, y + 4.5);
   });
   // Lagerfeuer aus Eis (blau)
@@ -344,13 +345,14 @@ let turmSpitze;
 
 // ----- Die Vulkan-Burg -----
 let tor;
+const HS = 24;     // halbe Breite der Burg
 {
-  const { x, z } = ORTE.burg, y = 8, h = 9, hs = 28, mat = lambert('#3a2f33');
+  const { x, z } = ORTE.burg, y = 8, h = 9, hs = HS, mat = lambert('#3a2f33');
   kiste(x - hs, 0, z, 2, y + h, hs * 2, mat);               // Westmauer
   kiste(x + hs, 0, z, 2, y + h, hs * 2, mat);               // Ostmauer
   kiste(x, 0, z + hs, hs * 2 + 2, y + h, 2, mat);           // Südmauer
-  kiste(x - 16.5, 0, z - hs, 23, y + h, 2, mat);            // Nordmauer links
-  kiste(x + 16.5, 0, z - hs, 23, y + h, 2, mat);            // Nordmauer rechts
+  kiste(x - 14, 0, z - hs, 20, y + h, 2, mat);              // Nordmauer links
+  kiste(x + 14, 0, z - hs, 20, y + h, 2, mat);              // Nordmauer rechts
   for (const [tx, tz] of [[-hs, -hs], [hs, -hs], [-hs, hs], [hs, hs], [-6, -hs], [6, -hs]]) {
     kiste(x + tx, 0, z + tz, 4, y + h + 4, 4, mat);         // Türme
     teil(scene, kugelGeo, leucht('#ff7a2f'), x + tx, y + h + 4.3, z + tz, 0.6);
@@ -716,7 +718,7 @@ for (let i = 0; i < 8; i++) neueFledermaus((rnd() - 0.5) * 240, 100 + rnd() * 70
 // Flämmchen im Käfig, und der Lava-Golem
 const kaefig = {};
 {
-  const { x, z } = ORTE.burg, y = hoehe(x, z + 20);
+  const { x, z } = ORTE.burg, y = hoehe(x, z + 17);
   kaefig.mesh = new THREE.Group();
   kaefig.drache = baueDrache(FLAEMMCHEN);
   kaefig.drache.scale.setScalar(1.3);
@@ -729,7 +731,7 @@ const kaefig = {};
   }
   teil(kaefig.gitter, new THREE.CylinderGeometry(1.7, 1.7, 0.25, 20), lambert('#444444'), 0, 3.4, 0, 1);
   kaefig.mesh.add(kaefig.gitter);
-  kaefig.mesh.position.set(x, y, z + 20);
+  kaefig.mesh.position.set(x, y, z + 17);
   kaefig.auf = 0;
   scene.add(kaefig.mesh);
   kaefig.drache.rotation.y = Math.PI / 2;
@@ -924,7 +926,7 @@ function zeigeHud() {
     document.getElementById('zahlen').textContent = zahlen;
     hudAlt = herzen + zahlen;
   }
-  document.getElementById('aufgaben').style.display = imMenue ? 'none' : 'block';
+  for (const id of ['aufgaben', 'karte', 'kartenHilfe']) document.getElementById(id).style.display = imMenue ? 'none' : '';
   meldungEl.style.opacity = meldungZeit > 0 && zustand === 'spiel' ? 1 : 0;
   dialogEl.style.opacity = dialogZeit > 0 && zustand === 'spiel' ? 1 : 0;
   const bar = document.getElementById('bossbar');
@@ -1216,7 +1218,7 @@ function update(dt) {
     }
     s.mesh.rotation.y += dt * 2;
     s.mesh.position.y = s.start.y + Math.sin(zeit * 3 + s.start.x) * 0.2;
-    if (s.mesh.position.distanceTo(mitte) < 1.5) {
+    if (s.mesh.position.distanceTo(mitte) < 1.8) {
       s.weg = true; scene.remove(s.mesh);
       const p = s.mesh.position;
       if (s.art === 'flocke') { flocken++; piep(1400, 0.08, 'sine', 0.07, 2000); poff(p.x, p.y, p.z, '#ffffff', 10, 3); }
@@ -1260,7 +1262,7 @@ function update(dt) {
   }
 
   // ----- Burgtor -----
-  const zumTor = Math.hypot(h.x - ORTE.burg.x, h.z - (ORTE.burg.z - 28));
+  const zumTor = Math.hypot(h.x - ORTE.burg.x, h.z - (ORTE.burg.z - HS));
   if (tor.offen === 0 && zumTor < 9) {
     if (kristalle() >= 4) { tor.offen = 0.001; zeigeMeldung('Die 4 Kristalle leuchten … das Tor öffnet sich!'); piep(110, 1.2, 'sawtooth', 0.1, 60); }
     else if (!tor.gesagt) { zeigeDialog('Burgtor', `Das Tor ist verschlossen! Du brauchst 4 Eis-Kristalle – du hast ${kristalle()}. Hilf den Tieren der Insel!`); tor.gesagt = true; }
@@ -1307,7 +1309,7 @@ function besiege(g) {
 function updateBoss(dt, mitte) {
   if (boss.tot) return;
   const h = held;
-  const inBurg = Math.abs(h.x - ORTE.burg.x) < 27 && h.z > ORTE.burg.z - 26 && h.z < ORTE.burg.z + 27;
+  const inBurg = Math.abs(h.x - ORTE.burg.x) < HS - 1 && h.z > ORTE.burg.z - HS + 2 && h.z < ORTE.burg.z + HS;
   if (!boss.wach && inBurg) {
     boss.wach = true;
     zeigeMeldung('Der Lava-Golem! Friere ihn mit deinem Eis-Atem ein!');
@@ -1321,8 +1323,8 @@ function updateBoss(dt, mitte) {
   const wut = boss.hp < boss.max / 2 ? 1.5 : 1;
   const dx = h.x - boss.x, dz = h.z - boss.z, d = Math.hypot(dx, dz);
   if (d > 3) { boss.x += dx / d * 3 * wut * dt; boss.z += dz / d * 3 * wut * dt; }
-  boss.x = Math.max(ORTE.burg.x - 24, Math.min(ORTE.burg.x + 24, boss.x));
-  boss.z = Math.max(ORTE.burg.z - 23, Math.min(ORTE.burg.z + 16, boss.z));
+  boss.x = Math.max(ORTE.burg.x - HS + 4, Math.min(ORTE.burg.x + HS - 4, boss.x));
+  boss.z = Math.max(ORTE.burg.z - HS + 4, Math.min(ORTE.burg.z + 12, boss.z));
   boss.vy -= SCHWERKRAFT * dt; boss.y += boss.vy * dt;
   const b = hoehe(boss.x, boss.z);
   if (boss.y <= b) { boss.y = b; boss.vy = 0; if (Math.random() < dt * 0.35) boss.vy = 22; }
