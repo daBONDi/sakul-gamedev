@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+  <title>Frostis Abenteuer</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #0d1530; display: flex; align-items: center; justify-content: center; height: 100vh; overflow: hidden; font-family: system-ui, sans-serif; user-select: none; touch-action: none; }
+    canvas { max-width: 100vw; max-height: 100vh; image-rendering: auto; background: #000; }
+    #touch { position: fixed; inset: auto 0 12px 0; display: none; justify-content: space-between; padding: 0 12px; pointer-events: none; }
+    #touch div { display: flex; gap: 12px; }
+    #touch button { pointer-events: auto; width: 72px; height: 72px; border-radius: 50%; border: 3px solid #fff8; background: #fff3; color: #fff; font-size: 28px; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <canvas id="c" width="960" height="520"></canvas>
+  <div id="touch">
+    <div><button data-k="links">◀</button><button data-k="rechts">▶</button></div>
+    <div><button data-k="schuss">❄</button><button data-k="sprung">⬆</button></div>
+  </div>
+
+<script>
+// ===================== Grundlagen =====================
+const cv = document.getElementById('c');
+const ctx = cv.getContext('2d');
+const B = cv.width, H = cv.height;
+const T = 40;               // Größe eines Kästchens in Pixeln
+const SCHWERKRAFT = 1800;
+const SPRUNG = 730;
+const TEMPO = 270;
+
+// ===================== Level =====================
+// #  = Boden        =  = Wolken-/Eis-Brett (von unten durchspringbar)
+// ^  = Stacheln     ~  = Lava
+// *  = Schneeflocke H  = Herz
+// S  = Schleim      B  = Fledermaus
+// P  = Start        F  = Ziel-Portal
+// G  = Lava-Golem   K  = Käfig mit Flämmchen
+const LEVELS = [
+  {
+    name: 'Level 1: Schneewald',
+    himmel: ['#7ec4ff', '#e6f5ff'], berge: '#b9d9f5', berge2: '#93bfe6',
+    boden: '#7a5a3c', oben: '#ffffff', brett: '#d8f0ff', schleim: '#4fc3f7', wetter: 'schnee',
+    karte: [
+      '',
+      '',
+      '',
+      '                                        * * *',
+      '                                                                     * * *',
+      '                                      =========                     =======           B',
+      '                * * *',
+      '                            B                         * *',
+      '              ========              =======         ======      ========          ========',
+      '',
+      'P      * * *          S                     S    H         S     ^^         S            * *     F',
+      '##############################    ####################    ######################    ##############',
+      '##############################    ####################    ######################    ##############',
+    ]
+  },
+  {
+    name: 'Level 2: Eishöhle',
+    himmel: ['#1b2a4a', '#3a5a8a'], berge: '#2a3f66', berge2: '#22345a',
+    boden: '#3d5b80', oben: '#9fe7ff', brett: '#9fe7ff', schleim: '#b26bff', wetter: 'glitzer',
+    karte: [
+      '##########################################################################################################',
+      '##########################################################################################################',
+      '',
+      '                         * * *                             B                  * * *',
+      '                        =======          * H *                               =======',
+      '                                        =======          * * *',
+      '             B                                          =======        B',
+      '        * * *               =====                                                     * *',
+      '      =======                            ^^           ======          ======         =====',
+      '                     * *               ######',
+      'P            S      =====       S      ######    S              ^^^        S                S      F',
+      '########################    ##################    ##########################    ########################',
+      '########################    ##################    ##########################    ########################',
+    ]
+  },
+  {
+    name: 'Level 3: Vulkan-Burg',
+    himmel: ['#3a0f0f', '#a8341e'], berge: '#5a1a12', berge2: '#401010',
+    boden: '#2b2226', oben: '#ff7a2f', brett: '#8a6a5a', schleim: '#ff4d4d', wetter: 'funken',
+    karte: [
+      '',
+      '',
+      '',
+      '                                 * * *                       * H *',
+      '                                =======                     =======',
+      '                  B                         B                                B',
+      '            * * *                                     * *',
+      '           =======            ====       =====      ======             ======',
+      '',
+      '                         * *                                  * *',
+      'P       S            S          ^^     S          S        ======     S                       G       K  ',
+      '##################      ###############    ##############          ##########################################',
+      '##################~~~~~~###############~~~~##############~~~~~~~~~~##########################################',
+    ]
+  }
+];
+
+let lvlNr = 0, lvl, karte, breite, hoehe;
+let held, boss, kaefig, portal;
+let gegner = [], sachen = [], schuesse = [], feuerbaelle = [], teilchen = [], wetter = [];
+let kamera = 0, zustand = 'titel', zeit = 0, flocken = 0, flockenLevel = 0, meldungZeit = 0;
+
+function kachel(c, r) {
+  if (c < 0 || c >= breite) return '#';
+  if (r < 0 || r >= hoehe) return ' ';
+  return karte[r][c];
+}
+function fest(c, r) { return kachel(c, r) === '#'; }
+
+function ladeLevel(nr) {
+  lvlNr = nr;
+  lvl = LEVELS[nr];
+  hoehe = lvl.karte.length;
+  breite = Math.max(...lvl.karte.map(z => z.length)) + 2;
+  karte = lvl.karte.map(z => z.padEnd(breite, ' ').split(''));
+  gegner = []; sachen = []; schuesse = []; feuerbaelle = []; teilchen = []; wetter = [];
+  boss = null; kaefig = null; portal = null;
+  flockenLevel = 0;
+  for (let r = 0; r < hoehe; r++) for (let c = 0; c < breite; c++) {
+    const z = karte[r][c], x = c * T, unten = (r + 1) * T;
+    if (z === 'P') held = neuerHeld(x + 3, unten - 30);
+    else if (z === '*') sachen.push({ art: 'flocke', x: x + 8, y: r * T + 8, w: 24, h: 24 });
+    else if (z === 'H') sachen.push({ art: 'herz', x: x + 8, y: r * T + 8, w: 24, h: 24 });
+    else if (z === 'S') gegner.push({ art: 'schleim', x: x + 2, y: unten - 26, w: 36, h: 26, vx: -60, vy: 0, t: Math.random() * 6 });
+    else if (z === 'B') gegner.push({ art: 'fledermaus', bx: x, by: r * T + 8, x: x, y: r * T + 8, w: 32, h: 22, t: Math.random() * 6 });
+    else if (z === 'F') portal = { x: x - 10, y: unten - 90, w: 60, h: 90 };
+    else if (z === 'G') boss = { x: x, y: unten - 110, w: 90, h: 110, vx: 0, vy: 0, hp: 20, max: 20, heimX: x, wach: false, wurf: 1.5, treffer: 0, tot: false };
+    else if (z === 'K') kaefig = { x: x - 20, y: unten - 90, w: 80, h: 90, auf: 0 };
+    if ('PSB*HFGK'.includes(z)) karte[r][c] = ' ';
+  }
+  held.leben = held.leben ?? 3;
+  kamera = 0;
+  meldungZeit = 2.5;
+}
+
+function neuerHeld(x, y) {
+  return { x, y, w: 34, h: 30, vx: 0, vy: 0, amBoden: false, blick: 1, leben: herzenMerken ?? 3,
+           schutz: 0, kuehl: 0, sicher: { x, y }, sprungGedrueckt: false, doppel: true, t: 0 };
+}
+let herzenMerken = 3;
+
+// ===================== Eingabe =====================
+const tasten = {};
+const TASTEN = {
+  ArrowLeft: 'links', KeyA: 'links', ArrowRight: 'rechts', KeyD: 'rechts',
+  ArrowUp: 'sprung', KeyW: 'sprung', Space: 'sprung',
+  KeyX: 'schuss', KeyJ: 'schuss', KeyF: 'schuss', Enter: 'start'
+};
+addEventListener('keydown', e => {
+  const k = TASTEN[e.code];
+  if (k) { tasten[k] = true; e.preventDefault(); }
+  if (k === 'start' || k === 'sprung') weiter();
+});
+addEventListener('keyup', e => { const k = TASTEN[e.code]; if (k) tasten[k] = false; });
+cv.addEventListener('pointerdown', () => weiter());
+
+if ('ontouchstart' in window) {
+  document.getElementById('touch').style.display = 'flex';
+  document.querySelectorAll('#touch button').forEach(b => {
+    const k = b.dataset.k;
+    b.addEventListener('pointerdown', e => { e.preventDefault(); tasten[k] = true; if (k === 'sprung') weiter(); });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, () => tasten[k] = false));
+  });
+}
+
+function weiter() {
+  starteTon();
+  if (zustand === 'titel') { zustand = 'story'; zeit = 0; }
+  else if (zustand === 'story' && zeit > 0.6) { herzenMerken = 3; flocken = 0; ladeLevel(0); zustand = 'spiel'; }
+  else if (zustand === 'geschafft' && zeit > 0.8) { herzenMerken = held.leben; ladeLevel(lvlNr + 1); zustand = 'spiel'; }
+  else if (zustand === 'verloren' && zeit > 0.8) { herzenMerken = 3; flocken -= flockenLevel; ladeLevel(lvlNr); zustand = 'spiel'; }
+  else if (zustand === 'gewonnen' && zeit > 2) { zustand = 'titel'; zeit = 0; }
+}
+
+// ===================== Töne (Web Audio) =====================
+let ton = null;
+function starteTon() { if (!ton) { try { ton = new AudioContext(); } catch (e) {} } }
+function piep(freq, dauer = 0.1, art = 'square', laut = 0.08, bisFreq = null) {
+  if (!ton) return;
+  const o = ton.createOscillator(), g = ton.createGain();
+  o.type = art; o.frequency.value = freq;
+  if (bisFreq) o.frequency.exponentialRampToValueAtTime(bisFreq, ton.currentTime + dauer);
+  g.gain.setValueAtTime(laut, ton.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, ton.currentTime + dauer);
+  o.connect(g).connect(ton.destination);
+  o.start(); o.stop(ton.currentTime + dauer);
+}
+
+// ===================== Physik =====================
+function bewege(k, dt) {
+  // waagrecht
+  k.x += k.vx * dt;
+  let c0 = Math.floor(k.x / T), c1 = Math.floor((k.x + k.w - 1) / T);
+  let r0 = Math.floor(k.y / T), r1 = Math.floor((k.y + k.h - 1) / T);
+  k.anWand = false;
+  for (let r = r0; r <= r1; r++) {
+    if (k.vx > 0 && fest(c1, r)) { k.x = c1 * T - k.w; k.vx = 0; k.anWand = true; break; }
+    if (k.vx < 0 && fest(c0, r)) { k.x = (c0 + 1) * T; k.vx = 0; k.anWand = true; break; }
+  }
+  // senkrecht
+  const altUnten = k.y + k.h;
+  k.vy = Math.min(k.vy + SCHWERKRAFT * dt, 900);
+  k.y += k.vy * dt;
+  k.amBoden = false;
+  c0 = Math.floor(k.x / T); c1 = Math.floor((k.x + k.w - 1) / T);
+  r0 = Math.floor(k.y / T); r1 = Math.floor((k.y + k.h - 1) / T);
+  for (let c = c0; c <= c1; c++) {
+    if (k.vy > 0 && (fest(c, r1) || (kachel(c, r1) === '=' && altUnten <= r1 * T + 1))) {
+      k.y = r1 * T - k.h; k.vy = 0; k.amBoden = true; break;
+    }
+    if (k.vy < 0 && fest(c, r0)) { k.y = (r0 + 1) * T; k.vy = 0; break; }
+  }
+}
+function trifft(a, b) { return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y; }
+function beruehrtKachel(k, zeichen, rand = 0) {
+  const c0 = Math.floor((k.x + rand) / T), c1 = Math.floor((k.x + k.w - 1 - rand) / T);
+  const r0 = Math.floor((k.y + rand) / T), r1 = Math.floor((k.y + k.h - 1) / T);
+  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) if (kachel(c, r) === zeichen) return true;
+  return false;
+}
+
+function poff(x, y, farbe, n = 12, kraft = 200) {
+  for (let i = 0; i < n; i++) {
+    const w = Math.random() * Math.PI * 2, s = Math.random() * kraft;
+    teilchen.push({ x, y, vx: Math.cos(w) * s, vy: Math.sin(w) * s - 80, leben: 0.6 + Math.random() * 0.4, farbe, gr: 3 + Math.random() * 4 });
+  }
+}
+
+function aua(stoss = 1) {
+  if (held.schutz > 0) return;
+  held.leben--;
+  held.schutz = 1.4;
+  held.vy = -450; held.vx = -held.blick * 250 * stoss;
+  piep(220, 0.25, 'sawtooth', 0.1, 80);
+  poff(held.x + 17, held.y + 15, '#ff6b6b', 10);
+  if (held.leben <= 0) { zustand = 'verloren'; zeit = 0; piep(300, 0.6, 'triangle', 0.12, 60); }
+}
+
+function reinGefallen() {
+  held.leben--;
+  piep(400, 0.4, 'triangle', 0.1, 80);
+  if (held.leben <= 0) { zustand = 'verloren'; zeit = 0; return; }
+  held.x = held.sicher.x; held.y = held.sicher.y - 4; held.vx = 0; held.vy = 0; held.schutz = 1.5;
+}
+
+// ===================== Spiel-Logik =====================
+function update(dt) {
+  zeit += dt;
+  if (zustand !== 'spiel') { updateTeilchen(dt); return; }
+  meldungZeit -= dt;
+  const h = held;
+  h.t += dt;
+
+  // Laufen
+  const ziel = (tasten.rechts ? 1 : 0) - (tasten.links ? 1 : 0);
+  if (ziel !== 0) h.blick = ziel;
+  const beschl = h.amBoden ? 2400 : 1400;
+  if (ziel !== 0) h.vx += ziel * beschl * dt;
+  else h.vx *= h.amBoden ? 0.75 : 0.95;
+  h.vx = Math.max(-TEMPO, Math.min(TEMPO, h.vx));
+
+  // Springen (mit Doppelsprung, weil Frosti kleine Flügel hat!)
+  if (tasten.sprung && !h.sprungGedrueckt) {
+    if (h.amBoden) { h.vy = -SPRUNG; piep(520, 0.12, 'square', 0.06, 900); }
+    else if (h.doppel) { h.vy = -SPRUNG * 0.85; h.doppel = false; piep(700, 0.12, 'square', 0.06, 1200); poff(h.x + 17, h.y + 30, '#ffffff', 8, 120); }
+  }
+  if (!tasten.sprung && h.vy < -200) h.vy *= 0.85; // kurz tippen = kleiner Sprung
+  h.sprungGedrueckt = !!tasten.sprung;
+
+  bewege(h, dt);
+  if (h.amBoden) h.doppel = true;
+  h.schutz -= dt;
+
+  // Sicherer Punkt merken (für Respawn)
+  if (h.amBoden && !beruehrtKachel(h, '^') && !gegner.some(g => Math.abs(g.x - h.x) < 120 && Math.abs(g.y - h.y) < 80)) {
+    h.sicher = { x: h.x, y: h.y };
+  }
+
+  // Eis-Atem
+  h.kuehl -= dt;
+  if (tasten.schuss && h.kuehl <= 0) {
+    h.kuehl = 0.28;
+    schuesse.push({ x: h.x + (h.blick > 0 ? h.w : -16), y: h.y + 8, w: 16, h: 14, vx: h.blick * 560, leben: 0.75 });
+    piep(1200, 0.08, 'triangle', 0.05, 600);
+  }
+
+  // Gefahren
+  if (beruehrtKachel(h, '^', 6)) aua(0.5);
+  if (beruehrtKachel(h, '~', 4) || h.y > hoehe * T + 40) reinGefallen();
+  if (zustand !== 'spiel') return;
+
+  // Schüsse
+  for (const s of schuesse) {
+    s.x += s.vx * dt; s.leben -= dt;
+    if (fest(Math.floor((s.x + s.w / 2) / T), Math.floor((s.y + s.h / 2) / T))) { s.leben = 0; poff(s.x + 8, s.y + 7, '#bdf3ff', 5, 80); }
+    if (Math.random() < 0.6) teilchen.push({ x: s.x + 8, y: s.y + 7, vx: 0, vy: 20, leben: 0.25, farbe: '#e6fbff', gr: 3 });
+    for (const g of gegner) if (!g.tot && trifft(s, g)) {
+      g.tot = true; s.leben = 0; flocken += 2; poff(g.x + g.w / 2, g.y + g.h / 2, '#bdf3ff', 16);
+      piep(900, 0.15, 'square', 0.06, 300);
+    }
+    if (boss && !boss.tot && trifft(s, boss)) {
+      s.leben = 0; boss.hp--; boss.treffer = 0.12; poff(s.x + 8, s.y + 7, '#bdf3ff', 8);
+      piep(300, 0.1, 'square', 0.07, 200);
+      if (boss.hp <= 0) bossBesiegt();
+    }
+  }
+  schuesse = schuesse.filter(s => s.leben > 0);
+
+  // Gegner
+  for (const g of gegner) {
+    if (g.tot) continue;
+    g.t += dt;
+    if (g.art === 'schleim') {
+      g.richtung = g.richtung || -1;
+      g.vx = g.richtung * 60;
+      bewege(g, dt);
+      // an Wänden und Kanten umdrehen
+      const vorne = g.richtung > 0 ? g.x + g.w + 2 : g.x - 2;
+      const unter = kachel(Math.floor(vorne / T), Math.floor((g.y + g.h + 4) / T));
+      if (g.anWand || (g.amBoden && unter !== '#' && unter !== '=')) g.richtung = -g.richtung;
+    } else {
+      g.x = g.bx + Math.sin(g.t * 1.2) * 90;
+      g.y = g.by + Math.sin(g.t * 3) * 18;
+    }
+    if (trifft(h, g)) {
+      // Von oben draufspringen?
+      if (h.vy > 0 && h.y + h.h - g.y < 18) {
+        g.tot = true; h.vy = -500; h.doppel = true; flocken += 2;
+        poff(g.x + g.w / 2, g.y + g.h / 2, lvl.schleim, 14); piep(600, 0.15, 'square', 0.07, 1000);
+      } else aua();
+    }
+  }
+  gegner = gegner.filter(g => !g.tot);
+
+  // Sachen einsammeln
+  for (const s of sachen) {
+    if (!s.weg && trifft(h, s)) {
+      s.weg = true;
+      if (s.art === 'flocke') { flocken++; flockenLevel++; piep(1400, 0.08, 'sine', 0.07, 2000); }
+      else { h.leben = Math.min(5, h.leben + 1); piep(600, 0.3, 'sine', 0.1, 1200); }
+      poff(s.x + 12, s.y + 12, s.art === 'flocke' ? '#ffffff' : '#ff6b8a', 8, 120);
+    }
+  }
+  sachen = sachen.filter(s => !s.weg);
+
+  // Ziel-Portal
+  if (portal && trifft(h, portal)) {
+    zustand = 'geschafft'; zeit = 0;
+    [600, 800, 1000, 1300].forEach((f, i) => setTimeout(() => piep(f, 0.15, 'square', 0.06), i * 110));
+  }
+
+  updateBoss(dt);
+
+  // Käfig / Flämmchen
+  if (kaefig) {
+    if (boss && boss.tot) kaefig.auf = Math.min(1, kaefig.auf + dt * 0.6);
+    if (kaefig.auf >= 1 && trifft(h, kaefig)) {
+      zustand = 'gewonnen'; zeit = 0;
+      const best = +(localStorage.getItem('frosti-rekord') || 0);
+      if (flocken > best) localStorage.setItem('frosti-rekord', flocken);
+      [523, 659, 784, 1047, 784, 1047].forEach((f, i) => setTimeout(() => piep(f, 0.22, 'triangle', 0.1), i * 160));
+    }
+  }
+
+  updateTeilchen(dt);
+
+  // Kamera
+  const zielKam = h.x - B * 0.4;
+  kamera += (zielKam - kamera) * Math.min(1, dt * 6);
+  kamera = Math.max(0, Math.min(breite * T - B, kamera));
+}
+
+function updateBoss(dt) {
+  if (!boss || boss.tot) return;
+  const h = held;
+  if (!boss.wach && h.x > boss.x - 550) { boss.wach = true; meldungZeit = 2.5; piep(90, 0.8, 'sawtooth', 0.12, 50); }
+  if (!boss.wach) return;
+  boss.treffer -= dt;
+  const wut = boss.hp < boss.max / 2 ? 1.5 : 1;   // wird schneller, wenn er schwach ist
+  const richtung = Math.sign(h.x - boss.x);
+  boss.vx = richtung * 70 * wut;
+  bewege(boss, dt);
+  boss.x = Math.max(boss.heimX - 380, Math.min(boss.heimX + 60, boss.x));
+  // Feuerbälle werfen
+  boss.wurf -= dt;
+  if (boss.wurf <= 0) {
+    boss.wurf = (1.6 + Math.random() * 0.6) / wut;
+    const flug = 0.9;
+    const anzahl = wut > 1 ? 2 : 1;
+    for (let i = 0; i < anzahl; i++) {
+      const zielX = h.x + h.w / 2 + (i ? (Math.random() - 0.5) * 200 : 0);
+      feuerbaelle.push({ x: boss.x + boss.w / 2, y: boss.y + 20, w: 22, h: 22,
+        vx: (zielX - (boss.x + boss.w / 2)) / flug, vy: -520 - i * 80 });
+    }
+    piep(180, 0.3, 'sawtooth', 0.08, 90);
+  }
+  // Gelegentlich springen
+  if (boss.amBoden && Math.random() < dt * 0.4) boss.vy = -650;
+  if (trifft(h, boss)) aua(1.5);
+
+  for (const f of feuerbaelle) {
+    f.vy += 900 * dt; f.x += f.vx * dt; f.y += f.vy * dt;
+    if (Math.random() < 0.7) teilchen.push({ x: f.x + 11, y: f.y + 11, vx: 0, vy: -30, leben: 0.35, farbe: Math.random() < 0.5 ? '#ffb02e' : '#ff4d1a', gr: 4 });
+    if (fest(Math.floor((f.x + 11) / T), Math.floor((f.y + 18) / T)) || f.y > hoehe * T) { f.weg = true; poff(f.x + 11, f.y + 11, '#ff7a2f', 8, 120); }
+    if (trifft(f, h)) { f.weg = true; aua(); }
+    for (const s of schuesse) if (trifft(s, f)) { s.leben = 0; f.weg = true; poff(f.x + 11, f.y + 11, '#bdf3ff', 10, 150); piep(1000, 0.1, 'sine', 0.05, 400); }
+  }
+  feuerbaelle = feuerbaelle.filter(f => !f.weg);
+}
+
+function bossBesiegt() {
+  boss.tot = true;
+  feuerbaelle = [];
+  flocken += 25;
+  for (let i = 0; i < 5; i++) setTimeout(() => {
+    poff(boss.x + Math.random() * boss.w, boss.y + Math.random() * boss.h, i % 2 ? '#ff7a2f' : '#555', 25, 300);
+    piep(120 - i * 15, 0.3, 'sawtooth', 0.12, 40);
+  }, i * 180);
+}
+
+function updateTeilchen(dt) {
+  for (const p of teilchen) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 400 * dt; p.leben -= dt; }
+  teilchen = teilchen.filter(p => p.leben > 0);
+}
+
+// ===================== Zeichnen =====================
+// Eigener kleiner Drache. farben = { koerper, bauch, horn, schwanz }
+function zeichneDrache(x, y, w, h, blick, f, t, flamme) {
+  ctx.save();
+  ctx.translate(x + w / 2, y + h);
+  ctx.scale(blick, 1);
+  const hopp = Math.abs(Math.sin(t * 10)) * 2;
+  // Schwanz
+  ctx.strokeStyle = f.koerper; ctx.lineWidth = 7; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(-10, -10); ctx.quadraticCurveTo(-26, -8, -28, -22); ctx.stroke();
+  // Schwanzspitze: Eiskristall oder Flamme
+  if (flamme) {
+    const z = Math.sin(t * 20) * 3;
+    ctx.fillStyle = '#ffd23f';
+    ctx.beginPath(); ctx.moveTo(-34, -22); ctx.quadraticCurveTo(-30, -40 + z, -26, -30); ctx.quadraticCurveTo(-22, -40 - z, -22, -22); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ff5a1f';
+    ctx.beginPath(); ctx.arc(-28, -22, 5, 0, Math.PI * 2); ctx.fill();
+  } else {
+    ctx.fillStyle = f.schwanz;
+    ctx.beginPath(); ctx.moveTo(-28, -34); ctx.lineTo(-23, -22); ctx.lineTo(-28, -14); ctx.lineTo(-33, -22); ctx.closePath(); ctx.fill();
+  }
+  // Flügel
+  const fl = Math.sin(t * 14) * 4;
+  ctx.fillStyle = f.fluegel;
+  ctx.beginPath(); ctx.moveTo(-4, -22 - hopp); ctx.lineTo(-16, -36 - fl - hopp); ctx.lineTo(-10, -24 - hopp); ctx.lineTo(-18, -26 - fl - hopp); ctx.lineTo(-4, -16 - hopp); ctx.closePath(); ctx.fill();
+  // Körper
+  ctx.fillStyle = f.koerper;
+  ctx.beginPath(); ctx.ellipse(0, -13 - hopp, 15, 13, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = f.bauch;
+  ctx.beginPath(); ctx.ellipse(5, -10 - hopp, 8, 9, 0, 0, Math.PI * 2); ctx.fill();
+  // Füße
+  ctx.fillStyle = f.koerper;
+  ctx.beginPath(); ctx.ellipse(-7, -2, 5, 3, 0, 0, Math.PI * 2); ctx.ellipse(7, -2, 5, 3, 0, 0, Math.PI * 2); ctx.fill();
+  // Kopf
+  ctx.beginPath(); ctx.arc(9, -30 - hopp, 12, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(18, -27 - hopp, 6, 5, 0, 0, Math.PI * 2); ctx.fill();
+  // Hörner
+  ctx.fillStyle = f.horn;
+  ctx.beginPath(); ctx.moveTo(2, -38 - hopp); ctx.lineTo(-4, -50 - hopp); ctx.lineTo(7, -41 - hopp); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(9, -41 - hopp); ctx.lineTo(8, -53 - hopp); ctx.lineTo(15, -40 - hopp); ctx.closePath(); ctx.fill();
+  // Auge
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.ellipse(13, -32 - hopp, 4.5, 5.5, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#1a1a2e';
+  ctx.beginPath(); ctx.arc(14.5, -32 - hopp, 2.8, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.arc(15.5, -33.5 - hopp, 1, 0, Math.PI * 2); ctx.fill();
+  // Bäckchen
+  ctx.fillStyle = f.backe;
+  ctx.beginPath(); ctx.arc(17, -25 - hopp, 2.5, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+const FROSTI = { koerper: '#8fd8ff', bauch: '#f2fbff', horn: '#ffffff', schwanz: '#d6f6ff', fluegel: '#c8eeff', backe: '#ff9ec7' };
+const FLAEMMCHEN = { koerper: '#ff8a3d', bauch: '#ffe0a8', horn: '#ffd23f', schwanz: '#ffd23f', fluegel: '#ffb36b', backe: '#ff4d6d' };
+
+function zeichneFlocke(x, y, r, dreh, farbe = '#ffffff') {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(dreh);
+  ctx.strokeStyle = farbe; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+  for (let i = 0; i < 6; i++) {
+    ctx.rotate(Math.PI / 3);
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -r);
+    ctx.moveTo(0, -r * 0.55); ctx.lineTo(r * 0.3, -r * 0.8);
+    ctx.moveTo(0, -r * 0.55); ctx.lineTo(-r * 0.3, -r * 0.8);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+function zeichneHerz(x, y, gr, farbe = '#ff4d6d') {
+  ctx.fillStyle = farbe;
+  ctx.beginPath();
+  ctx.moveTo(x, y + gr * 0.3);
+  ctx.bezierCurveTo(x, y - gr * 0.3, x - gr, y - gr * 0.3, x - gr, y + gr * 0.2);
+  ctx.bezierCurveTo(x - gr, y + gr * 0.7, x, y + gr, x, y + gr * 1.2);
+  ctx.bezierCurveTo(x, y + gr, x + gr, y + gr * 0.7, x + gr, y + gr * 0.2);
+  ctx.bezierCurveTo(x + gr, y - gr * 0.3, x, y - gr * 0.3, x, y + gr * 0.3);
+  ctx.fill();
+}
+
+function zeichneHintergrund() {
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, lvl.himmel[0]); g.addColorStop(1, lvl.himmel[1]);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, B, H);
+  // Berge in zwei Schichten (Parallaxe)
+  [[lvl.berge2, 0.15, 200, 160], [lvl.berge, 0.35, 280, 110]].forEach(([farbe, tiefe, abstand, hoch]) => {
+    ctx.fillStyle = farbe;
+    ctx.beginPath(); ctx.moveTo(0, H);
+    const vers = -(kamera * tiefe) % abstand;
+    for (let x = vers - abstand; x < B + abstand; x += abstand) {
+      const n = Math.floor((x - vers) / abstand + kamera * tiefe / abstand);
+      const extra = ((n * 37) % 5) * 15;
+      ctx.lineTo(x, H - 120); ctx.lineTo(x + abstand / 2, H - 120 - hoch - extra); ctx.lineTo(x + abstand, H - 120);
+    }
+    ctx.lineTo(B, H); ctx.closePath(); ctx.fill();
+  });
+  if (lvl.wetter === 'schnee') {
+    ctx.fillStyle = '#ffffffcc';
+    for (let i = 0; i < 70; i++) {
+      const x = ((i * 137 + zeit * 20 * (1 + i % 3)) - kamera * 0.5) % B, y = (i * 91 + zeit * (40 + i % 4 * 15)) % H;
+      ctx.beginPath(); ctx.arc((x + B) % B, y, 1.5 + i % 3, 0, Math.PI * 2); ctx.fill();
+    }
+  } else if (lvl.wetter === 'funken') {
+    for (let i = 0; i < 50; i++) {
+      const x = ((i * 173 - kamera * 0.4) % B + B) % B, y = H - ((i * 67 + zeit * (30 + i % 5 * 12)) % H);
+      ctx.fillStyle = i % 2 ? '#ffb02e' : '#ff5a1f';
+      ctx.fillRect(x, y, 3, 3);
+    }
+  } else {
+    for (let i = 0; i < 40; i++) {
+      const x = ((i * 173 - kamera * 0.3) % B + B) % B, y = (i * 97) % (H - 100) + 60;
+      const a = (Math.sin(zeit * 2 + i) + 1) / 2;
+      ctx.fillStyle = `rgba(160, 240, 255, ${a})`;
+      ctx.fillRect(x, y, 2, 2);
+    }
+  }
+}
+
+function zeichneKarte() {
+  const c0 = Math.floor(kamera / T), c1 = c0 + Math.ceil(B / T) + 1;
+  for (let r = 0; r < hoehe; r++) for (let c = c0; c <= c1; c++) {
+    const z = kachel(c, r); if (z === ' ' || c >= breite) continue;
+    const x = c * T - kamera, y = r * T;
+    if (z === '#') {
+      ctx.fillStyle = lvl.boden; ctx.fillRect(x, y, T, T);
+      ctx.fillStyle = '#00000022'; ctx.fillRect(x + ((c * 7 + r * 3) % 4) * 8 + 4, y + ((c * 5 + r) % 3) * 10 + 8, 8, 6);
+      if (kachel(c, r - 1) !== '#') {
+        ctx.fillStyle = lvl.oben; ctx.fillRect(x, y, T, 10);
+        ctx.beginPath(); ctx.arc(x + 10, y + 10, 6, 0, Math.PI); ctx.arc(x + 30, y + 10, 5, 0, Math.PI); ctx.fill();
+      }
+      if (lvlNr === 1 && kachel(c, r + 1) !== '#' && r < 3) { // Eiszapfen an der Decke
+        ctx.fillStyle = '#9fe7ff';
+        ctx.beginPath(); ctx.moveTo(x + 8, y + T); ctx.lineTo(x + 14, y + T + 18 + (c % 3) * 6); ctx.lineTo(x + 20, y + T); ctx.fill();
+      }
+    } else if (z === '=') {
+      ctx.fillStyle = lvl.brett; ctx.fillRect(x, y, T, 14);
+      ctx.fillStyle = '#00000025'; ctx.fillRect(x, y + 10, T, 4);
+    } else if (z === '^') {
+      ctx.fillStyle = '#cfd8e3';
+      for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(x + i * 13 + 1, y + T); ctx.lineTo(x + i * 13 + 7, y + 14); ctx.lineTo(x + i * 13 + 13, y + T); ctx.fill(); }
+    } else if (z === '~') {
+      ctx.fillStyle = '#ff5a1f'; ctx.fillRect(x, y + 8, T, T - 8);
+      ctx.fillStyle = '#ffb02e';
+      const welle = Math.sin(zeit * 3 + c) * 3;
+      ctx.fillRect(x, y + 6 + welle, T, 6);
+    }
+  }
+}
+
+function zeichneSpiel() {
+  zeichneHintergrund();
+  zeichneKarte();
+  ctx.save();
+  ctx.translate(-kamera, 0);
+
+  // Portal
+  if (portal) {
+    const p = portal, mx = p.x + p.w / 2, my = p.y + p.h / 2;
+    for (let i = 0; i < 4; i++) {
+      ctx.strokeStyle = ['#ffffff', '#9fe7ff', '#4fc3f7', '#b26bff'][i]; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.ellipse(mx, my, 26 - i * 5, 42 - i * 8, 0, zeit * (2 + i) , zeit * (2 + i) + 4.5); ctx.stroke();
+    }
+  }
+
+  // Sachen
+  for (const s of sachen) {
+    const wackel = Math.sin(zeit * 4 + s.x) * 3;
+    if (s.art === 'flocke') zeichneFlocke(s.x + 12, s.y + 12 + wackel, 11, zeit * 1.5);
+    else zeichneHerz(s.x + 12, s.y + 4 + wackel, 11);
+  }
+
+  // Gegner
+  for (const g of gegner) {
+    if (g.art === 'schleim') {
+      const q = Math.sin(g.t * 8) * 3;
+      ctx.fillStyle = lvl.schleim;
+      ctx.beginPath(); ctx.ellipse(g.x + g.w / 2, g.y + g.h - 11 + q / 2, 18 + q / 2, 13 - q / 2, 0, Math.PI, 0); ctx.lineTo(g.x + g.w, g.y + g.h); ctx.lineTo(g.x, g.y + g.h); ctx.fill();
+      ctx.fillStyle = '#fff';
+      const ax = g.x + g.w / 2 + Math.sign(g.vx) * 6;
+      ctx.beginPath(); ctx.arc(ax - 6, g.y + 10, 4, 0, 7); ctx.arc(ax + 6, g.y + 10, 4, 0, 7); ctx.fill();
+      ctx.fillStyle = '#000';
+      ctx.beginPath(); ctx.arc(ax - 5 + Math.sign(g.vx), g.y + 11, 2, 0, 7); ctx.arc(ax + 7 + Math.sign(g.vx), g.y + 11, 2, 0, 7); ctx.fill();
+    } else {
+      const fl = Math.sin(g.t * 18) * 8;
+      ctx.fillStyle = '#3b2b4f';
+      ctx.beginPath(); ctx.moveTo(g.x + 16, g.y + 10); ctx.lineTo(g.x - 6, g.y + 2 + fl); ctx.lineTo(g.x + 4, g.y + 16); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(g.x + 16, g.y + 10); ctx.lineTo(g.x + 38, g.y + 2 + fl); ctx.lineTo(g.x + 28, g.y + 16); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#5a4478';
+      ctx.beginPath(); ctx.arc(g.x + 16, g.y + 12, 10, 0, 7); ctx.fill();
+      ctx.fillStyle = '#ffde59';
+      ctx.fillRect(g.x + 11, g.y + 9, 3, 3); ctx.fillRect(g.x + 18, g.y + 9, 3, 3);
+    }
+  }
+
+  // Käfig mit Flämmchen
+  if (kaefig) {
+    const k = kaefig;
+    const huepf = k.auf >= 1 ? Math.abs(Math.sin(zeit * 6)) * 10 : 0;
+    zeichneDrache(k.x + 22, k.y + k.h - 32 - huepf, 34, 30, -1, FLAEMMCHEN, zeit * 0.3, true);
+    if (k.auf < 1) {
+      const hoch = k.auf * (k.h + 20);
+      ctx.strokeStyle = '#555'; ctx.lineWidth = 5;
+      for (let i = 0; i <= 5; i++) { ctx.beginPath(); ctx.moveTo(k.x + i * 16, k.y - hoch); ctx.lineTo(k.x + i * 16, k.y + k.h - hoch); ctx.stroke(); }
+      ctx.fillStyle = '#444'; ctx.fillRect(k.x - 4, k.y - hoch - 6, k.w + 8, 10);
+    }
+    if (!boss || !boss.tot) {
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 16px system-ui'; ctx.textAlign = 'center';
+      ctx.fillText('Hilfe, Frosti!', k.x + k.w / 2, k.y - 14 + Math.sin(zeit * 4) * 3);
+    } else if (k.auf >= 1) {
+      ctx.fillStyle = '#ffd166'; ctx.font = 'bold 16px system-ui'; ctx.textAlign = 'center';
+      ctx.fillText('Bruderherz!', k.x + k.w / 2, k.y - 4);
+    }
+  }
+
+  // Boss
+  if (boss && !boss.tot) {
+    const b = boss, w = Math.sin(zeit * 6) * 2;
+    ctx.fillStyle = b.treffer > 0 ? '#ffffff' : '#3a2f33';
+    ctx.fillRect(b.x + 10, b.y + 30, b.w - 20, b.h - 30);           // Körper
+    ctx.fillRect(b.x + 18, b.y + w, b.w - 36, 38);                   // Kopf
+    ctx.fillRect(b.x - 8, b.y + 40 - w, 22, 50);                     // Arme
+    ctx.fillRect(b.x + b.w - 14, b.y + 40 + w, 22, 50);
+    ctx.fillStyle = '#ff7a2f';                                        // glühende Risse
+    ctx.fillRect(b.x + 30, b.y + 50, 6, 30); ctx.fillRect(b.x + 36, b.y + 74, 20, 5); ctx.fillRect(b.x + 58, b.y + 45, 5, 22);
+    ctx.fillStyle = Math.sin(zeit * 10) > 0 ? '#ffde59' : '#ff5a1f';  // Augen
+    const blick = held.x < b.x ? -4 : 4;
+    ctx.fillRect(b.x + 30 + blick, b.y + 12 + w, 10, 8); ctx.fillRect(b.x + 50 + blick, b.y + 12 + w, 10, 8);
+    // Lebensbalken
+    if (b.wach) {
+      ctx.restore(); ctx.save();
+      ctx.fillStyle = '#000a'; ctx.fillRect(B / 2 - 200, 18, 400, 22);
+      ctx.fillStyle = '#ff5a1f'; ctx.fillRect(B / 2 - 197, 21, 394 * b.hp / b.max, 16);
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 14px system-ui'; ctx.textAlign = 'center';
+      ctx.fillText('LAVA-GOLEM', B / 2, 35);
+      ctx.translate(-kamera, 0);
+    }
+  }
+  for (const f of feuerbaelle) {
+    ctx.fillStyle = '#ffb02e'; ctx.beginPath(); ctx.arc(f.x + 11, f.y + 11, 11, 0, 7); ctx.fill();
+    ctx.fillStyle = '#fff3b0'; ctx.beginPath(); ctx.arc(f.x + 11, f.y + 11, 5, 0, 7); ctx.fill();
+  }
+
+  // Eis-Atem
+  for (const s of schuesse) zeichneFlocke(s.x + 8, s.y + 7, 8, zeit * 12, '#bdf3ff');
+
+  // Frosti
+  const h = held;
+  if (h.schutz <= 0 || Math.floor(h.schutz * 12) % 2 === 0) {
+    zeichneDrache(h.x, h.y, h.w, h.h, h.blick, FROSTI, Math.abs(h.vx) > 20 && h.amBoden ? h.t : 0, false);
+  }
+
+  zeichneTeilchen();
+  ctx.restore();
+
+  // Anzeige oben
+  for (let i = 0; i < held.leben; i++) zeichneHerz(26 + i * 30, 16, 11);
+  zeichneFlocke(B - 120, 28, 11, 0);
+  ctx.fillStyle = '#fff'; ctx.font = 'bold 22px system-ui'; ctx.textAlign = 'left';
+  ctx.fillText('× ' + flocken, B - 100, 36);
+  if (meldungZeit > 0) {
+    const text = boss && boss.wach ? 'Der Lava-Golem! Friere ihn mit deinem Eis-Atem ein!' : lvl.name;
+    ctx.globalAlpha = Math.min(1, meldungZeit);
+    groesserText(text, B / 2, 110, 32);
+    ctx.globalAlpha = 1;
+  }
+}
+
+function zeichneTeilchen() {
+  for (const p of teilchen) {
+    ctx.globalAlpha = Math.max(0, Math.min(1, p.leben * 2));
+    ctx.fillStyle = p.farbe; ctx.fillRect(p.x - p.gr / 2, p.y - p.gr / 2, p.gr, p.gr);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function groesserText(text, x, y, gr, farbe = '#ffffff') {
+  ctx.font = `bold ${gr}px system-ui`; ctx.textAlign = 'center';
+  ctx.lineWidth = gr / 5; ctx.strokeStyle = '#0d1530'; ctx.strokeText(text, x, y);
+  ctx.fillStyle = farbe; ctx.fillText(text, x, y);
+}
+
+function zeichneBildschirm(titel, zeilen, farbe = '#ffd166') {
+  ctx.fillStyle = '#0d1530cc'; ctx.fillRect(0, 0, B, H);
+  groesserText(titel, B / 2, 150, 54, farbe);
+  zeilen.forEach((z, i) => groesserText(z, B / 2, 220 + i * 38, 22));
+}
+
+function zeichne() {
+  if (zustand === 'titel' || zustand === 'story') {
+    lvl = LEVELS[0]; kamera = zeit * 40;
+    zeichneHintergrund();
+    ctx.fillStyle = '#7a5a3c'; ctx.fillRect(0, H - 60, B, 60);
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, H - 60, B, 12);
+    if (zustand === 'titel') {
+      zeichneDrache(B / 2 - 60, H - 92, 34, 30, 1, FROSTI, zeit, false);
+      zeichneDrache(B / 2 + 40, H - 92, 34, 30, -1, FLAEMMCHEN, zeit * 0.5, true);
+      groesserText('❄ Frostis Abenteuer 🔥', B / 2, 140, 60, '#9fe7ff');
+      groesserText('Rette deine Schwester Flämmchen!', B / 2, 200, 26);
+      const rekord = localStorage.getItem('frosti-rekord');
+      if (rekord) groesserText('Rekord: ' + rekord + ' Schneeflocken', B / 2, 245, 20, '#ffd166');
+      if (Math.sin(zeit * 4) > -0.3) groesserText('Drücke ENTER oder tippe zum Starten', B / 2, 330, 24, '#ffd166');
+    } else {
+      zeichneDrache(B / 2 - 20, H - 92, 34, 30, 1, FROSTI, 0, false);
+      zeichneBildschirm('Oh nein!', [
+        'Der böse Lava-Golem hat Frostis Schwester Flämmchen',
+        'entführt und in seiner Vulkan-Burg eingesperrt!',
+        'Lauf durch den Schneewald und die Eishöhle und rette sie!',
+        '',
+        '← → laufen   |   Leertaste: springen (2× = Doppelsprung)',
+        'X: Eis-Atem   |   Auf Gegner draufspringen geht auch!',
+      ], '#ff8a3d');
+      if (zeit > 0.6 && Math.sin(zeit * 4) > -0.3) groesserText('Weiter mit ENTER', B / 2, 480, 22, '#ffd166');
+    }
+    return;
+  }
+  zeichneSpiel();
+  if (zustand === 'geschafft') {
+    zeichneBildschirm('Level geschafft! 🎉', ['Schneeflocken in diesem Level: ' + flockenLevel, '', 'Weiter mit ENTER']);
+  } else if (zustand === 'verloren') {
+    zeichneBildschirm('Autsch!', ['Frosti hat keine Herzen mehr.', '', 'Nochmal mit ENTER'], '#ff6b6b');
+  } else if (zustand === 'gewonnen') {
+    zeichneBildschirm('Flämmchen ist gerettet! ❤', [
+      'Frosti und Flämmchen fliegen zusammen nach Hause.',
+      'Du hast ' + flocken + ' Schneeflocken gesammelt!',
+      'Rekord: ' + (localStorage.getItem('frosti-rekord') || flocken),
+      '',
+      zeit > 2 ? 'Nochmal spielen mit ENTER' : ''
+    ], '#ff8a3d');
+    zeichneDrache(B / 2 - 50, 440 - Math.abs(Math.sin(zeit * 5)) * 20, 34, 30, 1, FROSTI, zeit, false);
+    zeichneDrache(B / 2 + 20, 440 - Math.abs(Math.sin(zeit * 5 + 1)) * 20, 34, 30, -1, FLAEMMCHEN, zeit, true);
+    if (Math.random() < 0.3) poff(Math.random() * B + kamera, 0, Math.random() < 0.5 ? '#ff8a3d' : '#9fe7ff', 1, 50);
+  }
+}
+
+// ===================== Spiel-Schleife =====================
+let letzte = performance.now();
+function schleife(jetzt) {
+  const dt = Math.min(1 / 30, (jetzt - letzte) / 1000);
+  letzte = jetzt;
+  update(dt);
+  zeichne();
+  requestAnimationFrame(schleife);
+}
+requestAnimationFrame(schleife);
+</script>
+</body>
+</html>
