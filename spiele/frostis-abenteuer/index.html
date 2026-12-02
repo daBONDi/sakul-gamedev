@@ -3,35 +3,62 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
-  <title>Frostis Abenteuer</title>
+  <title>Frostis Abenteuer 3D</title>
   <style>
     * { box-sizing: border-box; }
-    body { margin: 0; background: #0d1530; display: flex; align-items: center; justify-content: center; height: 100vh; overflow: hidden; font-family: system-ui, sans-serif; user-select: none; touch-action: none; }
-    canvas { max-width: 100vw; max-height: 100vh; image-rendering: auto; background: #000; }
-    #touch { position: fixed; inset: auto 0 12px 0; display: none; justify-content: space-between; padding: 0 12px; pointer-events: none; }
-    #touch div { display: flex; gap: 12px; }
-    #touch button { pointer-events: auto; width: 72px; height: 72px; border-radius: 50%; border: 3px solid #fff8; background: #fff3; color: #fff; font-size: 28px; font-weight: bold; }
+    body { margin: 0; overflow: hidden; background: #0d1530; font-family: system-ui, sans-serif; color: #fff; user-select: none; touch-action: none; }
+    canvas { display: block; }
+    #hud { position: fixed; top: 12px; left: 14px; font-size: 26px; text-shadow: 0 2px 4px #000; }
+    #flocken { position: fixed; top: 12px; right: 16px; font-size: 26px; font-weight: bold; text-shadow: 0 2px 4px #000; }
+    #fadenkreuz { position: fixed; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; border: 2px solid #ffffffcc; border-radius: 50%; pointer-events: none; }
+    #meldung { position: fixed; left: 50%; top: 18%; transform: translateX(-50%); font-size: 34px; font-weight: bold; text-shadow: 0 3px 6px #000; white-space: nowrap; pointer-events: none; transition: opacity 0.5s; text-align: center; }
+    #bossbar { position: fixed; left: 50%; top: 56px; width: 420px; max-width: 80vw; transform: translateX(-50%); height: 24px; background: #000a; border-radius: 6px; padding: 3px; display: none; }
+    #bossbar div { height: 100%; background: linear-gradient(#ffb02e, #ff4d1a); border-radius: 4px; width: 100%; }
+    #bossbar span { position: absolute; inset: 0; text-align: center; font: bold 14px system-ui; line-height: 24px; }
+    #blitz { position: fixed; inset: 0; background: #ff3b30; opacity: 0; pointer-events: none; transition: opacity 0.35s; }
+    #schirm { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(13, 21, 48, 0.72); text-align: center; padding: 16px; }
+    #schirm h1 { font-size: clamp(34px, 7vw, 64px); margin: 0 0 10px; text-shadow: 0 4px 0 #0008; }
+    #schirm p { font-size: 20px; margin: 4px 0; line-height: 1.4; }
+    #schirm button { font: inherit; font-size: 22px; font-weight: bold; margin-top: 22px; padding: 12px 28px; border: none; border-radius: 14px; background: #ffd166; color: #3a2400; box-shadow: 0 5px 0 #b5851d; cursor: pointer; }
+    #schirm a { color: #9fe7ff; margin-top: 16px; font-size: 16px; }
+    .versteckt { display: none !important; }
+    #touch { position: fixed; inset: 0; display: none; }
+    #touch .knopf { position: absolute; width: 78px; height: 78px; border-radius: 50%; border: 3px solid #fff8; background: #fff3; color: #fff; font-size: 30px; display: flex; align-items: center; justify-content: center; }
+    #stick { position: absolute; width: 110px; height: 110px; border-radius: 50%; border: 3px solid #fff6; background: #fff2; display: none; pointer-events: none; }
+    #stick div { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: #fff8; }
   </style>
 </head>
 <body>
-  <canvas id="c" width="960" height="520"></canvas>
+  <div id="hud"></div>
+  <div id="flocken"></div>
+  <div id="fadenkreuz" class="versteckt"></div>
+  <div id="meldung"></div>
+  <div id="bossbar"><div></div><span>LAVA-GOLEM</span></div>
+  <div id="blitz"></div>
   <div id="touch">
-    <div><button data-k="links">◀</button><button data-k="rechts">▶</button></div>
-    <div><button data-k="schuss">❄</button><button data-k="sprung">⬆</button></div>
+    <div id="stick"><div></div></div>
+    <div class="knopf" data-k="schuss" style="right: 110px; bottom: 40px;">❄</div>
+    <div class="knopf" data-k="sprung" style="right: 20px; bottom: 100px;">⬆</div>
   </div>
+  <div id="schirm"></div>
 
-<script>
-// ===================== Grundlagen =====================
-const cv = document.getElementById('c');
-const ctx = cv.getContext('2d');
-const B = cv.width, H = cv.height;
-const T = 40;               // Größe eines Kästchens in Pixeln
-const SCHWERKRAFT = 1800;
-const SPRUNG = 730;
-const TEMPO = 270;
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+// ===================== Einstellungen =====================
+const T = 2;              // ein Kästchen ist 2 Meter groß
+const GANG = 10;          // so breit ist der Weg (z-Richtung)
+const ZRAND = GANG / 2 - 0.6;
+const SCHWERKRAFT = 65;
+const SPRUNG = 31;
+const TEMPO = 9;
+const istTouch = 'ontouchstart' in window;
 
 // ===================== Level =====================
-// #  = Boden        =  = Wolken-/Eis-Brett (von unten durchspringbar)
+// #  = Boden        =  = Brett (von unten durchspringbar)
 // ^  = Stacheln     ~  = Lava
 // *  = Schneeflocke H  = Herz
 // S  = Schleim      B  = Fledermaus
@@ -40,8 +67,8 @@ const TEMPO = 270;
 const LEVELS = [
   {
     name: 'Level 1: Schneewald',
-    himmel: ['#7ec4ff', '#e6f5ff'], berge: '#b9d9f5', berge2: '#93bfe6',
-    boden: '#7a5a3c', oben: '#ffffff', brett: '#d8f0ff', schleim: '#4fc3f7', wetter: 'schnee',
+    himmel: '#9fd3ff', nebel: '#cfe9ff', boden: '#8a6a4c', oben: '#ffffff', brett: '#d8f0ff', schleim: '#4fc3f7',
+    deko: 'baum', wetter: 'schnee',
     karte: [
       '',
       '',
@@ -60,8 +87,8 @@ const LEVELS = [
   },
   {
     name: 'Level 2: Eishöhle',
-    himmel: ['#1b2a4a', '#3a5a8a'], berge: '#2a3f66', berge2: '#22345a',
-    boden: '#3d5b80', oben: '#9fe7ff', brett: '#9fe7ff', schleim: '#b26bff', wetter: 'glitzer',
+    himmel: '#16243f', nebel: '#22385e', boden: '#3d5b80', oben: '#9fe7ff', brett: '#9fe7ff', schleim: '#b26bff',
+    deko: 'kristall', wetter: 'glitzer',
     karte: [
       '##########################################################################################################',
       '##########################################################################################################',
@@ -80,8 +107,8 @@ const LEVELS = [
   },
   {
     name: 'Level 3: Vulkan-Burg',
-    himmel: ['#3a0f0f', '#a8341e'], berge: '#5a1a12', berge2: '#401010',
-    boden: '#2b2226', oben: '#ff7a2f', brett: '#8a6a5a', schleim: '#ff4d4d', wetter: 'funken',
+    himmel: '#4a1410', nebel: '#6a2014', boden: '#2b2226', oben: '#ff7a2f', brett: '#8a6a5a', schleim: '#ff4d4d',
+    deko: 'fels', wetter: 'funken',
     karte: [
       '',
       '',
@@ -94,16 +121,164 @@ const LEVELS = [
       '',
       '                         * *                                  * *',
       'P       S            S          ^^     S          S        ======     S                       G       K  ',
-      '##################      ###############    ##############          ##########################################',
-      '##################~~~~~~###############~~~~##############~~~~~~~~~~##########################################',
+      '####################    ###############    ##############          ##########################################',
+      '####################~~~~###############~~~~##############~~~~~~~~~~##########################################',
     ]
   }
 ];
 
-let lvlNr = 0, lvl, karte, breite, hoehe;
-let held, boss, kaefig, portal;
-let gegner = [], sachen = [], schuesse = [], feuerbaelle = [], teilchen = [], wetter = [];
-let kamera = 0, zustand = 'titel', zeit = 0, flocken = 0, flockenLevel = 0, meldungZeit = 0;
+// ===================== Three.js Grundgerüst =====================
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+const kamera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.05, 300);
+kamera.rotation.order = 'YXZ';
+scene.add(kamera);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x445066, 1.1));
+const sonne = new THREE.DirectionalLight(0xffffff, 1.3);
+sonne.position.set(4, 10, 6);
+scene.add(sonne);
+addEventListener('resize', () => {
+  renderer.setSize(innerWidth, innerHeight);
+  kamera.aspect = innerWidth / innerHeight;
+  kamera.updateProjectionMatrix();
+});
+
+const box = new THREE.BoxGeometry(1, 1, 1);
+const kugelGeo = new THREE.SphereGeometry(1, 16, 12);
+const kegelGeo = new THREE.ConeGeometry(1, 1, 8);
+const achtGeo = new THREE.OctahedronGeometry(1);
+const lambert = c => new THREE.MeshLambertMaterial({ color: c });
+const leucht = c => new THREE.MeshBasicMaterial({ color: c });
+
+// ===================== Modelle =====================
+const FLAEMMCHEN = { koerper: '#ff8a3d', bauch: '#ffe0a8', horn: '#ffd23f', fluegel: '#ffb36b' };
+
+function teil(gruppe, geo, mat, x, y, z, sx, sy, sz) {
+  const m = new THREE.Mesh(geo, mat);
+  m.position.set(x, y, z); m.scale.set(sx, sy ?? sx, sz ?? sx);
+  gruppe.add(m); return m;
+}
+
+// Kleiner Drache, schaut in +x-Richtung, Füße bei y = 0
+function baueDrache(f, flamme) {
+  const g = new THREE.Group();
+  const k = lambert(f.koerper);
+  teil(g, kugelGeo, k, 0, 0.55, 0, 0.6, 0.55, 0.55);                // Körper
+  teil(g, kugelGeo, lambert(f.bauch), 0.28, 0.5, 0, 0.32, 0.4, 0.4); // Bauch
+  teil(g, kugelGeo, k, 0.45, 1.2, 0, 0.42);                         // Kopf
+  teil(g, kugelGeo, k, 0.82, 1.12, 0, 0.24, 0.19, 0.22);            // Schnauze
+  teil(g, kugelGeo, k, 0.15, 0.08, 0.25, 0.2, 0.1, 0.16);           // Füße
+  teil(g, kugelGeo, k, 0.15, 0.08, -0.25, 0.2, 0.1, 0.16);
+  for (const s of [1, -1]) {
+    teil(g, kugelGeo, leucht('#ffffff'), 0.72, 1.3, 0.2 * s, 0.12);  // Augen
+    teil(g, kugelGeo, leucht('#1a1a2e'), 0.82, 1.3, 0.21 * s, 0.065);
+    const horn = teil(g, kegelGeo, lambert(f.horn), 0.32, 1.65, 0.16 * s, 0.08, 0.38, 0.08);
+    horn.rotation.z = 0.45;
+    const fluegel = teil(g, box, lambert(f.fluegel), -0.2, 0.95, 0.5 * s, 0.5, 0.04, 0.45);
+    fluegel.rotation.x = 0.5 * s; fluegel.name = 'fluegel';
+  }
+  const schwanz = teil(g, kegelGeo, k, -0.75, 0.35, 0, 0.16, 0.8, 0.16);
+  schwanz.rotation.z = 1.9;
+  if (flamme) {
+    const fl = teil(g, kegelGeo, leucht('#ffb02e'), -1.15, 0.55, 0, 0.18, 0.45, 0.18);
+    fl.name = 'flamme';
+    teil(g, kugelGeo, leucht('#ff5a1f'), -1.12, 0.38, 0, 0.14);
+  } else {
+    teil(g, achtGeo, leucht('#d6f6ff'), -1.15, 0.5, 0, 0.16, 0.26, 0.16);
+  }
+  return g;
+}
+
+function baueFlocke() {
+  const g = new THREE.Group();
+  const m = leucht('#ffffff');
+  for (let i = 0; i < 3; i++) { const a = teil(g, box, m, 0, 0, 0, 0.9, 0.1, 0.1); a.rotation.z = i * Math.PI / 3; }
+  teil(g, kugelGeo, leucht('#bdf3ff'), 0, 0, 0, 0.15);
+  return g;
+}
+function baueHerz() {
+  const g = new THREE.Group();
+  const m = new THREE.MeshLambertMaterial({ color: '#ff4d6d', emissive: '#801020' });
+  teil(g, kugelGeo, m, -0.18, 0.1, 0, 0.25);
+  teil(g, kugelGeo, m, 0.18, 0.1, 0, 0.25);
+  const s = teil(g, kegelGeo, m, 0, -0.22, 0, 0.36, 0.5, 0.2);
+  s.rotation.z = Math.PI;
+  return g;
+}
+
+// Frostis Pfoten vor der Kamera (Ego-Sicht)
+const pfote = new THREE.Group();
+teil(pfote, kugelGeo, lambert('#8fd8ff'), 0, 0, 0, 0.13, 0.11, 0.2);
+for (let i = -1; i <= 1; i++) {
+  const kralle = teil(pfote, kegelGeo, lambert('#ffffff'), i * 0.06, 0.02, -0.2, 0.025, 0.08, 0.025);
+  kralle.rotation.x = -Math.PI / 2;
+}
+const pfoteL = pfote.clone();
+pfote.position.set(0.32, -0.3, -0.55);
+pfoteL.position.set(-0.32, -0.3, -0.55);
+kamera.add(pfote, pfoteL);
+
+// ===================== Teilchen (Funken, Puff) =====================
+const MAX_TEILCHEN = 500;
+const teilchenMesh = new THREE.InstancedMesh(box, new THREE.MeshBasicMaterial(), MAX_TEILCHEN);
+for (let i = 0; i < MAX_TEILCHEN; i++) teilchenMesh.setColorAt(i, new THREE.Color());
+teilchenMesh.frustumCulled = false;
+teilchenMesh.count = 0;
+scene.add(teilchenMesh);
+let teilchen = [];
+const hilf = new THREE.Object3D(), farbe = new THREE.Color();
+function poff(x, y, z, f, n = 12, kraft = 6) {
+  for (let i = 0; i < n && teilchen.length < MAX_TEILCHEN; i++) {
+    const v = new THREE.Vector3().randomDirection().multiplyScalar(Math.random() * kraft);
+    teilchen.push({ x, y, z, vx: v.x, vy: v.y + 2, vz: v.z, leben: 0.6 + Math.random() * 0.4, f, gr: 0.08 + Math.random() * 0.12 });
+  }
+}
+function updateTeilchen(dt) {
+  for (const p of teilchen) { p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vy -= 12 * dt; p.leben -= dt; }
+  teilchen = teilchen.filter(p => p.leben > 0);
+  teilchen.forEach((p, i) => {
+    hilf.position.set(p.x, p.y, p.z); hilf.scale.setScalar(p.gr * Math.min(1, p.leben * 2)); hilf.updateMatrix();
+    teilchenMesh.setMatrixAt(i, hilf.matrix);
+    teilchenMesh.setColorAt(i, farbe.set(p.f));
+  });
+  teilchenMesh.count = teilchen.length;
+  teilchenMesh.instanceMatrix.needsUpdate = true;
+  if (teilchenMesh.instanceColor) teilchenMesh.instanceColor.needsUpdate = true;
+}
+
+// Wetter (Schnee / Glitzer / Funken) um die Kamera herum
+const WETTER_N = 600;
+const wetterGeo = new THREE.BufferGeometry();
+const wetterPos = new Float32Array(WETTER_N * 3);
+for (let i = 0; i < WETTER_N * 3; i++) wetterPos[i] = (Math.random() - 0.5) * 60;
+wetterGeo.setAttribute('position', new THREE.BufferAttribute(wetterPos, 3));
+const wetterMat = new THREE.PointsMaterial({ size: 0.18, color: '#ffffff', transparent: true, opacity: 0.85 });
+const wetterPunkte = new THREE.Points(wetterGeo, wetterMat);
+wetterPunkte.frustumCulled = false;
+scene.add(wetterPunkte);
+function updateWetter(dt) {
+  const tempo = lvl.wetter === 'schnee' ? -2.5 : lvl.wetter === 'funken' ? 3 : 0.3;
+  for (let i = 0; i < WETTER_N; i++) {
+    wetterPos[i * 3 + 1] += tempo * dt * (0.6 + (i % 5) * 0.2);
+    wetterPos[i * 3] += Math.sin(zeit + i) * dt * 0.5;
+    for (let a = 0; a < 3; a++) {
+      const mitte = kamera.position.getComponent(a);
+      let w = wetterPos[i * 3 + a];
+      if (w < mitte - 30) w += 60; else if (w > mitte + 30) w -= 60;
+      wetterPos[i * 3 + a] = w;
+    }
+  }
+  wetterGeo.attributes.position.needsUpdate = true;
+}
+
+// ===================== Level bauen =====================
+let lvlNr = 0, lvl, karte, breite, hoehe, levelGruppe = null;
+let held, gegner = [], sachen = [], schuesse = [], feuerbaelle = [], boss = null, kaefig = null, portal = null;
+let zustand = 'titel', zeit = 0, flocken = 0, flockenLevel = 0, herzenMerken = 3;
+let blickY = -Math.PI / 2, blickX = 0;   // wohin Frosti schaut
 
 function kachel(c, r) {
   if (c < 0 || c >= breite) return '#';
@@ -111,6 +286,24 @@ function kachel(c, r) {
   return karte[r][c];
 }
 function fest(c, r) { return kachel(c, r) === '#'; }
+const weltY = kartenY => hoehe * T - kartenY;   // Karte zählt nach unten, die 3D-Welt nach oben
+
+// Findet nebeneinanderliegende passende Kästchen, damit wir lange Blöcke statt vieler kleiner bauen
+function finde(passt) {
+  const liste = [];
+  for (let r = 0; r < hoehe; r++) {
+    let c = 0;
+    while (c < breite) {
+      if (passt(c, r)) {
+        let e = c;
+        while (e + 1 < breite && passt(e + 1, r)) e++;
+        liste.push([c, e, r]); c = e + 1;
+      } else c++;
+    }
+  }
+  return liste;
+}
+const ist = zeichen => (c, r) => karte[r][c] === zeichen;
 
 function ladeLevel(nr) {
   lvlNr = nr;
@@ -118,63 +311,311 @@ function ladeLevel(nr) {
   hoehe = lvl.karte.length;
   breite = Math.max(...lvl.karte.map(z => z.length)) + 2;
   karte = lvl.karte.map(z => z.padEnd(breite, ' ').split(''));
-  gegner = []; sachen = []; schuesse = []; feuerbaelle = []; teilchen = []; wetter = [];
-  boss = null; kaefig = null; portal = null;
-  flockenLevel = 0;
+  if (levelGruppe) scene.remove(levelGruppe);
+  levelGruppe = new THREE.Group();
+  scene.add(levelGruppe);
+  scene.background = new THREE.Color(lvl.himmel);
+  scene.fog = new THREE.Fog(lvl.nebel, 15, 75);
+  wetterMat.color.set(lvl.wetter === 'funken' ? '#ffb02e' : lvl.wetter === 'glitzer' ? '#9fe7ff' : '#ffffff');
+
+  gegner = []; sachen = []; schuesse = []; feuerbaelle = []; teilchen = [];
+  boss = null; kaefig = null; portal = null; flockenLevel = 0;
+
   for (let r = 0; r < hoehe; r++) for (let c = 0; c < breite; c++) {
-    const z = karte[r][c], x = c * T, unten = (r + 1) * T;
-    if (z === 'P') held = neuerHeld(x + 3, unten - 30);
-    else if (z === '*') sachen.push({ art: 'flocke', x: x + 8, y: r * T + 8, w: 24, h: 24 });
-    else if (z === 'H') sachen.push({ art: 'herz', x: x + 8, y: r * T + 8, w: 24, h: 24 });
-    else if (z === 'S') gegner.push({ art: 'schleim', x: x + 2, y: unten - 26, w: 36, h: 26, vx: -60, vy: 0, t: Math.random() * 6 });
-    else if (z === 'B') gegner.push({ art: 'fledermaus', bx: x, by: r * T + 8, x: x, y: r * T + 8, w: 32, h: 22, t: Math.random() * 6 });
-    else if (z === 'F') portal = { x: x - 10, y: unten - 90, w: 60, h: 90 };
-    else if (z === 'G') boss = { x: x, y: unten - 110, w: 90, h: 110, vx: 0, vy: 0, hp: 20, max: 20, heimX: x, wach: false, wurf: 1.5, treffer: 0, tot: false };
-    else if (z === 'K') kaefig = { x: x - 20, y: unten - 90, w: 80, h: 90, auf: 0 };
+    const z = karte[r][c], mx = c * T + T / 2, unten = (r + 1) * T;
+    const zz = Math.sin(c * 1.7) * 2.5;    // Sachen etwas verteilt quer über den Weg
+    if (z === 'P') held = neuerHeld(mx - 0.4, unten - 1.6);
+    else if (z === '*' || z === 'H') {
+      const mesh = z === '*' ? baueFlocke() : baueHerz();
+      mesh.position.set(mx, weltY(r * T + T / 2), zz);
+      levelGruppe.add(mesh);
+      sachen.push({ art: z === '*' ? 'flocke' : 'herz', mesh });
+    }
+    else if (z === 'S') {
+      const mesh = new THREE.Group();
+      const koerper = teil(mesh, kugelGeo, new THREE.MeshLambertMaterial({ color: lvl.schleim, transparent: true, opacity: 0.9 }), 0, 0.5, 0, 0.75, 0.55, 0.75);
+      for (const s of [1, -1]) {
+        teil(mesh, kugelGeo, leucht('#ffffff'), 0.55, 0.75, 0.25 * s, 0.15);
+        teil(mesh, kugelGeo, leucht('#111111'), 0.66, 0.75, 0.25 * s, 0.08);
+      }
+      mesh.userData.koerper = koerper;
+      levelGruppe.add(mesh);
+      gegner.push({ art: 'schleim', x: mx - 0.7, y: unten - 1.1, z: zz, w: 1.4, h: 1.1, vx: 0, vy: 0, richtung: -1, t: Math.random() * 6, mesh });
+    }
+    else if (z === 'B') {
+      const mesh = new THREE.Group();
+      teil(mesh, kugelGeo, lambert('#4a3866'), 0, 0, 0, 0.4);
+      for (const s of [1, -1]) {
+        const fl = teil(mesh, box, lambert('#2e2340'), 0, 0, 0.65 * s, 0.5, 0.05, 0.9);
+        fl.userData.seite = s; fl.name = 'fluegel';
+        teil(mesh, kugelGeo, leucht('#ffde59'), 0.33, 0.1, 0.15 * s, 0.08);
+      }
+      levelGruppe.add(mesh);
+      gegner.push({ art: 'fledermaus', bx: mx, by: weltY(r * T + 1), x: mx, y: r * T, z: 0, w: 1.2, h: 0.8, t: Math.random() * 6, mesh });
+    }
+    else if (z === 'F') {
+      const mesh = new THREE.Group();
+      teil(mesh, new THREE.TorusGeometry(1, 0.12, 12, 40), leucht('#ffffff'), 0, 0, 0, 2.6);
+      const innen = teil(mesh, new THREE.CircleGeometry(1, 40), new THREE.MeshBasicMaterial({ color: '#6fd6ff', transparent: true, opacity: 0.55, side: THREE.DoubleSide }), 0, 0, 0, 2.5);
+      innen.name = 'innen';
+      mesh.position.set(mx, weltY(unten) + 2.8, 0);
+      mesh.rotation.y = Math.PI / 2;
+      levelGruppe.add(mesh);
+      portal = { x: mx, mesh };
+    }
+    else if (z === 'G') {
+      boss = baueBoss(mx, unten);
+    }
+    else if (z === 'K') {
+      const mesh = new THREE.Group();
+      const drache = baueDrache(FLAEMMCHEN, true);
+      drache.scale.setScalar(1.3); drache.rotation.y = Math.PI;
+      mesh.add(drache);
+      const gitter = new THREE.Group();
+      const stab = new THREE.CylinderGeometry(0.07, 0.07, 3.4, 6);
+      for (let i = 0; i < 14; i++) {
+        const w = i / 14 * Math.PI * 2;
+        teil(gitter, stab, lambert('#555555'), Math.cos(w) * 1.5, 1.7, Math.sin(w) * 1.5, 1);
+      }
+      teil(gitter, new THREE.CylinderGeometry(1.7, 1.7, 0.25, 20), lambert('#444444'), 0, 3.4, 0, 1);
+      mesh.add(gitter);
+      mesh.position.set(mx, weltY(unten), 0);
+      levelGruppe.add(mesh);
+      kaefig = { x: mx, mesh, drache, gitter, auf: 0 };
+    }
     if ('PSB*HFGK'.includes(z)) karte[r][c] = ' ';
   }
-  held.leben = held.leben ?? 3;
-  kamera = 0;
-  meldungZeit = 2.5;
+
+  // Boden, Bretter, Lava, Stacheln
+  const bodenMat = lambert(lvl.boden), obenMat = lambert(lvl.oben);
+  for (const [c0, c1, r] of finde(ist('#'))) {
+    const l = (c1 - c0 + 1) * T;
+    teil(levelGruppe, box, bodenMat, c0 * T + l / 2, weltY(r * T + T / 2), 0, l, T, GANG);
+  }
+  for (const [c0, c1, r] of finde((c, r) => r > 0 && karte[r][c] === '#' && kachel(c, r - 1) !== '#')) {
+    const l = (c1 - c0 + 1) * T;
+    teil(levelGruppe, box, obenMat, c0 * T + l / 2, weltY(r * T) - 0.15, 0, l + 0.04, 0.34, GANG + 0.1);
+  }
+  const brettMat = lambert(lvl.brett);
+  for (const [c0, c1, r] of finde(ist('='))) {
+    const l = (c1 - c0 + 1) * T;
+    teil(levelGruppe, box, brettMat, c0 * T + l / 2, weltY(r * T) - 0.3, 0, l, 0.6, GANG);
+  }
+  const lavaMat = leucht('#ff5a1f');
+  for (const [c0, c1, r] of finde(ist('~'))) {
+    const l = (c1 - c0 + 1) * T;
+    const lava = teil(levelGruppe, box, lavaMat, c0 * T + l / 2, weltY(r * T + T / 2 + 0.3), 0, l, T - 0.6, GANG);
+    lava.name = 'lava';
+  }
+  const stachelMat = lambert('#cfd8e3');
+  for (let r = 0; r < hoehe; r++) for (let c = 0; c < breite; c++) if (karte[r][c] === '^') {
+    for (let i = 0; i < 2; i++) for (let zz = -GANG / 2 + 0.5; zz < GANG / 2; zz += 1) {
+      teil(levelGruppe, kegelGeo, stachelMat, c * T + 0.5 + i, weltY((r + 1) * T) + 0.55, zz, 0.32, 1.1, 0.32);
+    }
+  }
+  // Wände am Anfang und Ende
+  for (const x of [-1, breite * T + 1]) teil(levelGruppe, box, bodenMat, x, hoehe * T / 2, 0, 2, hoehe * T, GANG);
+
+  // Deko am Rand
+  const dekoMat1 = lambert(lvl.deko === 'baum' ? '#2f7a4a' : lvl.deko === 'kristall' ? '#7fe0ff' : '#1d1719');
+  const dekoMat2 = lvl.deko === 'baum' ? lambert('#6b4a2c') : leucht(lvl.deko === 'kristall' ? '#d6f6ff' : '#ff7a2f');
+  let zufall = 7;
+  const rnd = () => (zufall = (zufall * 16807) % 2147483647) / 2147483647;
+  for (let c = 0; c < breite; c++) for (let r = 1; r < hoehe; r++) {
+    if (karte[r][c] !== '#' || kachel(c, r - 1) === '#') continue;
+    for (const s of [1, -1]) {
+      if (rnd() > 0.45) continue;
+      const x = c * T + rnd() * T, y = weltY(r * T), z = s * (GANG / 2 - 0.4 - rnd() * 0.6), gr = 0.7 + rnd() * 0.8;
+      if (lvl.deko === 'baum') {
+        teil(levelGruppe, box, dekoMat2, x, y + 0.5 * gr, z, 0.3 * gr, 1 * gr, 0.3 * gr);
+        teil(levelGruppe, kegelGeo, dekoMat1, x, y + 1.6 * gr, z, 1 * gr, 1.8 * gr, 1 * gr);
+        teil(levelGruppe, kegelGeo, obenMat, x, y + 2.5 * gr, z, 0.55 * gr, 0.8 * gr, 0.55 * gr);
+      } else if (lvl.deko === 'kristall') {
+        const k = teil(levelGruppe, achtGeo, dekoMat1, x, y + gr, z, 0.35 * gr, 1.2 * gr, 0.35 * gr);
+        k.rotation.z = (rnd() - 0.5) * 0.6;
+      } else {
+        teil(levelGruppe, kegelGeo, dekoMat1, x, y + gr, z, 0.6 * gr, 2 * gr, 0.6 * gr);
+        if (rnd() < 0.5) teil(levelGruppe, kugelGeo, dekoMat2, x, y + 0.15, z, 0.2);
+      }
+    }
+  }
+  // Eiszapfen an der Höhlendecke
+  if (lvl.deko === 'kristall') for (let c = 0; c < breite; c++) {
+    if (fest(c, 1) && !fest(c, 2) && rnd() < 0.7) for (let i = 0; i < 3; i++) {
+      const zapfen = teil(levelGruppe, kegelGeo, dekoMat1, c * T + rnd() * T, weltY(2 * T) - 0.6, (rnd() - 0.5) * GANG, 0.25, 1.2 + rnd(), 0.25);
+      zapfen.rotation.z = Math.PI;
+    }
+  }
+
+  held.leben = herzenMerken;
+  blickY = -Math.PI / 2; blickX = 0;
+  zeigeMeldung(lvl.name);
+}
+
+function baueBoss(mx, unten) {
+  const mesh = new THREE.Group();
+  const stein = new THREE.MeshLambertMaterial({ color: '#3a2f33', emissive: '#000000' });
+  const gluehen = leucht('#ff7a2f');
+  teil(mesh, box, stein, 0, 1.8, 0, 2.4, 2.6, 2);          // Körper
+  teil(mesh, box, stein, 0, 3.6, 0, 1.6, 1.2, 1.4);        // Kopf
+  const armL = teil(mesh, box, stein, 0, 1.8, 1.45, 0.7, 2.2, 0.7);
+  const armR = teil(mesh, box, stein, 0, 1.8, -1.45, 0.7, 2.2, 0.7);
+  teil(mesh, box, stein, 0, 0.3, 0.6, 0.9, 0.6, 0.8);      // Beine
+  teil(mesh, box, stein, 0, 0.3, -0.6, 0.9, 0.6, 0.8);
+  teil(mesh, box, gluehen, 1.21, 2.1, 0.3, 0.05, 1.2, 0.15); // glühende Risse
+  teil(mesh, box, gluehen, 1.21, 1.5, -0.4, 0.05, 0.15, 0.8);
+  teil(mesh, box, gluehen, 1.21, 2.4, -0.5, 0.05, 0.9, 0.12);
+  const augen = leucht('#ffde59');
+  teil(mesh, box, augen, 0.81, 3.75, 0.35, 0.05, 0.25, 0.3);
+  teil(mesh, box, augen, 0.81, 3.75, -0.35, 0.05, 0.25, 0.3);
+  levelGruppe.add(mesh);
+  return { x: mx - 1.5, y: unten - 4.4, z: 0, w: 3, h: 4.4, vx: 0, vy: 0, hp: 20, max: 20, heimX: mx - 1.5,
+           wach: false, wurf: 1.5, treffer: 0, tot: false, mesh, stein, armL, armR };
 }
 
 function neuerHeld(x, y) {
-  return { x, y, w: 34, h: 30, vx: 0, vy: 0, amBoden: false, blick: 1, leben: herzenMerken ?? 3,
-           schutz: 0, kuehl: 0, sicher: { x, y }, sprungGedrueckt: false, doppel: true, t: 0 };
+  return { x, y, z: 0, w: 0.8, h: 1.6, vx: 0, vy: 0, vz: 0, amBoden: false, leben: herzenMerken,
+           schutz: 0, kuehl: 0, sicher: { x, y, z: 0 }, sprungGedrueckt: false, doppel: true, lauf: 0 };
 }
-let herzenMerken = 3;
 
 // ===================== Eingabe =====================
 const tasten = {};
 const TASTEN = {
-  ArrowLeft: 'links', KeyA: 'links', ArrowRight: 'rechts', KeyD: 'rechts',
-  ArrowUp: 'sprung', KeyW: 'sprung', Space: 'sprung',
-  KeyX: 'schuss', KeyJ: 'schuss', KeyF: 'schuss', Enter: 'start'
+  KeyW: 'vor', ArrowUp: 'vor', KeyS: 'zurueck', ArrowDown: 'zurueck',
+  KeyA: 'links', KeyD: 'rechts', ArrowLeft: 'drehL', ArrowRight: 'drehR',
+  Space: 'sprung', KeyX: 'schuss', KeyJ: 'schuss', KeyF: 'schuss', Enter: 'start'
 };
 addEventListener('keydown', e => {
   const k = TASTEN[e.code];
   if (k) { tasten[k] = true; e.preventDefault(); }
-  if (k === 'start' || k === 'sprung') weiter();
+  if ((k === 'start' || k === 'sprung') && !e.repeat && zustand !== 'spiel') weiter();
 });
 addEventListener('keyup', e => { const k = TASTEN[e.code]; if (k) tasten[k] = false; });
-cv.addEventListener('pointerdown', () => weiter());
 
-if ('ontouchstart' in window) {
-  document.getElementById('touch').style.display = 'flex';
-  document.querySelectorAll('#touch button').forEach(b => {
+const gesperrt = () => document.pointerLockElement === renderer.domElement;
+function maus() { if (!istTouch && !gesperrt()) renderer.domElement.requestPointerLock?.(); }
+addEventListener('mousemove', e => {
+  if (!gesperrt() || zustand !== 'spiel') return;
+  blickY -= e.movementX * 0.0022;
+  blickX = Math.max(-1.45, Math.min(1.45, blickX - e.movementY * 0.0022));
+});
+renderer.domElement.addEventListener('mousedown', e => {
+  if (zustand === 'spiel' && !gesperrt()) { maus(); return; }
+  if (e.button === 0) tasten.schuss = true;
+});
+addEventListener('mouseup', e => { if (e.button === 0) tasten.schuss = false; });
+document.addEventListener('pointerlockchange', () => {
+  if (!gesperrt() && zustand === 'spiel') { zustand = 'pause'; tasten.schuss = false; zeigeSchirm(); }
+});
+
+// Touch: links ziehen = laufen, rechts ziehen = umschauen
+const stick = { x: 0, y: 0, id: null, sx: 0, sy: 0 };
+let schauId = null, schauX = 0, schauY = 0;
+if (istTouch) {
+  const tz = document.getElementById('touch'), stickEl = document.getElementById('stick');
+  tz.style.display = 'block';
+  tz.addEventListener('pointerdown', e => {
+    if (e.target.classList.contains('knopf')) return;
+    if (e.clientX < innerWidth / 2 && stick.id === null) {
+      stick.id = e.pointerId; stick.sx = e.clientX; stick.sy = e.clientY;
+      stickEl.style.display = 'block'; stickEl.style.left = (e.clientX - 55) + 'px'; stickEl.style.top = (e.clientY - 55) + 'px';
+    } else if (schauId === null) { schauId = e.pointerId; schauX = e.clientX; schauY = e.clientY; }
+  });
+  tz.addEventListener('pointermove', e => {
+    if (e.pointerId === stick.id) {
+      let dx = (e.clientX - stick.sx) / 50, dy = (e.clientY - stick.sy) / 50;
+      const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; }
+      stick.x = dx; stick.y = dy;
+      stickEl.firstElementChild.style.transform = `translate(${dx * 32}px, ${dy * 32}px)`;
+    } else if (e.pointerId === schauId) {
+      blickY -= (e.clientX - schauX) * 0.006;
+      blickX = Math.max(-1.45, Math.min(1.45, blickX - (e.clientY - schauY) * 0.006));
+      schauX = e.clientX; schauY = e.clientY;
+    }
+  });
+  const los = e => {
+    if (e.pointerId === stick.id) { stick.id = null; stick.x = stick.y = 0; stickEl.style.display = 'none'; stickEl.firstElementChild.style.transform = ''; }
+    if (e.pointerId === schauId) schauId = null;
+  };
+  ['pointerup', 'pointercancel'].forEach(ev => tz.addEventListener(ev, los));
+  document.querySelectorAll('#touch .knopf').forEach(b => {
     const k = b.dataset.k;
-    b.addEventListener('pointerdown', e => { e.preventDefault(); tasten[k] = true; if (k === 'sprung') weiter(); });
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); tasten[k] = true; });
     ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, () => tasten[k] = false));
   });
 }
 
+// ===================== Bildschirme & Anzeigen =====================
+const schirm = document.getElementById('schirm');
+function zeigeSchirm() {
+  const rekord = localStorage.getItem('frosti-rekord');
+  const knopf = t => `<button id="weiterKnopf">${t}</button>`;
+  let html = '';
+  if (zustand === 'titel') html = `
+    <h1 style="color:#9fe7ff">❄ Frostis Abenteuer 3D 🔥</h1>
+    <p>Rette deine Schwester Flämmchen!</p>
+    ${rekord ? `<p style="color:#ffd166">Rekord: ${rekord} Schneeflocken</p>` : ''}
+    ${knopf('Start')}
+    <a href="2d.html">🕹️ Alte 2D-Version spielen</a>`;
+  else if (zustand === 'story') html = `
+    <h1 style="color:#ff8a3d">Oh nein!</h1>
+    <p>Der böse <b>Lava-Golem</b> hat Frostis Schwester <b>Flämmchen</b> entführt<br>und in seiner Vulkan-Burg eingesperrt!</p>
+    <p>Lauf durch den Schneewald und die Eishöhle und rette sie!</p><br>
+    ${istTouch
+      ? '<p>Links wischen: laufen · Rechts wischen: umschauen<br>⬆ springen (2× = Doppelsprung) · ❄ Eis-Atem</p>'
+      : '<p><b>Maus</b>: umschauen · <b>W A S D</b>: laufen · <b>Leertaste</b>: springen (2× = Doppelsprung)<br><b>Linksklick</b> oder <b>X</b>: Eis-Atem · Auf Gegner draufspringen geht auch!</p>'}
+    ${knopf("Los geht's!")}`;
+  else if (zustand === 'pause') html = `<h1>Pause</h1><p>Klicke, um weiterzuspielen.</p>${knopf('Weiter')}`;
+  else if (zustand === 'geschafft') html = `<h1 style="color:#ffd166">Level geschafft! 🎉</h1><p>Schneeflocken in diesem Level: ${flockenLevel}</p>${knopf('Nächstes Level')}`;
+  else if (zustand === 'verloren') html = `<h1 style="color:#ff6b6b">Autsch!</h1><p>Frosti hat keine Herzen mehr.</p>${knopf('Nochmal')}`;
+  else if (zustand === 'gewonnen') html = `
+    <h1 style="color:#ff8a3d">Flämmchen ist gerettet! ❤</h1>
+    <p>Frosti und Flämmchen fliegen zusammen nach Hause.</p>
+    <p>Du hast <b>${flocken}</b> Schneeflocken gesammelt!</p>
+    <p style="color:#ffd166">Rekord: ${rekord || flocken}</p>
+    ${knopf('Nochmal spielen')}`;
+  schirm.innerHTML = html;
+  schirm.classList.toggle('versteckt', zustand === 'spiel');
+  document.getElementById('fadenkreuz').classList.toggle('versteckt', zustand !== 'spiel');
+  document.getElementById('weiterKnopf')?.addEventListener('click', weiter);
+  if (zustand !== 'spiel' && zustand !== 'pause' && gesperrt()) document.exitPointerLock();
+}
+
 function weiter() {
   starteTon();
-  if (zustand === 'titel') { zustand = 'story'; zeit = 0; }
-  else if (zustand === 'story' && zeit > 0.6) { herzenMerken = 3; flocken = 0; ladeLevel(0); zustand = 'spiel'; }
-  else if (zustand === 'geschafft' && zeit > 0.8) { herzenMerken = held.leben; ladeLevel(lvlNr + 1); zustand = 'spiel'; }
-  else if (zustand === 'verloren' && zeit > 0.8) { herzenMerken = 3; flocken -= flockenLevel; ladeLevel(lvlNr); zustand = 'spiel'; }
-  else if (zustand === 'gewonnen' && zeit > 2) { zustand = 'titel'; zeit = 0; }
+  if (zustand === 'titel') { zustand = 'story'; }
+  else if (zustand === 'story') { herzenMerken = 3; flocken = 0; ladeLevel(0); zustand = 'spiel'; }
+  else if (zustand === 'pause') { zustand = 'spiel'; }
+  else if (zustand === 'geschafft') { herzenMerken = held.leben; ladeLevel(lvlNr + 1); zustand = 'spiel'; }
+  else if (zustand === 'verloren') { herzenMerken = 3; flocken -= flockenLevel; ladeLevel(lvlNr); zustand = 'spiel'; }
+  else if (zustand === 'gewonnen') { zustand = 'titel'; ladeLevel(0); }
+  if (zustand === 'spiel') maus();
+  zeigeSchirm();
+}
+
+const meldungEl = document.getElementById('meldung');
+let meldungZeit = 0;
+function zeigeMeldung(text) { meldungEl.textContent = text; meldungZeit = 2.5; }
+let hudAlt = '';
+function zeigeHud() {
+  const imMenue = zustand === 'titel' || zustand === 'story';
+  const hud = imMenue ? '' : '❤️'.repeat(Math.max(0, held.leben));
+  const fl = imMenue ? '' : '❄️ ' + flocken;
+  if (hud + fl !== hudAlt) {
+    document.getElementById('hud').textContent = hud;
+    document.getElementById('flocken').textContent = fl;
+    hudAlt = hud + fl;
+  }
+  meldungEl.style.opacity = meldungZeit > 0 && zustand === 'spiel' ? 1 : 0;
+  const bar = document.getElementById('bossbar');
+  const zeigen = boss && boss.wach && !boss.tot && zustand === 'spiel';
+  bar.style.display = zeigen ? 'block' : 'none';
+  if (zeigen) bar.firstElementChild.style.width = (100 * boss.hp / boss.max) + '%';
+}
+function blitz() {
+  const b = document.getElementById('blitz');
+  b.style.transition = 'none'; b.style.opacity = 0.45;
+  requestAnimationFrame(() => { b.style.transition = 'opacity 0.4s'; b.style.opacity = 0; });
 }
 
 // ===================== Töne (Web Audio) =====================
@@ -192,122 +633,154 @@ function piep(freq, dauer = 0.1, art = 'square', laut = 0.08, bisFreq = null) {
 }
 
 // ===================== Physik =====================
+// x/y wie auf der Karte (y zählt nach unten), z ist quer über den Weg
 function bewege(k, dt) {
-  // waagrecht
   k.x += k.vx * dt;
-  let c0 = Math.floor(k.x / T), c1 = Math.floor((k.x + k.w - 1) / T);
-  let r0 = Math.floor(k.y / T), r1 = Math.floor((k.y + k.h - 1) / T);
+  let c0 = Math.floor(k.x / T), c1 = Math.floor((k.x + k.w - 0.001) / T);
+  let r0 = Math.floor(k.y / T), r1 = Math.floor((k.y + k.h - 0.001) / T);
   k.anWand = false;
   for (let r = r0; r <= r1; r++) {
-    if (k.vx > 0 && fest(c1, r)) { k.x = c1 * T - k.w; k.vx = 0; k.anWand = true; break; }
-    if (k.vx < 0 && fest(c0, r)) { k.x = (c0 + 1) * T; k.vx = 0; k.anWand = true; break; }
+    if (k.vx > 0 && fest(c1, r)) { k.x = c1 * T - k.w - 0.001; k.vx = 0; k.anWand = true; break; }
+    if (k.vx < 0 && fest(c0, r)) { k.x = (c0 + 1) * T + 0.001; k.vx = 0; k.anWand = true; break; }
   }
-  // senkrecht
   const altUnten = k.y + k.h;
-  k.vy = Math.min(k.vy + SCHWERKRAFT * dt, 900);
+  k.vy = Math.min(k.vy + SCHWERKRAFT * dt, 45);
   k.y += k.vy * dt;
   k.amBoden = false;
-  c0 = Math.floor(k.x / T); c1 = Math.floor((k.x + k.w - 1) / T);
-  r0 = Math.floor(k.y / T); r1 = Math.floor((k.y + k.h - 1) / T);
+  c0 = Math.floor(k.x / T); c1 = Math.floor((k.x + k.w - 0.001) / T);
+  r0 = Math.floor(k.y / T); r1 = Math.floor((k.y + k.h - 0.001) / T);
   for (let c = c0; c <= c1; c++) {
-    if (k.vy > 0 && (fest(c, r1) || (kachel(c, r1) === '=' && altUnten <= r1 * T + 1))) {
+    if (k.vy > 0 && (fest(c, r1) || (kachel(c, r1) === '=' && altUnten <= r1 * T + 0.05))) {
       k.y = r1 * T - k.h; k.vy = 0; k.amBoden = true; break;
     }
     if (k.vy < 0 && fest(c, r0)) { k.y = (r0 + 1) * T; k.vy = 0; break; }
   }
 }
-function trifft(a, b) { return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y; }
-function beruehrtKachel(k, zeichen, rand = 0) {
-  const c0 = Math.floor((k.x + rand) / T), c1 = Math.floor((k.x + k.w - 1 - rand) / T);
-  const r0 = Math.floor((k.y + rand) / T), r1 = Math.floor((k.y + k.h - 1) / T);
-  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) if (kachel(c, r) === zeichen) return true;
+// Berührt der Körper ein Kästchen mit diesem Zeichen? (nur der untere Teil des Kästchens zählt)
+function beruehrt(k, zeichen, hoch) {
+  const c0 = Math.floor(k.x / T), c1 = Math.floor((k.x + k.w - 0.001) / T);
+  const r0 = Math.floor(k.y / T), r1 = Math.floor((k.y + k.h - 0.001) / T);
+  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++)
+    if (kachel(c, r) === zeichen && k.y + k.h > (r + 1) * T - hoch) return true;
   return false;
 }
-
-function poff(x, y, farbe, n = 12, kraft = 200) {
-  for (let i = 0; i < n; i++) {
-    const w = Math.random() * Math.PI * 2, s = Math.random() * kraft;
-    teilchen.push({ x, y, vx: Math.cos(w) * s, vy: Math.sin(w) * s - 80, leben: 0.6 + Math.random() * 0.4, farbe, gr: 3 + Math.random() * 4 });
-  }
+function ueberlappt(a, b, zAbstand) {
+  return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y && Math.abs(a.z - b.z) < zAbstand;
 }
 
 function aua(stoss = 1) {
   if (held.schutz > 0) return;
   held.leben--;
   held.schutz = 1.4;
-  held.vy = -450; held.vx = -held.blick * 250 * stoss;
+  held.vy = -18;
+  held.vx = Math.sin(blickY) * 10 * stoss; held.vz = Math.cos(blickY) * 10 * stoss;
+  blitz();
   piep(220, 0.25, 'sawtooth', 0.1, 80);
-  poff(held.x + 17, held.y + 15, '#ff6b6b', 10);
-  if (held.leben <= 0) { zustand = 'verloren'; zeit = 0; piep(300, 0.6, 'triangle', 0.12, 60); }
+  if (held.leben <= 0) verloren();
 }
-
 function reinGefallen() {
   held.leben--;
+  blitz();
   piep(400, 0.4, 'triangle', 0.1, 80);
-  if (held.leben <= 0) { zustand = 'verloren'; zeit = 0; return; }
-  held.x = held.sicher.x; held.y = held.sicher.y - 4; held.vx = 0; held.vy = 0; held.schutz = 1.5;
+  if (held.leben <= 0) { verloren(); return; }
+  Object.assign(held, { x: held.sicher.x, y: held.sicher.y - 0.05, z: held.sicher.z, vx: 0, vy: 0, vz: 0, schutz: 1.5 });
 }
+function verloren() { zustand = 'verloren'; piep(300, 0.6, 'triangle', 0.12, 60); zeigeSchirm(); }
 
 // ===================== Spiel-Logik =====================
 function update(dt) {
   zeit += dt;
-  if (zustand !== 'spiel') { updateTeilchen(dt); return; }
   meldungZeit -= dt;
+  updateTeilchen(dt);
+  updateWetter(dt);
+  bewegeDeko();
+  if (zustand !== 'spiel') { titelKamera(); return; }
+
   const h = held;
-  h.t += dt;
+  // Drehen mit Pfeiltasten
+  if (tasten.drehL) blickY += 2.4 * dt;
+  if (tasten.drehR) blickY -= 2.4 * dt;
 
-  // Laufen
-  const ziel = (tasten.rechts ? 1 : 0) - (tasten.links ? 1 : 0);
-  if (ziel !== 0) h.blick = ziel;
-  const beschl = h.amBoden ? 2400 : 1400;
-  if (ziel !== 0) h.vx += ziel * beschl * dt;
-  else h.vx *= h.amBoden ? 0.75 : 0.95;
-  h.vx = Math.max(-TEMPO, Math.min(TEMPO, h.vx));
+  // Laufen in Blickrichtung
+  const vor = (tasten.vor ? 1 : 0) - (tasten.zurueck ? 1 : 0) - stick.y;
+  const seit = (tasten.rechts ? 1 : 0) - (tasten.links ? 1 : 0) + stick.x;
+  let wx = -Math.sin(blickY) * vor + Math.cos(blickY) * seit;
+  let wz = -Math.cos(blickY) * vor - Math.sin(blickY) * seit;
+  const l = Math.hypot(wx, wz); if (l > 1) { wx /= l; wz /= l; }
+  const griff = Math.min(1, dt * (h.amBoden ? 12 : 4));
+  if (h.schutz < 1.15) {
+    h.vx += (wx * TEMPO - h.vx) * griff;
+    h.vz += (wz * TEMPO - h.vz) * griff;
+  }
 
-  // Springen (mit Doppelsprung, weil Frosti kleine Flügel hat!)
+  // Springen + Doppelsprung
   if (tasten.sprung && !h.sprungGedrueckt) {
     if (h.amBoden) { h.vy = -SPRUNG; piep(520, 0.12, 'square', 0.06, 900); }
-    else if (h.doppel) { h.vy = -SPRUNG * 0.85; h.doppel = false; piep(700, 0.12, 'square', 0.06, 1200); poff(h.x + 17, h.y + 30, '#ffffff', 8, 120); }
+    else if (h.doppel) {
+      h.vy = -SPRUNG * 0.85; h.doppel = false; piep(700, 0.12, 'square', 0.06, 1200);
+      poff(h.x + 0.4, weltY(h.y + h.h), h.z, '#ffffff', 10, 3);
+    }
   }
-  if (!tasten.sprung && h.vy < -200) h.vy *= 0.85; // kurz tippen = kleiner Sprung
+  if (!tasten.sprung && h.vy < -10) h.vy += 60 * dt;   // kurz tippen = kleiner Sprung
   h.sprungGedrueckt = !!tasten.sprung;
 
   bewege(h, dt);
+  h.z = Math.max(-ZRAND, Math.min(ZRAND, h.z + h.vz * dt));
   if (h.amBoden) h.doppel = true;
   h.schutz -= dt;
+  if (h.amBoden && Math.hypot(h.vx, h.vz) > 1) h.lauf += dt;
 
-  // Sicherer Punkt merken (für Respawn)
-  if (h.amBoden && !beruehrtKachel(h, '^') && !gegner.some(g => Math.abs(g.x - h.x) < 120 && Math.abs(g.y - h.y) < 80)) {
-    h.sicher = { x: h.x, y: h.y };
+  // Sicheren Punkt merken (dort geht's weiter, wenn Frosti runterfällt)
+  if (h.amBoden && !beruehrt(h, '^', 2) && !gegner.some(g => Math.abs(g.x - h.x) < 5 && Math.abs(g.y - h.y) < 4)) {
+    h.sicher = { x: h.x, y: h.y, z: h.z };
   }
+
+  // Gefahren
+  if (beruehrt(h, '^', 1.1)) aua(0.3);
+  if (zustand !== 'spiel') return;
+  if (beruehrt(h, '~', 1.6) || h.y > hoehe * T + 6) reinGefallen();
+  if (zustand !== 'spiel') return;
+
+  const auge = new THREE.Vector3(h.x + h.w / 2, weltY(h.y + 0.15), h.z);
+  const mitte = new THREE.Vector3(h.x + h.w / 2, weltY(h.y + h.h / 2), h.z);
 
   // Eis-Atem
   h.kuehl -= dt;
   if (tasten.schuss && h.kuehl <= 0) {
-    h.kuehl = 0.28;
-    schuesse.push({ x: h.x + (h.blick > 0 ? h.w : -16), y: h.y + 8, w: 16, h: 14, vx: h.blick * 560, leben: 0.75 });
+    h.kuehl = 0.25;
+    kamera.rotation.set(blickX, blickY, 0);
+    const richtung = new THREE.Vector3(0, 0, -1).applyEuler(kamera.rotation);
+    const mesh = baueFlocke(); mesh.scale.setScalar(0.45);
+    mesh.position.copy(auge).addScaledVector(richtung, 0.8).add(new THREE.Vector3(0, -0.25, 0));
+    levelGruppe.add(mesh);
+    schuesse.push({ mesh, v: richtung.multiplyScalar(30), leben: 1 });
+    pfote.position.z = -0.75;
     piep(1200, 0.08, 'triangle', 0.05, 600);
   }
-
-  // Gefahren
-  if (beruehrtKachel(h, '^', 6)) aua(0.5);
-  if (beruehrtKachel(h, '~', 4) || h.y > hoehe * T + 40) reinGefallen();
-  if (zustand !== 'spiel') return;
-
-  // Schüsse
   for (const s of schuesse) {
-    s.x += s.vx * dt; s.leben -= dt;
-    if (fest(Math.floor((s.x + s.w / 2) / T), Math.floor((s.y + s.h / 2) / T))) { s.leben = 0; poff(s.x + 8, s.y + 7, '#bdf3ff', 5, 80); }
-    if (Math.random() < 0.6) teilchen.push({ x: s.x + 8, y: s.y + 7, vx: 0, vy: 20, leben: 0.25, farbe: '#e6fbff', gr: 3 });
-    for (const g of gegner) if (!g.tot && trifft(s, g)) {
-      g.tot = true; s.leben = 0; flocken += 2; poff(g.x + g.w / 2, g.y + g.h / 2, '#bdf3ff', 16);
-      piep(900, 0.15, 'square', 0.06, 300);
+    s.mesh.position.addScaledVector(s.v, dt);
+    s.mesh.rotation.z += dt * 15;
+    s.leben -= dt;
+    const p = s.mesh.position;
+    if (Math.random() < 0.5) poff(p.x, p.y, p.z, '#e6fbff', 1, 0.5);
+    if (fest(Math.floor(p.x / T), Math.floor((hoehe * T - p.y) / T)) || p.y < 0) { s.leben = 0; poff(p.x, p.y, p.z, '#bdf3ff', 6, 3); }
+    for (const g of gegner) {
+      if (g.tot || s.leben <= 0) continue;
+      const gm = g.mesh.position;
+      const unten = g.art === 'schleim' ? gm.y : gm.y - g.h / 2;
+      if (Math.abs(p.x - gm.x) < g.w / 2 + 0.3 && Math.abs(p.z - gm.z) < g.w / 2 + 0.3 && p.y > unten - 0.4 && p.y < unten + g.h + 0.4) {
+        besiege(g); s.leben = 0;
+      }
     }
-    if (boss && !boss.tot && trifft(s, boss)) {
-      s.leben = 0; boss.hp--; boss.treffer = 0.12; poff(s.x + 8, s.y + 7, '#bdf3ff', 8);
-      piep(300, 0.1, 'square', 0.07, 200);
-      if (boss.hp <= 0) bossBesiegt();
+    if (boss && !boss.tot && s.leben > 0) {
+      const bm = boss.mesh.position;
+      if (Math.abs(p.x - bm.x) < 1.6 && Math.abs(p.z - bm.z) < 1.6 && p.y > bm.y && p.y < bm.y + 4.4) {
+        s.leben = 0; boss.hp--; boss.treffer = 0.12; poff(p.x, p.y, p.z, '#bdf3ff', 8, 4);
+        piep(300, 0.1, 'square', 0.07, 200);
+        if (boss.hp <= 0) bossBesiegt();
+      }
     }
+    if (s.leben <= 0) levelGruppe.remove(s.mesh);
   }
   schuesse = schuesse.filter(s => s.leben > 0);
 
@@ -316,457 +789,206 @@ function update(dt) {
     if (g.tot) continue;
     g.t += dt;
     if (g.art === 'schleim') {
-      g.richtung = g.richtung || -1;
-      g.vx = g.richtung * 60;
+      g.vx = g.richtung * 3;
       bewege(g, dt);
-      // an Wänden und Kanten umdrehen
-      const vorne = g.richtung > 0 ? g.x + g.w + 2 : g.x - 2;
-      const unter = kachel(Math.floor(vorne / T), Math.floor((g.y + g.h + 4) / T));
+      const vorne = g.richtung > 0 ? g.x + g.w + 0.1 : g.x - 0.1;
+      const unter = kachel(Math.floor(vorne / T), Math.floor((g.y + g.h + 0.2) / T));
       if (g.anWand || (g.amBoden && unter !== '#' && unter !== '=')) g.richtung = -g.richtung;
+      // Schleime rutschen langsam zu Frosti hin
+      if (Math.abs(g.x - h.x) < 12) g.z += Math.sign(h.z - g.z) * Math.min(Math.abs(h.z - g.z), 1.5 * dt);
+      const quetsch = Math.sin(g.t * 8) * 0.08;
+      g.mesh.userData.koerper.scale.set(0.75 + quetsch, 0.55 - quetsch, 0.75 + quetsch);
+      g.mesh.position.set(g.x + g.w / 2, weltY(g.y + g.h), g.z);
+      g.mesh.rotation.y = g.richtung > 0 ? 0 : Math.PI;
     } else {
-      g.x = g.bx + Math.sin(g.t * 1.2) * 90;
-      g.y = g.by + Math.sin(g.t * 3) * 18;
+      g.x = g.bx + Math.sin(g.t * 1.2) * 5 - g.w / 2;
+      g.z = Math.sin(g.t * 0.9) * 3;
+      const wy = g.by + Math.sin(g.t * 3) * 0.6;
+      g.y = hoehe * T - wy - g.h / 2;
+      g.mesh.position.set(g.x + g.w / 2, wy, g.z);
+      g.mesh.rotation.y = Math.cos(g.t * 1.2) > 0 ? 0 : Math.PI;
+      g.mesh.children.forEach(c => { if (c.name === 'fluegel') c.rotation.x = Math.sin(g.t * 18) * 0.7 * c.userData.seite; });
     }
-    if (trifft(h, g)) {
-      // Von oben draufspringen?
-      if (h.vy > 0 && h.y + h.h - g.y < 18) {
-        g.tot = true; h.vy = -500; h.doppel = true; flocken += 2;
-        poff(g.x + g.w / 2, g.y + g.h / 2, lvl.schleim, 14); piep(600, 0.15, 'square', 0.07, 1000);
+    if (ueberlappt(h, g, g.w / 2 + 0.4)) {
+      if (h.vy > 0 && h.y + h.h - g.y < 0.7) {
+        besiege(g); h.vy = -24; h.doppel = true;
       } else aua();
+      if (zustand !== 'spiel') return;
     }
   }
   gegner = gegner.filter(g => !g.tot);
 
   // Sachen einsammeln
   for (const s of sachen) {
-    if (!s.weg && trifft(h, s)) {
-      s.weg = true;
-      if (s.art === 'flocke') { flocken++; flockenLevel++; piep(1400, 0.08, 'sine', 0.07, 2000); }
-      else { h.leben = Math.min(5, h.leben + 1); piep(600, 0.3, 'sine', 0.1, 1200); }
-      poff(s.x + 12, s.y + 12, s.art === 'flocke' ? '#ffffff' : '#ff6b8a', 8, 120);
+    s.mesh.rotation.y += dt * 2;
+    if (!s.weg && s.mesh.position.distanceTo(mitte) < 1.4) {
+      s.weg = true; levelGruppe.remove(s.mesh);
+      const p = s.mesh.position;
+      if (s.art === 'flocke') { flocken++; flockenLevel++; piep(1400, 0.08, 'sine', 0.07, 2000); poff(p.x, p.y, p.z, '#ffffff', 10, 3); }
+      else { h.leben = Math.min(5, h.leben + 1); piep(600, 0.3, 'sine', 0.1, 1200); poff(p.x, p.y, p.z, '#ff6b8a', 10, 3); }
     }
   }
   sachen = sachen.filter(s => !s.weg);
 
   // Ziel-Portal
-  if (portal && trifft(h, portal)) {
-    zustand = 'geschafft'; zeit = 0;
+  if (portal && Math.abs(mitte.x - portal.x) < 0.8 && Math.abs(mitte.y - portal.mesh.position.y) < 6) {
+    zustand = 'geschafft';
     [600, 800, 1000, 1300].forEach((f, i) => setTimeout(() => piep(f, 0.15, 'square', 0.06), i * 110));
+    zeigeSchirm();
+    return;
   }
 
-  updateBoss(dt);
+  updateBoss(dt, mitte);
+  if (zustand !== 'spiel') return;
 
   // Käfig / Flämmchen
   if (kaefig) {
-    if (boss && boss.tot) kaefig.auf = Math.min(1, kaefig.auf + dt * 0.6);
-    if (kaefig.auf >= 1 && trifft(h, kaefig)) {
-      zustand = 'gewonnen'; zeit = 0;
-      const best = +(localStorage.getItem('frosti-rekord') || 0);
-      if (flocken > best) localStorage.setItem('frosti-rekord', flocken);
-      [523, 659, 784, 1047, 784, 1047].forEach((f, i) => setTimeout(() => piep(f, 0.22, 'triangle', 0.1), i * 160));
+    if (boss && boss.tot) kaefig.auf = Math.min(1, kaefig.auf + dt * 0.5);
+    kaefig.gitter.position.y = kaefig.auf * 6;
+    kaefig.gitter.visible = kaefig.auf < 1;
+    if (kaefig.auf >= 1) {
+      kaefig.drache.position.y = Math.abs(Math.sin(zeit * 6)) * 0.6;
+      if (Math.abs(mitte.x - kaefig.x) < 2 && Math.abs(mitte.z) < 2.2) {
+        zustand = 'gewonnen';
+        const best = +(localStorage.getItem('frosti-rekord') || 0);
+        if (flocken > best) localStorage.setItem('frosti-rekord', flocken);
+        [523, 659, 784, 1047, 784, 1047].forEach((f, i) => setTimeout(() => piep(f, 0.22, 'triangle', 0.1), i * 160));
+        zeigeSchirm();
+      }
     }
   }
-
-  updateTeilchen(dt);
-
-  // Kamera
-  const zielKam = h.x - B * 0.4;
-  kamera += (zielKam - kamera) * Math.min(1, dt * 6);
-  kamera = Math.max(0, Math.min(breite * T - B, kamera));
 }
 
-function updateBoss(dt) {
+function besiege(g) {
+  g.tot = true; flocken += 2;
+  levelGruppe.remove(g.mesh);
+  const p = g.mesh.position;
+  poff(p.x, p.y + 0.5, p.z, g.art === 'schleim' ? lvl.schleim : '#4a3866', 16, 5);
+  piep(800, 0.15, 'square', 0.07, 300);
+}
+
+function updateBoss(dt, mitte) {
   if (!boss || boss.tot) return;
   const h = held;
-  if (!boss.wach && h.x > boss.x - 550) { boss.wach = true; meldungZeit = 2.5; piep(90, 0.8, 'sawtooth', 0.12, 50); }
+  if (!boss.wach && h.x > boss.x - 30) {
+    boss.wach = true;
+    zeigeMeldung('Der Lava-Golem! Friere ihn mit deinem Eis-Atem ein!');
+    piep(90, 0.8, 'sawtooth', 0.12, 50);
+  }
+  boss.mesh.position.set(boss.x + boss.w / 2, weltY(boss.y + boss.h), boss.z);
+  boss.mesh.rotation.y = Math.atan2(-(mitte.z - boss.z), mitte.x - boss.mesh.position.x);
   if (!boss.wach) return;
   boss.treffer -= dt;
-  const wut = boss.hp < boss.max / 2 ? 1.5 : 1;   // wird schneller, wenn er schwach ist
-  const richtung = Math.sign(h.x - boss.x);
-  boss.vx = richtung * 70 * wut;
+  boss.stein.emissive.set(boss.treffer > 0 ? '#9fe7ff' : '#000000');
+  const wut = boss.hp < boss.max / 2 ? 1.5 : 1;   // schwacher Golem wird wütend und schneller
+  boss.vx = Math.sign(h.x - boss.x) * 2.6 * wut;
   bewege(boss, dt);
-  boss.x = Math.max(boss.heimX - 380, Math.min(boss.heimX + 60, boss.x));
-  // Feuerbälle werfen
+  boss.x = Math.max(boss.heimX - 16, Math.min(boss.heimX + 2, boss.x));
+  boss.z += Math.sign(h.z - boss.z) * Math.min(Math.abs(h.z - boss.z), 1.6 * wut * dt);
+  boss.z = Math.max(-3.5, Math.min(3.5, boss.z));
+  boss.armL.rotation.z = Math.sin(zeit * 5) * 0.4;
+  boss.armR.rotation.z = -Math.sin(zeit * 5) * 0.4;
+  if (boss.amBoden && Math.random() < dt * 0.35) boss.vy = -26;
+
+  // Feuerbälle werfen (fliegen im Bogen auf Frosti zu)
   boss.wurf -= dt;
   if (boss.wurf <= 0) {
-    boss.wurf = (1.6 + Math.random() * 0.6) / wut;
-    const flug = 0.9;
-    const anzahl = wut > 1 ? 2 : 1;
-    for (let i = 0; i < anzahl; i++) {
-      const zielX = h.x + h.w / 2 + (i ? (Math.random() - 0.5) * 200 : 0);
-      feuerbaelle.push({ x: boss.x + boss.w / 2, y: boss.y + 20, w: 22, h: 22,
-        vx: (zielX - (boss.x + boss.w / 2)) / flug, vy: -520 - i * 80 });
+    boss.wurf = (1.5 + Math.random() * 0.6) / wut;
+    const start = boss.mesh.position.clone().add(new THREE.Vector3(0, 4.2, 0));
+    for (let i = 0; i < (wut > 1 ? 3 : 1); i++) {
+      const ziel = mitte.clone().add(new THREE.Vector3(h.vx * 0.5 + (i ? (Math.random() - 0.5) * 6 : 0), 0, h.vz * 0.5 + (i ? (Math.random() - 0.5) * 6 : 0)));
+      const flug = 1.1, g = 30;
+      const v = new THREE.Vector3((ziel.x - start.x) / flug, (ziel.y - start.y + 0.5 * g * flug * flug) / flug, (ziel.z - start.z) / flug);
+      const mesh = new THREE.Group();
+      teil(mesh, kugelGeo, leucht('#ffb02e'), 0, 0, 0, 0.45);
+      teil(mesh, kugelGeo, leucht('#fff3b0'), 0, 0, 0, 0.25);
+      mesh.position.copy(start);
+      levelGruppe.add(mesh);
+      feuerbaelle.push({ mesh, v });
     }
     piep(180, 0.3, 'sawtooth', 0.08, 90);
   }
-  // Gelegentlich springen
-  if (boss.amBoden && Math.random() < dt * 0.4) boss.vy = -650;
-  if (trifft(h, boss)) aua(1.5);
+  if (ueberlappt(h, boss, 1.9)) aua(1.5);
 
   for (const f of feuerbaelle) {
-    f.vy += 900 * dt; f.x += f.vx * dt; f.y += f.vy * dt;
-    if (Math.random() < 0.7) teilchen.push({ x: f.x + 11, y: f.y + 11, vx: 0, vy: -30, leben: 0.35, farbe: Math.random() < 0.5 ? '#ffb02e' : '#ff4d1a', gr: 4 });
-    if (fest(Math.floor((f.x + 11) / T), Math.floor((f.y + 18) / T)) || f.y > hoehe * T) { f.weg = true; poff(f.x + 11, f.y + 11, '#ff7a2f', 8, 120); }
-    if (trifft(f, h)) { f.weg = true; aua(); }
-    for (const s of schuesse) if (trifft(s, f)) { s.leben = 0; f.weg = true; poff(f.x + 11, f.y + 11, '#bdf3ff', 10, 150); piep(1000, 0.1, 'sine', 0.05, 400); }
+    f.v.y -= 30 * dt;
+    f.mesh.position.addScaledVector(f.v, dt);
+    const p = f.mesh.position;
+    if (Math.random() < 0.7) poff(p.x, p.y, p.z, Math.random() < 0.5 ? '#ffb02e' : '#ff4d1a', 1, 1);
+    if (fest(Math.floor(p.x / T), Math.floor((hoehe * T - p.y) / T)) || p.y < 0) { f.weg = true; poff(p.x, p.y, p.z, '#ff7a2f', 10, 4); }
+    if (!f.weg && p.distanceTo(mitte) < 1.1) { f.weg = true; aua(); }
+    for (const s of schuesse) if (!f.weg && s.mesh.position.distanceTo(p) < 0.9) {
+      s.leben = 0; levelGruppe.remove(s.mesh); f.weg = true;
+      poff(p.x, p.y, p.z, '#bdf3ff', 12, 4); piep(1000, 0.1, 'sine', 0.05, 400);
+    }
+    if (f.weg) levelGruppe.remove(f.mesh);
   }
   feuerbaelle = feuerbaelle.filter(f => !f.weg);
+  schuesse = schuesse.filter(s => s.leben > 0);
 }
 
 function bossBesiegt() {
   boss.tot = true;
+  feuerbaelle.forEach(f => levelGruppe.remove(f.mesh));
   feuerbaelle = [];
   flocken += 25;
+  zeigeMeldung('Geschafft! Der Käfig geht auf!');
+  const p = boss.mesh.position.clone();
   for (let i = 0; i < 5; i++) setTimeout(() => {
-    poff(boss.x + Math.random() * boss.w, boss.y + Math.random() * boss.h, i % 2 ? '#ff7a2f' : '#555', 25, 300);
+    poff(p.x + (Math.random() - 0.5) * 3, p.y + Math.random() * 4, p.z + (Math.random() - 0.5) * 3, i % 2 ? '#ff7a2f' : '#555555', 30, 8);
     piep(120 - i * 15, 0.3, 'sawtooth', 0.12, 40);
   }, i * 180);
+  levelGruppe.remove(boss.mesh);
 }
 
-function updateTeilchen(dt) {
-  for (const p of teilchen) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 400 * dt; p.leben -= dt; }
-  teilchen = teilchen.filter(p => p.leben > 0);
-}
-
-// ===================== Zeichnen =====================
-// Eigener kleiner Drache. farben = { koerper, bauch, horn, schwanz }
-function zeichneDrache(x, y, w, h, blick, f, t, flamme) {
-  ctx.save();
-  ctx.translate(x + w / 2, y + h);
-  ctx.scale(blick, 1);
-  const hopp = Math.abs(Math.sin(t * 10)) * 2;
-  // Schwanz
-  ctx.strokeStyle = f.koerper; ctx.lineWidth = 7; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(-10, -10); ctx.quadraticCurveTo(-26, -8, -28, -22); ctx.stroke();
-  // Schwanzspitze: Eiskristall oder Flamme
-  if (flamme) {
-    const z = Math.sin(t * 20) * 3;
-    ctx.fillStyle = '#ffd23f';
-    ctx.beginPath(); ctx.moveTo(-34, -22); ctx.quadraticCurveTo(-30, -40 + z, -26, -30); ctx.quadraticCurveTo(-22, -40 - z, -22, -22); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#ff5a1f';
-    ctx.beginPath(); ctx.arc(-28, -22, 5, 0, Math.PI * 2); ctx.fill();
-  } else {
-    ctx.fillStyle = f.schwanz;
-    ctx.beginPath(); ctx.moveTo(-28, -34); ctx.lineTo(-23, -22); ctx.lineTo(-28, -14); ctx.lineTo(-33, -22); ctx.closePath(); ctx.fill();
+function bewegeDeko() {
+  if (!levelGruppe) return;
+  for (const o of levelGruppe.children) {
+    if (o.name === 'lava') { o.material.color.setHSL(0.05 + Math.sin(zeit * 2) * 0.015, 1, 0.55); break; }
   }
-  // Flügel
-  const fl = Math.sin(t * 14) * 4;
-  ctx.fillStyle = f.fluegel;
-  ctx.beginPath(); ctx.moveTo(-4, -22 - hopp); ctx.lineTo(-16, -36 - fl - hopp); ctx.lineTo(-10, -24 - hopp); ctx.lineTo(-18, -26 - fl - hopp); ctx.lineTo(-4, -16 - hopp); ctx.closePath(); ctx.fill();
-  // Körper
-  ctx.fillStyle = f.koerper;
-  ctx.beginPath(); ctx.ellipse(0, -13 - hopp, 15, 13, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = f.bauch;
-  ctx.beginPath(); ctx.ellipse(5, -10 - hopp, 8, 9, 0, 0, Math.PI * 2); ctx.fill();
-  // Füße
-  ctx.fillStyle = f.koerper;
-  ctx.beginPath(); ctx.ellipse(-7, -2, 5, 3, 0, 0, Math.PI * 2); ctx.ellipse(7, -2, 5, 3, 0, 0, Math.PI * 2); ctx.fill();
-  // Kopf
-  ctx.beginPath(); ctx.arc(9, -30 - hopp, 12, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(18, -27 - hopp, 6, 5, 0, 0, Math.PI * 2); ctx.fill();
-  // Hörner
-  ctx.fillStyle = f.horn;
-  ctx.beginPath(); ctx.moveTo(2, -38 - hopp); ctx.lineTo(-4, -50 - hopp); ctx.lineTo(7, -41 - hopp); ctx.closePath(); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(9, -41 - hopp); ctx.lineTo(8, -53 - hopp); ctx.lineTo(15, -40 - hopp); ctx.closePath(); ctx.fill();
-  // Auge
-  ctx.fillStyle = '#fff';
-  ctx.beginPath(); ctx.ellipse(13, -32 - hopp, 4.5, 5.5, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#1a1a2e';
-  ctx.beginPath(); ctx.arc(14.5, -32 - hopp, 2.8, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#fff';
-  ctx.beginPath(); ctx.arc(15.5, -33.5 - hopp, 1, 0, Math.PI * 2); ctx.fill();
-  // Bäckchen
-  ctx.fillStyle = f.backe;
-  ctx.beginPath(); ctx.arc(17, -25 - hopp, 2.5, 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
-}
-const FROSTI = { koerper: '#8fd8ff', bauch: '#f2fbff', horn: '#ffffff', schwanz: '#d6f6ff', fluegel: '#c8eeff', backe: '#ff9ec7' };
-const FLAEMMCHEN = { koerper: '#ff8a3d', bauch: '#ffe0a8', horn: '#ffd23f', schwanz: '#ffd23f', fluegel: '#ffb36b', backe: '#ff4d6d' };
-
-function zeichneFlocke(x, y, r, dreh, farbe = '#ffffff') {
-  ctx.save(); ctx.translate(x, y); ctx.rotate(dreh);
-  ctx.strokeStyle = farbe; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
-  for (let i = 0; i < 6; i++) {
-    ctx.rotate(Math.PI / 3);
-    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -r);
-    ctx.moveTo(0, -r * 0.55); ctx.lineTo(r * 0.3, -r * 0.8);
-    ctx.moveTo(0, -r * 0.55); ctx.lineTo(-r * 0.3, -r * 0.8);
-    ctx.stroke();
-  }
-  ctx.restore();
-}
-function zeichneHerz(x, y, gr, farbe = '#ff4d6d') {
-  ctx.fillStyle = farbe;
-  ctx.beginPath();
-  ctx.moveTo(x, y + gr * 0.3);
-  ctx.bezierCurveTo(x, y - gr * 0.3, x - gr, y - gr * 0.3, x - gr, y + gr * 0.2);
-  ctx.bezierCurveTo(x - gr, y + gr * 0.7, x, y + gr, x, y + gr * 1.2);
-  ctx.bezierCurveTo(x, y + gr, x + gr, y + gr * 0.7, x + gr, y + gr * 0.2);
-  ctx.bezierCurveTo(x + gr, y - gr * 0.3, x, y - gr * 0.3, x, y + gr * 0.3);
-  ctx.fill();
-}
-
-function zeichneHintergrund() {
-  const g = ctx.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, lvl.himmel[0]); g.addColorStop(1, lvl.himmel[1]);
-  ctx.fillStyle = g; ctx.fillRect(0, 0, B, H);
-  // Berge in zwei Schichten (Parallaxe)
-  [[lvl.berge2, 0.15, 200, 160], [lvl.berge, 0.35, 280, 110]].forEach(([farbe, tiefe, abstand, hoch]) => {
-    ctx.fillStyle = farbe;
-    ctx.beginPath(); ctx.moveTo(0, H);
-    const vers = -(kamera * tiefe) % abstand;
-    for (let x = vers - abstand; x < B + abstand; x += abstand) {
-      const n = Math.floor((x - vers) / abstand + kamera * tiefe / abstand);
-      const extra = ((n * 37) % 5) * 15;
-      ctx.lineTo(x, H - 120); ctx.lineTo(x + abstand / 2, H - 120 - hoch - extra); ctx.lineTo(x + abstand, H - 120);
-    }
-    ctx.lineTo(B, H); ctx.closePath(); ctx.fill();
-  });
-  if (lvl.wetter === 'schnee') {
-    ctx.fillStyle = '#ffffffcc';
-    for (let i = 0; i < 70; i++) {
-      const x = ((i * 137 + zeit * 20 * (1 + i % 3)) - kamera * 0.5) % B, y = (i * 91 + zeit * (40 + i % 4 * 15)) % H;
-      ctx.beginPath(); ctx.arc((x + B) % B, y, 1.5 + i % 3, 0, Math.PI * 2); ctx.fill();
-    }
-  } else if (lvl.wetter === 'funken') {
-    for (let i = 0; i < 50; i++) {
-      const x = ((i * 173 - kamera * 0.4) % B + B) % B, y = H - ((i * 67 + zeit * (30 + i % 5 * 12)) % H);
-      ctx.fillStyle = i % 2 ? '#ffb02e' : '#ff5a1f';
-      ctx.fillRect(x, y, 3, 3);
-    }
-  } else {
-    for (let i = 0; i < 40; i++) {
-      const x = ((i * 173 - kamera * 0.3) % B + B) % B, y = (i * 97) % (H - 100) + 60;
-      const a = (Math.sin(zeit * 2 + i) + 1) / 2;
-      ctx.fillStyle = `rgba(160, 240, 255, ${a})`;
-      ctx.fillRect(x, y, 2, 2);
-    }
-  }
-}
-
-function zeichneKarte() {
-  const c0 = Math.floor(kamera / T), c1 = c0 + Math.ceil(B / T) + 1;
-  for (let r = 0; r < hoehe; r++) for (let c = c0; c <= c1; c++) {
-    const z = kachel(c, r); if (z === ' ' || c >= breite) continue;
-    const x = c * T - kamera, y = r * T;
-    if (z === '#') {
-      ctx.fillStyle = lvl.boden; ctx.fillRect(x, y, T, T);
-      ctx.fillStyle = '#00000022'; ctx.fillRect(x + ((c * 7 + r * 3) % 4) * 8 + 4, y + ((c * 5 + r) % 3) * 10 + 8, 8, 6);
-      if (kachel(c, r - 1) !== '#') {
-        ctx.fillStyle = lvl.oben; ctx.fillRect(x, y, T, 10);
-        ctx.beginPath(); ctx.arc(x + 10, y + 10, 6, 0, Math.PI); ctx.arc(x + 30, y + 10, 5, 0, Math.PI); ctx.fill();
-      }
-      if (lvlNr === 1 && kachel(c, r + 1) !== '#' && r < 3) { // Eiszapfen an der Decke
-        ctx.fillStyle = '#9fe7ff';
-        ctx.beginPath(); ctx.moveTo(x + 8, y + T); ctx.lineTo(x + 14, y + T + 18 + (c % 3) * 6); ctx.lineTo(x + 20, y + T); ctx.fill();
-      }
-    } else if (z === '=') {
-      ctx.fillStyle = lvl.brett; ctx.fillRect(x, y, T, 14);
-      ctx.fillStyle = '#00000025'; ctx.fillRect(x, y + 10, T, 4);
-    } else if (z === '^') {
-      ctx.fillStyle = '#cfd8e3';
-      for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(x + i * 13 + 1, y + T); ctx.lineTo(x + i * 13 + 7, y + 14); ctx.lineTo(x + i * 13 + 13, y + T); ctx.fill(); }
-    } else if (z === '~') {
-      ctx.fillStyle = '#ff5a1f'; ctx.fillRect(x, y + 8, T, T - 8);
-      ctx.fillStyle = '#ffb02e';
-      const welle = Math.sin(zeit * 3 + c) * 3;
-      ctx.fillRect(x, y + 6 + welle, T, 6);
-    }
-  }
-}
-
-function zeichneSpiel() {
-  zeichneHintergrund();
-  zeichneKarte();
-  ctx.save();
-  ctx.translate(-kamera, 0);
-
-  // Portal
   if (portal) {
-    const p = portal, mx = p.x + p.w / 2, my = p.y + p.h / 2;
-    for (let i = 0; i < 4; i++) {
-      ctx.strokeStyle = ['#ffffff', '#9fe7ff', '#4fc3f7', '#b26bff'][i]; ctx.lineWidth = 4;
-      ctx.beginPath(); ctx.ellipse(mx, my, 26 - i * 5, 42 - i * 8, 0, zeit * (2 + i) , zeit * (2 + i) + 4.5); ctx.stroke();
-    }
+    portal.mesh.rotation.x = zeit;
+    portal.mesh.getObjectByName('innen').material.opacity = 0.4 + Math.sin(zeit * 3) * 0.15;
   }
-
-  // Sachen
-  for (const s of sachen) {
-    const wackel = Math.sin(zeit * 4 + s.x) * 3;
-    if (s.art === 'flocke') zeichneFlocke(s.x + 12, s.y + 12 + wackel, 11, zeit * 1.5);
-    else zeichneHerz(s.x + 12, s.y + 4 + wackel, 11);
-  }
-
-  // Gegner
-  for (const g of gegner) {
-    if (g.art === 'schleim') {
-      const q = Math.sin(g.t * 8) * 3;
-      ctx.fillStyle = lvl.schleim;
-      ctx.beginPath(); ctx.ellipse(g.x + g.w / 2, g.y + g.h - 11 + q / 2, 18 + q / 2, 13 - q / 2, 0, Math.PI, 0); ctx.lineTo(g.x + g.w, g.y + g.h); ctx.lineTo(g.x, g.y + g.h); ctx.fill();
-      ctx.fillStyle = '#fff';
-      const ax = g.x + g.w / 2 + Math.sign(g.vx) * 6;
-      ctx.beginPath(); ctx.arc(ax - 6, g.y + 10, 4, 0, 7); ctx.arc(ax + 6, g.y + 10, 4, 0, 7); ctx.fill();
-      ctx.fillStyle = '#000';
-      ctx.beginPath(); ctx.arc(ax - 5 + Math.sign(g.vx), g.y + 11, 2, 0, 7); ctx.arc(ax + 7 + Math.sign(g.vx), g.y + 11, 2, 0, 7); ctx.fill();
-    } else {
-      const fl = Math.sin(g.t * 18) * 8;
-      ctx.fillStyle = '#3b2b4f';
-      ctx.beginPath(); ctx.moveTo(g.x + 16, g.y + 10); ctx.lineTo(g.x - 6, g.y + 2 + fl); ctx.lineTo(g.x + 4, g.y + 16); ctx.closePath(); ctx.fill();
-      ctx.beginPath(); ctx.moveTo(g.x + 16, g.y + 10); ctx.lineTo(g.x + 38, g.y + 2 + fl); ctx.lineTo(g.x + 28, g.y + 16); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#5a4478';
-      ctx.beginPath(); ctx.arc(g.x + 16, g.y + 12, 10, 0, 7); ctx.fill();
-      ctx.fillStyle = '#ffde59';
-      ctx.fillRect(g.x + 11, g.y + 9, 3, 3); ctx.fillRect(g.x + 18, g.y + 9, 3, 3);
-    }
-  }
-
-  // Käfig mit Flämmchen
   if (kaefig) {
-    const k = kaefig;
-    const huepf = k.auf >= 1 ? Math.abs(Math.sin(zeit * 6)) * 10 : 0;
-    zeichneDrache(k.x + 22, k.y + k.h - 32 - huepf, 34, 30, -1, FLAEMMCHEN, zeit * 0.3, true);
-    if (k.auf < 1) {
-      const hoch = k.auf * (k.h + 20);
-      ctx.strokeStyle = '#555'; ctx.lineWidth = 5;
-      for (let i = 0; i <= 5; i++) { ctx.beginPath(); ctx.moveTo(k.x + i * 16, k.y - hoch); ctx.lineTo(k.x + i * 16, k.y + k.h - hoch); ctx.stroke(); }
-      ctx.fillStyle = '#444'; ctx.fillRect(k.x - 4, k.y - hoch - 6, k.w + 8, 10);
-    }
-    if (!boss || !boss.tot) {
-      ctx.fillStyle = '#fff'; ctx.font = 'bold 16px system-ui'; ctx.textAlign = 'center';
-      ctx.fillText('Hilfe, Frosti!', k.x + k.w / 2, k.y - 14 + Math.sin(zeit * 4) * 3);
-    } else if (k.auf >= 1) {
-      ctx.fillStyle = '#ffd166'; ctx.font = 'bold 16px system-ui'; ctx.textAlign = 'center';
-      ctx.fillText('Bruderherz!', k.x + k.w / 2, k.y - 4);
-    }
-  }
-
-  // Boss
-  if (boss && !boss.tot) {
-    const b = boss, w = Math.sin(zeit * 6) * 2;
-    ctx.fillStyle = b.treffer > 0 ? '#ffffff' : '#3a2f33';
-    ctx.fillRect(b.x + 10, b.y + 30, b.w - 20, b.h - 30);           // Körper
-    ctx.fillRect(b.x + 18, b.y + w, b.w - 36, 38);                   // Kopf
-    ctx.fillRect(b.x - 8, b.y + 40 - w, 22, 50);                     // Arme
-    ctx.fillRect(b.x + b.w - 14, b.y + 40 + w, 22, 50);
-    ctx.fillStyle = '#ff7a2f';                                        // glühende Risse
-    ctx.fillRect(b.x + 30, b.y + 50, 6, 30); ctx.fillRect(b.x + 36, b.y + 74, 20, 5); ctx.fillRect(b.x + 58, b.y + 45, 5, 22);
-    ctx.fillStyle = Math.sin(zeit * 10) > 0 ? '#ffde59' : '#ff5a1f';  // Augen
-    const blick = held.x < b.x ? -4 : 4;
-    ctx.fillRect(b.x + 30 + blick, b.y + 12 + w, 10, 8); ctx.fillRect(b.x + 50 + blick, b.y + 12 + w, 10, 8);
-    // Lebensbalken
-    if (b.wach) {
-      ctx.restore(); ctx.save();
-      ctx.fillStyle = '#000a'; ctx.fillRect(B / 2 - 200, 18, 400, 22);
-      ctx.fillStyle = '#ff5a1f'; ctx.fillRect(B / 2 - 197, 21, 394 * b.hp / b.max, 16);
-      ctx.fillStyle = '#fff'; ctx.font = 'bold 14px system-ui'; ctx.textAlign = 'center';
-      ctx.fillText('LAVA-GOLEM', B / 2, 35);
-      ctx.translate(-kamera, 0);
-    }
-  }
-  for (const f of feuerbaelle) {
-    ctx.fillStyle = '#ffb02e'; ctx.beginPath(); ctx.arc(f.x + 11, f.y + 11, 11, 0, 7); ctx.fill();
-    ctx.fillStyle = '#fff3b0'; ctx.beginPath(); ctx.arc(f.x + 11, f.y + 11, 5, 0, 7); ctx.fill();
-  }
-
-  // Eis-Atem
-  for (const s of schuesse) zeichneFlocke(s.x + 8, s.y + 7, 8, zeit * 12, '#bdf3ff');
-
-  // Frosti
-  const h = held;
-  if (h.schutz <= 0 || Math.floor(h.schutz * 12) % 2 === 0) {
-    zeichneDrache(h.x, h.y, h.w, h.h, h.blick, FROSTI, Math.abs(h.vx) > 20 && h.amBoden ? h.t : 0, false);
-  }
-
-  zeichneTeilchen();
-  ctx.restore();
-
-  // Anzeige oben
-  for (let i = 0; i < held.leben; i++) zeichneHerz(26 + i * 30, 16, 11);
-  zeichneFlocke(B - 120, 28, 11, 0);
-  ctx.fillStyle = '#fff'; ctx.font = 'bold 22px system-ui'; ctx.textAlign = 'left';
-  ctx.fillText('× ' + flocken, B - 100, 36);
-  if (meldungZeit > 0) {
-    const text = boss && boss.wach ? 'Der Lava-Golem! Friere ihn mit deinem Eis-Atem ein!' : lvl.name;
-    ctx.globalAlpha = Math.min(1, meldungZeit);
-    groesserText(text, B / 2, 110, 32);
-    ctx.globalAlpha = 1;
+    const fl = kaefig.drache.getObjectByName('flamme');
+    if (fl) fl.scale.y = 0.45 + Math.sin(zeit * 20) * 0.1;
+    kaefig.drache.children.forEach(c => { if (c.name === 'fluegel') c.rotation.y = Math.sin(zeit * 8) * 0.3; });
   }
 }
 
-function zeichneTeilchen() {
-  for (const p of teilchen) {
-    ctx.globalAlpha = Math.max(0, Math.min(1, p.leben * 2));
-    ctx.fillStyle = p.farbe; ctx.fillRect(p.x - p.gr / 2, p.y - p.gr / 2, p.gr, p.gr);
-  }
-  ctx.globalAlpha = 1;
-}
-
-function groesserText(text, x, y, gr, farbe = '#ffffff') {
-  ctx.font = `bold ${gr}px system-ui`; ctx.textAlign = 'center';
-  ctx.lineWidth = gr / 5; ctx.strokeStyle = '#0d1530'; ctx.strokeText(text, x, y);
-  ctx.fillStyle = farbe; ctx.fillText(text, x, y);
-}
-
-function zeichneBildschirm(titel, zeilen, farbe = '#ffd166') {
-  ctx.fillStyle = '#0d1530cc'; ctx.fillRect(0, 0, B, H);
-  groesserText(titel, B / 2, 150, 54, farbe);
-  zeilen.forEach((z, i) => groesserText(z, B / 2, 220 + i * 38, 22));
-}
-
-function zeichne() {
+// Kamera: Rundflug auf dem Titelbildschirm, Ego-Sicht im Spiel
+function titelKamera() {
   if (zustand === 'titel' || zustand === 'story') {
-    lvl = LEVELS[0]; kamera = zeit * 40;
-    zeichneHintergrund();
-    ctx.fillStyle = '#7a5a3c'; ctx.fillRect(0, H - 60, B, 60);
-    ctx.fillStyle = '#fff'; ctx.fillRect(0, H - 60, B, 12);
-    if (zustand === 'titel') {
-      zeichneDrache(B / 2 - 60, H - 92, 34, 30, 1, FROSTI, zeit, false);
-      zeichneDrache(B / 2 + 40, H - 92, 34, 30, -1, FLAEMMCHEN, zeit * 0.5, true);
-      groesserText('❄ Frostis Abenteuer 🔥', B / 2, 140, 60, '#9fe7ff');
-      groesserText('Rette deine Schwester Flämmchen!', B / 2, 200, 26);
-      const rekord = localStorage.getItem('frosti-rekord');
-      if (rekord) groesserText('Rekord: ' + rekord + ' Schneeflocken', B / 2, 245, 20, '#ffd166');
-      if (Math.sin(zeit * 4) > -0.3) groesserText('Drücke ENTER oder tippe zum Starten', B / 2, 330, 24, '#ffd166');
-    } else {
-      zeichneDrache(B / 2 - 20, H - 92, 34, 30, 1, FROSTI, 0, false);
-      zeichneBildschirm('Oh nein!', [
-        'Der böse Lava-Golem hat Frostis Schwester Flämmchen',
-        'entführt und in seiner Vulkan-Burg eingesperrt!',
-        'Lauf durch den Schneewald und die Eishöhle und rette sie!',
-        '',
-        '← → laufen   |   Leertaste: springen (2× = Doppelsprung)',
-        'X: Eis-Atem   |   Auf Gegner draufspringen geht auch!',
-      ], '#ff8a3d');
-      if (zeit > 0.6 && Math.sin(zeit * 4) > -0.3) groesserText('Weiter mit ENTER', B / 2, 480, 22, '#ffd166');
-    }
-    return;
+    const x = 6 + (zeit * 3) % (breite * T - 30);
+    kamera.position.set(x, weltY(9 * T) + 3, 9);
+    kamera.rotation.set(-0.25, -0.6, 0);
+    pfote.visible = pfoteL.visible = false;
   }
-  zeichneSpiel();
-  if (zustand === 'geschafft') {
-    zeichneBildschirm('Level geschafft! 🎉', ['Schneeflocken in diesem Level: ' + flockenLevel, '', 'Weiter mit ENTER']);
-  } else if (zustand === 'verloren') {
-    zeichneBildschirm('Autsch!', ['Frosti hat keine Herzen mehr.', '', 'Nochmal mit ENTER'], '#ff6b6b');
-  } else if (zustand === 'gewonnen') {
-    zeichneBildschirm('Flämmchen ist gerettet! ❤', [
-      'Frosti und Flämmchen fliegen zusammen nach Hause.',
-      'Du hast ' + flocken + ' Schneeflocken gesammelt!',
-      'Rekord: ' + (localStorage.getItem('frosti-rekord') || flocken),
-      '',
-      zeit > 2 ? 'Nochmal spielen mit ENTER' : ''
-    ], '#ff8a3d');
-    zeichneDrache(B / 2 - 50, 440 - Math.abs(Math.sin(zeit * 5)) * 20, 34, 30, 1, FROSTI, zeit, false);
-    zeichneDrache(B / 2 + 20, 440 - Math.abs(Math.sin(zeit * 5 + 1)) * 20, 34, 30, -1, FLAEMMCHEN, zeit, true);
-    if (Math.random() < 0.3) poff(Math.random() * B + kamera, 0, Math.random() < 0.5 ? '#ff8a3d' : '#9fe7ff', 1, 50);
-  }
+}
+function egoKamera() {
+  const h = held;
+  const wackel = h.amBoden ? Math.sin(h.lauf * 12) * 0.05 : 0;
+  kamera.position.set(h.x + h.w / 2, weltY(h.y + 0.15) + wackel, h.z);
+  kamera.rotation.set(blickX, blickY, 0);
+  pfote.position.y = -0.3 + Math.sin(h.lauf * 12) * 0.02;
+  pfoteL.position.y = -0.3 - Math.sin(h.lauf * 12) * 0.02;
+  pfote.position.z += (-0.55 - pfote.position.z) * 0.2;
+  // beim Verletztsein blinken die Pfoten
+  pfote.visible = pfoteL.visible = !(h.schutz > 0 && Math.floor(h.schutz * 12) % 2);
 }
 
 // ===================== Spiel-Schleife =====================
+ladeLevel(0);
+zeigeSchirm();
 let letzte = performance.now();
 function schleife(jetzt) {
   const dt = Math.min(1 / 30, (jetzt - letzte) / 1000);
   letzte = jetzt;
   update(dt);
-  zeichne();
+  if (zustand !== 'titel' && zustand !== 'story') egoKamera();
+  zeigeHud();
+  renderer.render(scene, kamera);
   requestAnimationFrame(schleife);
 }
 requestAnimationFrame(schleife);
