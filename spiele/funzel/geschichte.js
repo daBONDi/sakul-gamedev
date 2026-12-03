@@ -7,9 +7,9 @@
 const STORY = [
   { scene: 'town', text: 'Es war einmal die fröhliche Stadt Glimmerhausen. Dort leuchtete jede Lampe hell und warm – Tag und Nacht.' },
   { scene: 'graf', text: 'Doch eines Nachts kam der böse Graf Finsterling. Er hasst Licht über alles!' },
-  { scene: 'steal', text: 'Mit seinem riesigen Lösch-Hut stahl er die 6 Lichtfunken der Stadt und verteilte sie an seine Helfer.' },
+  { scene: 'steal', text: 'Mit seinem riesigen Lösch-Hut stahl er die 15 Lichtfunken der Stadt und versteckte sie bei seinen Helfern – verteilt auf 4 Welten!' },
   { scene: 'dark', text: 'Glimmerhausen wurde stockdunkel. Nur eine einzige kleine Glühbirne leuchtete noch …' },
-  { scene: 'hero', text: '… FUNZEL! „Ich hole uns das Licht zurück!“ Besiege die 6 Helfer, sammle die Lichtfunken – und dann ab ins Schloss von Graf Finsterling!' }
+  { scene: 'hero', text: '… FUNZEL! „Ich hole uns das Licht zurück!“ Reise durch die 4 Welten, besiege die Helfer, sammle die Lichtfunken – und dann ab ins Schloss von Graf Finsterling!' }
 ];
 const ENDING = [
   { scene: 'end1', text: 'Graf Finsterling ist besiegt! Sein Lösch-Hut ist kaputt – er kann nie wieder Licht stehlen.' },
@@ -89,14 +89,14 @@ const SCENES = {
   },
   steal() {
     nightSky('#141628', '#2a2236'); rowOfHouses(0);
-    drawBossAt(6, storyPv[6], 150, 200, 0.6);
-    for (let i = 0; i < 6; i++) {
-      const tx = 330 + i * 115, ty = 230;
-      const k = clamp((story.t - i * 0.25) / 1.2, 0, 1);
-      const x = 150 + (tx - 150) * k, y = 70 + (ty - 70) * k - Math.sin(k * Math.PI) * 90;
-      drawBossAt(i, storyPv[i], tx, ty, i === 5 ? 0.25 : 0.28);
-      spark(x, y - (k >= 1 ? 80 : 0), 0.9);
-    }
+    drawBossAt(FINAL, storyPv[FINAL], 130, 200, 0.55);
+    LIGHT_IDS.forEach((id, i) => {
+      const tx = 300 + (i % 8) * 88 + (i >= 8 ? 44 : 0), ty = i < 8 ? 150 : 290;
+      const k = clamp((story.t - i * 0.12) / 1.1, 0, 1);
+      const x = 130 + (tx - 130) * k, y = 60 + (ty - 60) * k - Math.sin(k * Math.PI) * 80;
+      drawBossAt(id, storyPv[id], tx, ty, 0.17 * (PV_SCALE[id] || 1));
+      spark(x, y - (k >= 1 ? 50 : 0), 0.6);
+    });
   },
   dark() {
     ctx.fillStyle = '#07050c'; ctx.fillRect(0, 0, W, 400);
@@ -138,7 +138,7 @@ const SCENES = {
   },
   end3() {
     rays('rgba(255,220,150,0.1)');
-    for (let i = 0; i < 6; i++) { storyPv[i].dead = false; drawBossAt(i, storyPv[i], 90 + i * 156 + (i > 2 ? 0 : 0), 300 + Math.sin(T * 4 + i) * 6, i === 5 ? 0.24 : 0.27); }
+    LIGHT_IDS.forEach((id, i) => { storyPv[id].dead = false; drawBossAt(id, storyPv[id], 70 + (i % 8) * 117 + (i >= 8 ? 58 : 0), (i < 8 ? 300 : 375) + Math.sin(T * 4 + i) * 5, 0.15 * (PV_SCALE[id] || 1)); });
     funzelAt(480, 230 - Math.abs(Math.sin(T * 4)) * 15, 1.6);
     text('ENDE', 480, 60, 64, '#ffe28a', 'center', 10);
   }
@@ -172,7 +172,7 @@ function titlePlay() {
 function titleNew() {
   if (newConfirm <= 0) { newConfirm = 3; return; }
   newConfirm = 0;
-  save = { beaten: {}, story: false, mx: null, my: null }; persist();
+  save = newSave(); persist(); player = makePlayer();
   mapP.x = TOWN.x; mapP.y = TOWN.y + 70;
   titlePlay();
 }
@@ -220,7 +220,7 @@ function drawTitle() {
     ctx.restore();
   });
   // kleine Boss-Parade unten
-  for (let i = 0; i < 6; i++) drawBossAt(i, titlePv[i], 300 + i * 72, 470 + Math.sin(T * 4 + i) * 4, i === 5 ? 0.13 : 0.15);
+  LIGHT_IDS.forEach((id, i) => drawBossAt(id, titlePv[id], 200 + i * 40, 478 + Math.sin(T * 4 + i) * 4, 0.085 * (PV_SCALE[id] || 1)));
   ctx.font = '15px Georgia'; ctx.fillStyle = '#f3e6c4'; ctx.textAlign = 'center';
-  ctx.fillText(`Lichtfunken: ${beatenCount()} / 6   ·   W/S + Enter oder Maus   ·   M = Musik ${musicOn ? 'an' : 'aus'}`, W / 2, 527);
+  ctx.fillText(`Lichtfunken: ${beatenCount()} / 15   ·   Münzen: ${save.coins}   ·   W/S + Enter oder Maus   ·   M = Musik ${musicOn ? 'an' : 'aus'}`, W / 2, 527);
 }

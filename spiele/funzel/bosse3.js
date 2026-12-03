@@ -554,14 +554,14 @@ BOSSES.push({
     b.hit = (a.st === 'under' || b.y > GROUND) ? [] : [{ x: b.x, y: b.y - 40, r: 70 }, { x: b.x, y: b.y + 80, r: 55 }];
   },
   draw(b) {
-    const a = b.a;
-    if (a.st === 'under') {
+    const a = b.a, gy = b.pv ? b.y + 150 : GROUND;
+    if (a.st === 'under' && !b.pv) {
       ctx.fillStyle = `rgba(120,70,20,${0.3 + 0.2 * Math.sin(b.t * 30)})`;
       ctx.beginPath(); ctx.ellipse(a.tx, GROUND + 4, 80, 12, 0, 0, TAU); ctx.fill();
       text('!', a.tx, GROUND - 60, 40, '#ff9a7a');
     }
     ctx.save();
-    ctx.beginPath(); ctx.rect(b.x - 200, -400, 400, GROUND + 400); ctx.clip();
+    ctx.beginPath(); ctx.rect(b.x - 200, gy - 900, 400, 900); ctx.clip();
     ctx.translate(b.x, b.y);
     // Körper-Ringe
     for (let i = 5; i >= 0; i--) {
@@ -586,7 +586,7 @@ BOSSES.push({
     }
     ctx.restore();
     // Sandhügel um ihn herum
-    if (b.y < GROUND + 60) { ell(b.x, GROUND, 95, 18, '#d8a658', 4); ell(b.x, GROUND + 2, 70, 10, '#c89648', 0); }
+    if (b.y < gy + 60) { ell(b.x, gy, 95, 18, '#d8a658', 4); ell(b.x, gy + 2, 70, 10, '#c89648', 0); }
   }
 });
 

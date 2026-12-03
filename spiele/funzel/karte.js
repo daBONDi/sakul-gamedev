@@ -239,7 +239,7 @@ const mapP = { x: TOWN.x, y: TOWN.y + 70, face: 1, on: true, vx: 0, vy: 0, dashT
 let mapMsg = null, nearLoc = null, nearNpc = null, nearShop = false, nearPortal = false, previews = null, camX = 0, camY = 0;
 
 function makePreview(i) {
-  const b = { id: i, hp: 1, max: 1, phase: 1, t: Math.random() * 5, flash: 0, x: 0, y: 0, a: {}, hit: [], dead: false };
+  const b = { id: i, hp: 1, max: 1, phase: 1, t: Math.random() * 5, flash: 0, x: 0, y: 0, a: {}, hit: [], dead: false, pv: true };
   BOSSES[i].init(b); return b;
 }
 function drawBossAt(i, pv, x, y, s) {
