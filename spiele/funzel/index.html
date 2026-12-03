@@ -992,7 +992,7 @@ function updateBoss(dt) {
   const fr = boss.hp / boss.max, ph = fr > 0.66 ? 1 : fr > 0.33 ? 2 : 3;
   if (ph !== boss.phase) {
     boss.phase = ph; shake = 15; SFX.phase();
-    popText(ph === 2 ? 'Jetzt wird er sauer!' : 'Letzte Runde!', W / 2, 160, 36, '#ffcf6b');
+    popText(ph === 2 ? 'Jetzt wird es ernst!' : 'Letzte Runde!', W / 2, 160, 36, '#ffcf6b');
   }
   B.update(boss, dt);
   if (boss.hp <= 0) winFight();
@@ -1191,7 +1191,7 @@ function draw() {
   else if (state === 'story') drawStory();
   else {
     drawBg(BOSSES[boss.id].bg);
-    FLASH = boss.flash > 0; BOSSES[boss.id].draw(boss); FLASH = false;
+    FLASH = boss.flash > 0 && state === 'fight'; BOSSES[boss.id].draw(boss); FLASH = false;
     drawShots();
     if (state !== 'lose') drawPlayer();
     else if (stateT < 1.5) { ctx.globalAlpha = Math.max(0, 1 - stateT); drawPlayer(); ctx.globalAlpha = 1; }

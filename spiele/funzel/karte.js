@@ -372,7 +372,7 @@ function drawMap() {
     const k = hn++;
     things.push({ y: hy, d: () => drawHouse(hx, hy, k, k < Math.round(lit / 6 * HOUSES_N)) });
   }
-  things.push({ y: TOWN.y, d: () => { drawLamp(TOWN.x, TOWN.y, lit / 6); text('Glimmerhausen', TOWN.x, TOWN.y + 40, 22, '#fff3d0'); } });
+  things.push({ y: TOWN.y, d: () => { drawLamp(TOWN.x, TOWN.y, lit / 6); text('Glimmerhausen', TOWN.x, TOWN.y - 175, 24, '#fff3d0'); } });
   for (const l of LOCS) things.push({ y: l.y, d: () => drawLoc(l) });
   for (const n of NPCS) things.push({ y: n.y, d: () => drawNpc(n) });
   things.push({ y: mapP.y, d: () => { ell(mapP.x, mapP.y, 18, 6, 'rgba(0,0,0,0.3)', 0); drawPlayer(mapP, true); } });
@@ -392,11 +392,11 @@ function drawMap() {
   ctx.restore();
 
   // ---- Anzeige oben links: Lichtfunken
-  panel(14, 12, 270, 62);
+  panel(14, 12, 300, 62);
   ctx.font = 'bold 17px Georgia'; ctx.fillStyle = INK; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   ctx.fillText('Lichtfunken:', 32, 43);
   for (let i = 0; i < 6; i++) {
-    const x = 152 + i * 20, on = save.beaten[i];
+    const x = 172 + i * 22, on = save.beaten[i];
     if (on) { ctx.fillStyle = 'rgba(255,230,120,0.5)'; ctx.beginPath(); ctx.arc(x, 43, 11, 0, TAU); ctx.fill(); }
     ctx.beginPath();
     for (let k = 0; k < 8; k++) { const a = k / 8 * TAU, r = k % 2 ? 3.5 : 8; ctx.lineTo(x + Math.cos(a) * r, 43 + Math.sin(a) * r); }
@@ -416,14 +416,14 @@ function drawMap() {
   ctx.font = '14px Georgia'; ctx.fillStyle = '#fff3d0'; ctx.textAlign = 'left';
   ctx.strokeStyle = INK; ctx.lineWidth = 3;
   const help = 'WASD laufen · Shift rennen · Klick = hinlaufen · Esc = Titel';
-  ctx.strokeText(help, 16, H - 16); ctx.fillText(help, 16, H - 16);
+  if (!nearLoc) { ctx.strokeText(help, 16, H - 16); ctx.fillText(help, 16, H - 16); }
   // ---- Kampf-Knopf, wenn man nah an einem Boss ist
   if (nearLoc) {
     const locked = nearLoc.id === 6 && beatenCount() < 6;
     panel(W / 2 - 250, H - 112, 500, 88);
-    text(locked ? '🔒 ' + BOSSES[6].name : BOSSES[nearLoc.id].name, W / 2, H - 82, 26, locked ? '#b8a8c0' : '#ffe28a');
+    text(BOSSES[nearLoc.id].name, W / 2, H - 82, 26, locked ? '#b8a8c0' : '#ffe28a');
     ctx.font = 'bold 17px Georgia'; ctx.fillStyle = INK; ctx.textAlign = 'center';
-    ctx.fillText(locked ? `Tor verschlossen – sammle erst alle 6 Lichtfunken (${beatenCount()}/6)` : 'Enter oder hier klicken = KÄMPFEN!', W / 2, H - 46);
+    ctx.fillText(locked ? `Das Tor ist zu! Sammle erst alle 6 Lichtfunken (${beatenCount()}/6)` : 'Enter oder hier klicken = KÄMPFEN!', W / 2, H - 46);
   }
   if (mapMsg) {
     ctx.globalAlpha = Math.min(1, mapMsg.t * 2);
