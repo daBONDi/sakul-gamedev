@@ -6,11 +6,11 @@
 <title>Funzel – Die große Boss-Parade</title>
 <style>
   html, body { margin: 0; height: 100%; background: #120c06; display: flex; align-items: center; justify-content: center; overflow: hidden; }
-  canvas { width: min(100vw, calc(100vh * 16 / 9)); height: auto; aspect-ratio: 16 / 9; display: block; touch-action: none; }
+  canvas { outline: none; width: min(100vw, calc(100vh * 16 / 9)); height: auto; aspect-ratio: 16 / 9; display: block; touch-action: none; }
 </style>
 </head>
 <body>
-<canvas id="c" width="960" height="540"></canvas>
+<canvas id="c" width="960" height="540" tabindex="0"></canvas>
 <script>
 'use strict';
 // =====================================================================
@@ -19,6 +19,13 @@
 //  Alles wird mit dem Canvas gezeichnet – keine Bilder nötig.
 // =====================================================================
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+cv.focus();
+// Falls ein Fehler passiert: auf dem Bildschirm anzeigen (hilft beim Reparieren)
+addEventListener('error', e => {
+  ctx.fillStyle = 'rgba(0,0,0,0.8)'; ctx.fillRect(0, 0, 960, 80);
+  ctx.fillStyle = '#ff8080'; ctx.font = '16px monospace'; ctx.textAlign = 'left';
+  ctx.fillText('Fehler: ' + e.message, 10, 30); ctx.fillText('Zeile ' + e.lineno, 10, 55);
+});
 const W = 960, H = 540, GROUND = 460;
 const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -30,9 +37,10 @@ const keys = {}, pressed = {};
 const MAP = {
   left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], down: ['ArrowDown', 'KeyS'],
   jump: ['Space', 'ArrowUp', 'KeyW'], shoot: ['KeyJ', 'KeyX'], dash: ['KeyK', 'KeyC', 'ShiftLeft', 'ShiftRight'],
-  ex: ['KeyL', 'KeyV'], ok: ['Enter', 'Space', 'KeyJ'], pause: ['KeyP', 'Escape']
+  ex: ['KeyL', 'KeyV'], ok: ['Enter', 'NumpadEnter', 'Space', 'KeyJ'], pause: ['KeyP', 'Escape']
 };
 addEventListener('keydown', e => {
+  if (!e.code && e.key === 'Enter') e = { code: 'Enter', preventDefault: () => e.preventDefault() };
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   if (!keys[e.code]) pressed[e.code] = true;
   keys[e.code] = true;
@@ -1021,7 +1029,7 @@ function drawMenu() {
   ctx.font = '15px Georgia'; ctx.fillStyle = '#f3e6c4'; ctx.textAlign = 'center';
   ctx.fillText('← → laufen  ·  Leertaste springen  ·  J schießen  ·  K Sprint  ·  L Blitz-Schuss  ·  ↓ ducken  ·  P Pause', W / 2, 490);
   ctx.fillText('Trick: Springe und drücke in der Luft nochmal Leertaste bei PINKEN Sachen = Parieren!', W / 2, 512);
-  text('Enter = Kampf starten', W / 2, 160, 18, '#fff3d0');
+  text('Enter drücken oder auf einen Boss klicken = Kampf starten', W / 2, 160, 18, '#fff3d0');
 }
 
 // ---------------------------------------------------------------- HUD + Bildschirme
@@ -1130,7 +1138,7 @@ function drawOverlay() {
 
 // ---------------------------------------------------------------- Maus / Touch im Menü
 cv.addEventListener('pointerdown', e => {
-  startAudio();
+  startAudio(); cv.focus();
   const r = cv.getBoundingClientRect();
   const mx = (e.clientX - r.left) * W / r.width, my = (e.clientY - r.top) * H / r.height;
   if (state === 'menu') {
