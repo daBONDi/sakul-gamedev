@@ -258,19 +258,27 @@ let state = 'menu', sel = 0, easy = false, T = 0, stateT = 0, paused = false;
 let player, boss, pShots = [], eShots = [], fx = [], stats, shake = 0, hitstop = 0, result = null;
 let best = {};
 // Spielstand: welche Bosse besiegt sind, ob die Vorgeschichte gesehen wurde, wo Funzel auf der Karte steht
-let save = { beaten: {}, story: false, mx: null, my: null };
+function newSave() { return { beaten: {}, story: false, world: 0, pos: {}, coins: 0, owned: ['normal'], weapon: 'normal', charm: null, taken: {} }; }
+let save = newSave();
 try { save = Object.assign(save, JSON.parse(localStorage.getItem('funzel_save') || '{}')); } catch (e) { }
+if (!Array.isArray(save.owned)) save.owned = ['normal'];
+if (!save.pos) save.pos = {};
+if (!save.taken) save.taken = {};
 function persist() { try { localStorage.setItem('funzel_save', JSON.stringify(save)); } catch (e) { } }
-const beatenCount = () => [0, 1, 2, 3, 4, 5].filter(i => save.beaten[i]).length;
+const FINAL = 6;   // Graf Finsterling
+const LIGHT_IDS = Array.from({ length: 16 }, (_, i) => i).filter(i => i !== FINAL); // 15 Lichtfunken
+const beatenCount = () => LIGHT_IDS.filter(i => save.beaten[i]).length;
+let WIND = 0;      // Nordwind Norbert pustet Funzel weg
 // Hier können andere Dateien neue Hintergründe und Schuss-Arten eintragen
 const BG_EXTRA = {}, SHOT_MOVE = {}, SHOT_DRAW = {};
 try { best = JSON.parse(localStorage.getItem('funzel_best') || '{}'); } catch (e) { best = {}; }
 
 function makePlayer() {
-  const hp = easy ? 6 : 3;
+  const ch = save.charm;
+  const hp = (easy ? 6 : 3) + (ch === 'heart' ? 1 : 0);
   return { x: 140, y: GROUND, vx: 0, vy: 0, on: true, face: 1, hp, maxHp: hp, inv: 0,
-    dashT: 0, dashCd: 0, airDash: true, cd: 0, meter: 0, parryT: 0, parryUsed: false,
-    duck: false, shootAnim: 0 };
+    dashT: 0, dashCd: 0, airDash: true, cd: 0, meter: ch === 'energy' ? 100 : 0, parryT: 0, parryUsed: false,
+    duck: false, shootAnim: 0, shield: ch === 'shield' };
 }
 player = makePlayer();
 
@@ -722,7 +730,7 @@ function startFight(i) {
   const hp = Math.round(B.hp * (easy ? 0.7 : 1));
   boss = { id: i, hp, max: hp, phase: 1, t: 0, flash: 0, x: 0, y: 0, r: 100, dead: false, a: {}, hit: [] };
   B.init(boss); B.update(boss, 0);
-  pShots = []; eShots = []; fx = []; result = null;
+  pShots = []; eShots = []; fx = []; result = null; WIND = 0;
   stats = { time: 0, parries: 0, ex: 0, hits: 0 };
   state = 'intro'; stateT = 0; paused = false; shake = 0; hitstop = 0;
   musicRoot = B.root; musicStep = 0; musicPlaying = true;
@@ -765,6 +773,7 @@ function updatePlayer(dt, canAct) {
     if (!p.on) puff(p.x, GROUND, 3, 7);
     p.y = GROUND; p.vy = 0; p.on = true; p.airDash = true; p.parryUsed = false;
   } else p.on = false;
+  if (state === 'fight') p.x += WIND * dt;
   p.x = clamp(p.x, 20, W - 20);
 
   if (!canAct || p.dashT > 0) return;
@@ -777,9 +786,16 @@ function updatePlayer(dt, canAct) {
     ax = dx / l; ay = dy / l;
   }
   if (down('shoot') && p.cd <= 0) {
-    p.cd = 0.11; p.shootAnim = 0.1;
-    pShots.push({ x: p.x + ax * 30, y: sy + ay * 30 + rnd(-3, 3), vx: ax * 950, vy: ay * 950, r: 7, dmg: 4 });
-    SFX.shoot();
+    p.shootAnim = 0.1; SFX.shoot();
+    const gx = p.x + ax * 30, gy = sy + ay * 30;
+    const shoot = (ang, speed, dmg, extra) => pShots.push(Object.assign({ x: gx, y: gy + rnd(-3, 3), vx: Math.cos(ang) * speed, vy: Math.sin(ang) * speed, r: 7, dmg }, extra));
+    const base = Math.atan2(ay, ax);
+    switch (save.weapon) {
+      case 'spread': p.cd = 0.13; for (const d of [-0.2, 0, 0.2]) shoot(base + d, 900, 2.4, { kind: 'spread' }); break;
+      case 'homing': p.cd = 0.12; shoot(base, 720, 3.2, { homing: true, kind: 'homing' }); break;
+      case 'rapid': p.cd = 0.07; shoot(base + rnd(-0.05, 0.05), 1100, 2.8, { r: 6, kind: 'rapid' }); break;
+      default: p.cd = 0.11; shoot(base, 950, 4);
+    }
   }
   if (hit('ex') && p.meter >= 100) {
     p.meter -= 100; stats.ex++; shake = 6; SFX.ex(); p.shootAnim = 0.25;
@@ -791,10 +807,15 @@ function updatePlayer(dt, canAct) {
 function hurtPlayer() {
   const p = player;
   if (p.inv > 0 || state !== 'fight') return false;
+  if (p.dashT > 0 && save.charm === 'ghostdash') return false; // Geister-Sprint: beim Sprinten unverwundbar
+  if (p.shield) { // Schutz-Blase fängt den ersten Treffer ab
+    p.shield = false; p.inv = 1.2; SFX.parry(); sparks(p.x, p.y - 35, 12, '#a0e0ff'); popText('BLASE PLATZT!', p.x, p.y - 95, 24, '#a0e0ff');
+    return true;
+  }
   p.hp--; stats.hits++; p.inv = 1.6; p.vy = -450; p.on = false; p.dashT = 0;
   shake = 12; SFX.hurt(); sparks(p.x, p.y - 35, 8, '#ff9a7a'); popText('AUA!', p.x, p.y - 95, 28, '#ff9a7a');
   if (p.hp <= 0) {
-    state = 'lose'; stateT = 0; musicPlaying = false; SFX.lose();
+    state = 'lose'; stateT = 0; musicPlaying = false; SFX.lose(); WIND = 0;
   }
   return true;
 }
@@ -864,6 +885,13 @@ function moveSpike(e) {
 function updateShots(dt) {
   // Spieler-Schüsse
   for (const s of pShots) {
+    if (s.homing && boss.hit.length && !boss.dead) {
+      // Such-Funken lenken zum Boss
+      const h = boss.hit[0], want = Math.atan2(h.y - s.y, h.x - s.x);
+      let cur = Math.atan2(s.vy || 0, s.vx);
+      cur += clamp(Math.atan2(Math.sin(want - cur), Math.cos(want - cur)), -7 * dt, 7 * dt);
+      const sp = Math.hypot(s.vx, s.vy || 0); s.vx = Math.cos(cur) * sp; s.vy = Math.sin(cur) * sp;
+    }
     s.x += s.vx * dt; s.y += (s.vy || 0) * dt;
     if (s.x < -50 || s.x > W + 50 || s.y < -50) s.dead = true;
     if (s.y > GROUND) { s.dead = true; puff(s.x, GROUND, 1, 6); }
@@ -871,7 +899,7 @@ function updateShots(dt) {
     for (const h of boss.hit) {
       if ((s.x - h.x) ** 2 + (s.y - h.y) ** 2 < (s.r + h.r) ** 2) {
         boss.hp -= s.dmg; boss.flash = 0.035; s.dead = true;
-        if (!s.ex) player.meter = Math.min(500, player.meter + 2.2);
+        if (!s.ex) player.meter = Math.min(500, player.meter + 2.2 * (save.charm === 'energy' ? 1.5 : 1));
         sparks(s.x, s.y, s.ex ? 12 : 3); if (s.ex) { shake = 8; SFX.boom(); } else if (Math.random() < 0.3) SFX.hit();
         break;
       }
@@ -883,7 +911,7 @@ function updateShots(dt) {
   for (const e of eShots) {
     moveEnemyShot(e, dt);
     if (e.dead || e.harmless) continue;
-    if (e.pink && player.parryT > 0 && Math.hypot(e.x - player.x, e.y - (player.y - 35)) < e.r + 48) { parry(e); continue; }
+    if (e.pink && player.parryT > 0 && Math.hypot(e.x - player.x, e.y - (player.y - 35)) < e.r + (save.charm === 'bigparry' ? 85 : 48)) { parry(e); continue; }
     const touching = e.rect ? (e.rect.h > 0 && rectRect(e.rect, pb)) : circRect(e.x, e.y, e.r, pb);
     if (touching && hurtPlayer() && !e.solid) e.dead = true;
   }
@@ -906,8 +934,10 @@ function drawShots() {
     } else {
       ctx.strokeStyle = 'rgba(255,220,120,0.6)'; ctx.lineWidth = 6; ctx.lineCap = 'round';
       const l = Math.hypot(s.vx, s.vy || 0) || 1;
+      if (s.kind === 'homing') ctx.strokeStyle = 'rgba(160,220,255,0.6)';
+      if (s.kind === 'spread') ctx.strokeStyle = 'rgba(255,170,120,0.6)';
       ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.x - s.vx / l * 22, s.y - (s.vy || 0) / l * 22); ctx.stroke();
-      ell(s.x, s.y, s.r, s.r * 0.8, '#fff6b8', 2.5);
+      ell(s.x, s.y, s.r, s.r * 0.8, s.kind === 'homing' ? '#c8ecff' : s.kind === 'spread' ? '#ffd0a8' : '#fff6b8', 2.5);
     }
   }
   for (const e of eShots) {
@@ -1012,8 +1042,11 @@ function winFight() {
   const record = !(key in best) || score > best[key];
   if (record) { best[key] = score; try { localStorage.setItem('funzel_best', JSON.stringify(best)); } catch (e) {} }
   const firstWin = !save.beaten[boss.id];
-  save.beaten[boss.id] = true; persist();
-  result = { score, g: grade(score), record, firstWin };
+  const g = grade(score);
+  const coins = ({ 'A+': 40, 'A': 30, 'B': 25, 'C': 20, 'D': 15 })[g] + (firstWin ? 25 : 0);
+  save.beaten[boss.id] = true; save.coins += coins; persist();
+  result = { score, g, record, firstWin, coins };
+  WIND = 0;
 }
 
 // ---------------------------------------------------------------- HUD + Bildschirme
@@ -1115,7 +1148,8 @@ function drawOverlay() {
       ctx.restore();
     }
     if (result.record) text('★ Neuer Rekord! ★', W / 2, 380, 26, '#ff8fc0');
-    if (result.firstWin && boss.id < 6) text('Lichtfunke zurückgeholt! (' + beatenCount() + ' / 6)', W / 2, 415, 24, '#ffe28a');
+    if (result.firstWin && boss.id !== FINAL) text('Lichtfunke zurückgeholt! (' + beatenCount() + ' / 15)', W / 2, 412, 22, '#ffe28a');
+    text('+' + result.coins + ' Münzen  (' + save.coins + ' insgesamt)', W / 2 + 180, 330, 18, '#ffd34a');
     ctx.font = 'bold 20px Georgia'; ctx.fillStyle = INK; ctx.textAlign = 'center';
     ctx.fillText('Enter = weiter   ·   R = nochmal kämpfen', W / 2, 450);
   }
@@ -1129,12 +1163,14 @@ cv.addEventListener('pointerdown', e => {
   if (e.button !== 0) return;
   if (state === 'menu') titleClick(mx, my);
   else if (state === 'map') mapClick(mx, my);
+  else if (state === 'shop') shopClick(mx, my);
+  else if (state === 'worldsel') worldClick(mx, my);
   else if (state === 'lose' && stateT > 0.6) startFight(boss.id);
   else if (state === 'result' && stateT > 0.5) afterResult();
 });
 
 function afterResult() {
-  if (boss.id === 6 && result.firstWin) startStory(ENDING, goMap);
+  if (boss.id === FINAL && result.firstWin) startStory(ENDING, goMap);
   else goMap();
 }
 
@@ -1144,6 +1180,8 @@ function update(dt) {
   switch (state) {
     case 'menu': titleUpdate(dt); break;
     case 'map': mapUpdate(dt); break;
+    case 'shop': shopUpdate(dt); break;
+    case 'worldsel': worldUpdate(dt); break;
     case 'story': storyUpdate(dt); break;
     case 'intro':
       stateT += dt; boss.t += dt; updatePlayer(dt, false); updateFx(dt);
@@ -1165,7 +1203,7 @@ function update(dt) {
       break;
     case 'win':
       stateT += dt; boss.t += dt; updatePlayer(dt, false); updateFx(dt);
-      if (stateT < 2 && Math.random() < 0.25) { const h = boss.hit[0]; puff(h.x + rnd(-80, 80), h.y + rnd(-80, 80), 4, 18); sparks(h.x + rnd(-60, 60), h.y + rnd(-60, 60), 4); if (Math.random() < 0.3) SFX.boom(); }
+      if (stateT < 2 && Math.random() < 0.25) { const h = boss.hit[0] || boss; puff(h.x + rnd(-80, 80), h.y + rnd(-80, 80), 4, 18); sparks(h.x + rnd(-60, 60), h.y + rnd(-60, 60), 4); if (Math.random() < 0.3) SFX.boom(); }
       if (stateT > 3) { state = 'result'; stateT = 0; }
       break;
     case 'lose':
@@ -1188,12 +1226,15 @@ function draw() {
   if (shake > 0) ctx.translate(rnd(-shake, shake) * 0.5, rnd(-shake, shake) * 0.5);
   if (state === 'menu') drawTitle();
   else if (state === 'map') drawMap();
+  else if (state === 'shop') drawShop();
+  else if (state === 'worldsel') { drawMap(); drawWorldSel(); }
   else if (state === 'story') drawStory();
   else {
     drawBg(BOSSES[boss.id].bg);
     FLASH = boss.flash > 0 && state === 'fight'; BOSSES[boss.id].draw(boss); FLASH = false;
     drawShots();
     if (state !== 'lose') drawPlayer();
+    if (player.shield && state === 'fight') { ctx.globalAlpha = 0.35 + Math.sin(T * 5) * 0.1; ell(player.x, player.y - 34, 40, 46, '#a0e0ff', 2); ctx.globalAlpha = 1; }
     else if (stateT < 1.5) { ctx.globalAlpha = Math.max(0, 1 - stateT); drawPlayer(); ctx.globalAlpha = 1; }
     drawFx();
     if (BOSSES[boss.id].overlay) BOSSES[boss.id].overlay(boss);
@@ -1225,7 +1266,9 @@ function loop(now) {
 addEventListener('load', () => requestAnimationFrame(loop));
 </script>
 <script src="neue-bosse.js"></script>
+<script src="bosse3.js"></script>
 <script src="karte.js"></script>
 <script src="geschichte.js"></script>
+<script src="laden.js"></script>
 </body>
 </html>
