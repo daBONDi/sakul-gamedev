@@ -41,8 +41,8 @@ const INK = '#1a1008';
 const keys = {}, pressed = {};
 const MAP = {
   left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], down: ['ArrowDown', 'KeyS'],
-  jump: ['Space', 'ArrowUp', 'KeyW'], shoot: ['KeyJ', 'KeyX'], dash: ['KeyK', 'KeyC', 'ShiftLeft', 'ShiftRight'],
-  ex: ['KeyL', 'KeyV'], ok: ['Enter', 'NumpadEnter', 'Space', 'KeyJ'], pause: ['KeyP', 'Escape']
+  jump: ['Space', 'ArrowUp', 'KeyW'], shoot: ['Mouse0', 'KeyJ'], dash: ['ShiftLeft', 'ShiftRight', 'KeyK'],
+  ex: ['Mouse2', 'KeyL'], ok: ['Enter', 'NumpadEnter', 'Space', 'KeyJ'], pause: ['KeyP', 'Escape']
 };
 addEventListener('keydown', e => {
   if (!e.code && e.key === 'Enter') e = { code: 'Enter', preventDefault: () => e.preventDefault() };
@@ -52,6 +52,12 @@ addEventListener('keydown', e => {
   startAudio();
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
+// Maustasten: links = schießen, rechts = Blitz-Schuss
+let mouseX = -1;
+addEventListener('mousedown', e => { const k = 'Mouse' + e.button; if (!keys[k]) pressed[k] = true; keys[k] = true; startAudio(); });
+addEventListener('mouseup', e => { keys['Mouse' + e.button] = false; });
+addEventListener('mousemove', e => { const r = cv.getBoundingClientRect(); mouseX = (e.clientX - r.left) * 960 / r.width; });
+addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 
 const padPrev = {}, padState = {}, padPressed = {};
@@ -754,6 +760,7 @@ function updatePlayer(dt, canAct) {
   p.x = clamp(p.x, 20, W - 20);
 
   if (!canAct || p.dashT > 0) return;
+  if ((keys['Mouse0'] || keys['Mouse2']) && mouseX >= 0) p.face = mouseX < p.x ? -1 : 1; // zur Maus drehen
   if (down('shoot') && p.cd <= 0) {
     p.cd = 0.11; p.shootAnim = 0.1;
     const sy = p.y - (p.duck ? 22 : 36);
@@ -1032,8 +1039,8 @@ function drawMenu() {
   }
   text(`Modus: ${easy ? 'LEICHT (6 Leben)' : 'NORMAL (3 Leben)'}   ·   E = wechseln   ·   M = Musik ${musicOn ? 'an' : 'aus'}`, W / 2, 455, 18, easy ? '#9fe08a' : '#ffcf6b');
   ctx.font = '15px Georgia'; ctx.fillStyle = '#f3e6c4'; ctx.textAlign = 'center';
-  ctx.fillText('← → laufen  ·  Leertaste springen  ·  J schießen  ·  K Sprint  ·  L Blitz-Schuss  ·  ↓ ducken  ·  P Pause', W / 2, 490);
-  ctx.fillText('Trick: Springe und drücke in der Luft nochmal Leertaste bei PINKEN Sachen = Parieren!', W / 2, 512);
+  ctx.fillText('A D laufen  ·  W / Leertaste springen  ·  S ducken  ·  Linke Maus schießen  ·  Rechte Maus Blitz  ·  Shift Sprint  ·  P Pause', W / 2, 490);
+  ctx.fillText('Trick: Springe und drücke in der Luft nochmal W / Leertaste bei PINKEN Sachen = Parieren!', W / 2, 512);
   text('Enter drücken oder auf einen Boss klicken = Kampf starten', W / 2, 160, 18, '#fff3d0');
 }
 
