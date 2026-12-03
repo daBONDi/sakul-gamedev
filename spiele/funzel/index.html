@@ -6,7 +6,7 @@
 <title>Funzel – Die große Boss-Parade</title>
 <style>
   html, body { margin: 0; height: 100%; background: #120c06; display: flex; align-items: center; justify-content: center; overflow: hidden; }
-  canvas { outline: none; width: min(100vw, calc(100vh * 16 / 9)); height: auto; aspect-ratio: 16 / 9; display: block; touch-action: none; }
+  canvas { cursor: crosshair; outline: none; width: min(100vw, calc(100vh * 16 / 9)); height: auto; aspect-ratio: 16 / 9; display: block; touch-action: none; }
 </style>
 </head>
 <body>
@@ -53,10 +53,10 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
 // Maustasten: links = schießen, rechts = Blitz-Schuss
-let mouseX = -1;
+let mouseX = -1, mouseY = -1;
 addEventListener('mousedown', e => { const k = 'Mouse' + e.button; if (!keys[k]) pressed[k] = true; keys[k] = true; startAudio(); });
 addEventListener('mouseup', e => { keys['Mouse' + e.button] = false; });
-addEventListener('mousemove', e => { const r = cv.getBoundingClientRect(); mouseX = (e.clientX - r.left) * 960 / r.width; });
+addEventListener('mousemove', e => { const r = cv.getBoundingClientRect(); mouseX = (e.clientX - r.left) * 960 / r.width; mouseY = (e.clientY - r.top) * 540 / r.height; });
 addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 
@@ -257,6 +257,13 @@ function drawFilm() {
 let state = 'menu', sel = 0, easy = false, T = 0, stateT = 0, paused = false;
 let player, boss, pShots = [], eShots = [], fx = [], stats, shake = 0, hitstop = 0, result = null;
 let best = {};
+// Spielstand: welche Bosse besiegt sind, ob die Vorgeschichte gesehen wurde, wo Funzel auf der Karte steht
+let save = { beaten: {}, story: false, mx: null, my: null };
+try { save = Object.assign(save, JSON.parse(localStorage.getItem('funzel_save') || '{}')); } catch (e) { }
+function persist() { try { localStorage.setItem('funzel_save', JSON.stringify(save)); } catch (e) { } }
+const beatenCount = () => [0, 1, 2, 3, 4, 5].filter(i => save.beaten[i]).length;
+// Hier können andere Dateien neue Hintergründe und Schuss-Arten eintragen
+const BG_EXTRA = {}, SHOT_MOVE = {}, SHOT_DRAW = {};
 try { best = JSON.parse(localStorage.getItem('funzel_best') || '{}'); } catch (e) { best = {}; }
 
 function makePlayer() {
@@ -603,6 +610,7 @@ const BOSSES = [
 
 // ---------------------------------------------------------------- Hintergründe
 function drawBg(n) {
+  if (BG_EXTRA[n]) { BG_EXTRA[n](); ctx.fillStyle = INK; ctx.fillRect(0, GROUND, W, 4); return; }
   if (n === 0) { // Uhrmacher-Werkstatt
     const g = ctx.createLinearGradient(0, 0, 0, GROUND); g.addColorStop(0, '#cdb183'); g.addColorStop(1, '#a88958');
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, GROUND);
@@ -761,15 +769,21 @@ function updatePlayer(dt, canAct) {
 
   if (!canAct || p.dashT > 0) return;
   if ((keys['Mouse0'] || keys['Mouse2']) && mouseX >= 0) p.face = mouseX < p.x ? -1 : 1; // zur Maus drehen
+  // Zielrichtung: mit der Maus dorthin, wo der Mauszeiger ist – sonst geradeaus
+  const sy = p.y - (p.duck ? 22 : 36);
+  let ax = p.face, ay = 0;
+  if ((keys['Mouse0'] || keys['Mouse2']) && mouseX >= 0) {
+    const dx = mouseX - p.x, dy = mouseY - sy, l = Math.hypot(dx, dy) || 1;
+    ax = dx / l; ay = dy / l;
+  }
   if (down('shoot') && p.cd <= 0) {
     p.cd = 0.11; p.shootAnim = 0.1;
-    const sy = p.y - (p.duck ? 22 : 36);
-    pShots.push({ x: p.x + p.face * 30, y: sy + rnd(-3, 3), vx: p.face * 950, r: 7, dmg: 4 });
+    pShots.push({ x: p.x + ax * 30, y: sy + ay * 30 + rnd(-3, 3), vx: ax * 950, vy: ay * 950, r: 7, dmg: 4 });
     SFX.shoot();
   }
   if (hit('ex') && p.meter >= 100) {
     p.meter -= 100; stats.ex++; shake = 6; SFX.ex(); p.shootAnim = 0.25;
-    pShots.push({ x: p.x + p.face * 30, y: p.y - (p.duck ? 22 : 36), vx: p.face * 720, r: 22, dmg: 30, ex: true });
+    pShots.push({ x: p.x + ax * 30, y: sy + ay * 30, vx: ax * 720, vy: ay * 720, r: 22, dmg: 30, ex: true });
     popText('BLITZ!', p.x, p.y - 100, 26, '#ffe680');
   }
 }
@@ -796,7 +810,8 @@ function parry(e) {
 // ---------------------------------------------------------------- Schüsse
 function moveEnemyShot(e, dt) {
   e.t = (e.t || 0) + dt;
-  switch (e.kind) {
+  if (SHOT_MOVE[e.kind]) SHOT_MOVE[e.kind](e, dt);
+  else switch (e.kind) {
     case 'note':
       if (e.wave) { e.x += e.vx * dt; e.y = e.y0 + Math.sin(e.t * e.wf) * e.wa; }
       else { e.x += e.vx * dt; e.y += e.vy * dt; }
@@ -817,16 +832,7 @@ function moveEnemyShot(e, dt) {
       e.x += e.vx * dt;
       e.rect = e.low ? { x: e.x, y: GROUND - 55, w: e.w, h: 55 } : { x: e.x, y: GROUND - 230, w: e.w, h: 150 };
       break;
-    case 'spike': {
-      if (e.t < e.warn) { e.harmless = true; if (Math.random() < 0.3) puff(e.x + rnd(-20, 20), GROUND, 1, 6, '#e0b070'); }
-      else {
-        if (e.harmless) { e.harmless = false; shake = Math.max(shake, 5); SFX.thud(); }
-        const k = clamp((e.t - e.warn) / 0.12, 0, 1);
-        e.rect = { x: e.x - 24, y: GROUND - e.h * k, w: 48, h: e.h * k };
-      }
-      if (e.t > e.warn + 0.7) e.dead = true;
-      break;
-    }
+    case 'spike': moveSpike(e); break;
     case 'gear':
       if (!e.rolling) {
         e.vy += e.g * dt; e.x += e.vx * dt; e.y += e.vy * dt;
@@ -838,16 +844,29 @@ function moveEnemyShot(e, dt) {
       if (e.g) e.vy += e.g * dt;
       e.x += e.vx * dt; e.y += (e.vy || 0) * dt;
   }
-  const isFalling = !e.rect && e.kind !== 'gear' && e.kind !== 'tumble';
+  const isFalling = !e.rect && !e.noGround && e.kind !== 'gear' && e.kind !== 'tumble';
   if (isFalling && e.y > GROUND - 2) { e.dead = true; puff(e.x, GROUND, 2, 7); }
   if (e.x < -160 || e.x > W + 160 || e.y < -400 || e.y > H + 100) e.dead = true;
+}
+
+// Etwas schießt aus dem Boden (Kaktus, Tentakel ...): erst Warnung, dann hoch
+function moveSpike(e) {
+  const w = e.w || 48;
+  if (e.t < e.warn) { e.harmless = true; if (Math.random() < 0.3) puff(e.x + rnd(-20, 20), GROUND, 1, 6, e.dust || '#e0b070'); }
+  else {
+    if (e.harmless) { e.harmless = false; shake = Math.max(shake, 5); SFX.thud(); }
+    const k = clamp((e.t - e.warn) / 0.12, 0, 1);
+    e.rect = { x: e.x - w / 2, y: GROUND - e.h * k, w, h: e.h * k };
+  }
+  if (e.t > e.warn + 0.7) e.dead = true;
 }
 
 function updateShots(dt) {
   // Spieler-Schüsse
   for (const s of pShots) {
-    s.x += s.vx * dt;
-    if (s.x < -50 || s.x > W + 50) s.dead = true;
+    s.x += s.vx * dt; s.y += (s.vy || 0) * dt;
+    if (s.x < -50 || s.x > W + 50 || s.y < -50) s.dead = true;
+    if (s.y > GROUND) { s.dead = true; puff(s.x, GROUND, 1, 6); }
     if (s.dead || boss.dead) continue;
     for (const h of boss.hit) {
       if ((s.x - h.x) ** 2 + (s.y - h.y) ** 2 < (s.r + h.r) ** 2) {
@@ -886,12 +905,14 @@ function drawShots() {
       ctx.restore();
     } else {
       ctx.strokeStyle = 'rgba(255,220,120,0.6)'; ctx.lineWidth = 6; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.x - Math.sign(s.vx) * 22, s.y); ctx.stroke();
+      const l = Math.hypot(s.vx, s.vy || 0) || 1;
+      ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.x - s.vx / l * 22, s.y - (s.vy || 0) / l * 22); ctx.stroke();
       ell(s.x, s.y, s.r, s.r * 0.8, '#fff6b8', 2.5);
     }
   }
   for (const e of eShots) {
     const pinkCol = '#ff6fae';
+    if (SHOT_DRAW[e.kind]) { SHOT_DRAW[e.kind](e); continue; }
     switch (e.kind) {
       case 'gear': cog(e.x, e.y, e.r, 8, e.rot, e.pink ? pinkCol : '#9a948a', 3); break;
       case 'number':
@@ -990,58 +1011,9 @@ function winFight() {
   const key = boss.id + (easy ? '_l' : '_n');
   const record = !(key in best) || score > best[key];
   if (record) { best[key] = score; try { localStorage.setItem('funzel_best', JSON.stringify(best)); } catch (e) {} }
-  result = { score, g: grade(score), record };
-}
-
-// ---------------------------------------------------------------- Menü
-const preview = BOSSES.map((B, i) => { const b = { id: i, hp: 1, max: 1, phase: 1, t: 0, flash: 0, x: 0, y: 0, a: {}, hit: [] }; B.init(b); return b; });
-const cardX = i => 200 + i * 280;
-function menuUpdate(dt) {
-  for (const b of preview) b.t += dt;
-  if (hit('left')) { sel = (sel + 2) % 3; SFX.select(); }
-  if (hit('right')) { sel = (sel + 1) % 3; SFX.select(); }
-  if (pressed['KeyE']) { easy = !easy; player = makePlayer(); SFX.select(); }
-  if (pressed['KeyM']) musicOn = !musicOn;
-  if (hit('ok')) startFight(sel);
-}
-function drawMenu() {
-  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#6b3e22'); g.addColorStop(1, '#3a2012');
-  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-  // Lichtstrahlen
-  ctx.save(); ctx.translate(W / 2, 90); ctx.rotate(T * 0.1); ctx.fillStyle = 'rgba(255,220,150,0.07)';
-  for (let i = 0; i < 16; i++) { ctx.rotate(TAU / 16); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-40, -700); ctx.lineTo(40, -700); ctx.fill(); }
-  ctx.restore();
-  const wob = Math.sin(T * 3) * 0.03;
-  ctx.save(); ctx.translate(W / 2, 62); ctx.rotate(wob); text('FUNZEL', 0, 0, 72, '#ffe28a', 'center', 10); ctx.restore();
-  text('~ Die große Boss-Parade ~', W / 2, 118, 26, '#f3e6c4');
-  // Funzel neben dem Titel
-  const mp = { x: 250, y: 100, face: 1, on: true, vx: 0, vy: 0, dashT: 0, parryT: 0, shootAnim: 0, inv: 0, duck: false };
-  ctx.save(); ctx.translate(250, 100); ctx.scale(1.2, 1.2); ctx.translate(-250, -100); drawPlayer(mp, true); ctx.restore();
-  // Boss-Karten
-  for (let i = 0; i < 3; i++) {
-    const x = cardX(i), y = 180, s = sel === i;
-    ctx.save(); ctx.translate(x, y + 120);
-    if (s) { ctx.rotate(Math.sin(T * 4) * 0.02); ctx.scale(1.06, 1.06); }
-    ctx.beginPath(); ctx.roundRect(-120, -120, 240, 250, 16);
-    ctx.fillStyle = s ? '#f3e6c4' : '#cdb48a'; ctx.fill(); ctx.lineWidth = s ? 7 : 4; ctx.strokeStyle = INK; ctx.stroke();
-    ctx.beginPath(); ctx.roundRect(-108, -108, 216, 170, 10); ctx.fillStyle = ['#a88958', '#4a2a1a', '#e7b877'][i]; ctx.fill(); ctx.lineWidth = 3; ctx.stroke();
-    ctx.save(); ctx.beginPath(); ctx.rect(-108, -108, 216, 170); ctx.clip();
-    ctx.translate(0, -18); ctx.scale(0.5, 0.5);
-    const b = preview[i]; b.x = 0; b.y = 0; BOSSES[i].draw(b);
-    ctx.restore();
-    text(BOSSES[i].name, 0, 85, 24, '#fff3d0');
-    ctx.font = 'italic 14px Georgia'; ctx.fillStyle = INK; ctx.textAlign = 'center'; ctx.fillText(BOSSES[i].sub, 0, 112);
-    const bk = best[i + (easy ? '_l' : '_n')];
-    if (bk !== undefined) {
-      ell(92, -100, 26, 26, '#ffe28a', 4); text(grade(bk), 92, -98, 22, '#c0282d', 'center', 3);
-    }
-    ctx.restore();
-  }
-  text(`Modus: ${easy ? 'LEICHT (6 Leben)' : 'NORMAL (3 Leben)'}   ·   E = wechseln   ·   M = Musik ${musicOn ? 'an' : 'aus'}`, W / 2, 455, 18, easy ? '#9fe08a' : '#ffcf6b');
-  ctx.font = '15px Georgia'; ctx.fillStyle = '#f3e6c4'; ctx.textAlign = 'center';
-  ctx.fillText('A D laufen  ·  W / Leertaste springen  ·  S ducken  ·  Linke Maus schießen  ·  Rechte Maus Blitz  ·  Shift Sprint  ·  P Pause', W / 2, 490);
-  ctx.fillText('Trick: Springe und drücke in der Luft nochmal W / Leertaste bei PINKEN Sachen = Parieren!', W / 2, 512);
-  text('Enter drücken oder auf einen Boss klicken = Kampf starten', W / 2, 160, 18, '#fff3d0');
+  const firstWin = !save.beaten[boss.id];
+  save.beaten[boss.id] = true; persist();
+  result = { score, g: grade(score), record, firstWin };
 }
 
 // ---------------------------------------------------------------- HUD + Bildschirme
@@ -1098,7 +1070,7 @@ function drawOverlay() {
     text('PAUSE', W / 2, H / 2 - 40, 44, '#ffe28a');
     ctx.font = '20px Georgia'; ctx.fillStyle = INK; ctx.textAlign = 'center';
     ctx.fillText('P = weiterspielen', W / 2, H / 2 + 15);
-    ctx.fillText('Q = zurück zum Menü', W / 2, H / 2 + 45);
+    ctx.fillText('Q = zurück zur Karte', W / 2, H / 2 + 45);
   }
   if (state === 'lose' && stateT > 0.6) {
     ctx.fillStyle = 'rgba(20,10,0,0.55)'; ctx.fillRect(0, 0, W, H);
@@ -1116,7 +1088,7 @@ function drawOverlay() {
     ctx.fillStyle = INK; ctx.font = '20px Georgia';
     ctx.fillText('Nicht aufgeben – du schaffst das!', W / 2, H / 2 + 50);
     ctx.font = 'bold 20px Georgia';
-    ctx.fillText('R / Enter = nochmal   ·   Esc = Menü', W / 2, H / 2 + 95);
+    ctx.fillText('R / Enter = nochmal   ·   Esc = zur Karte', W / 2, H / 2 + 95);
   }
   if (state === 'result') {
     ctx.fillStyle = 'rgba(20,10,0,0.55)'; ctx.fillRect(0, 0, W, H);
@@ -1142,29 +1114,37 @@ function drawOverlay() {
       text(result.g, 0, 4, 72, '#c0282d', 'center', 6);
       ctx.restore();
     }
-    if (result.record) text('★ Neuer Rekord! ★', W / 2, 395, 26, '#ff8fc0');
+    if (result.record) text('★ Neuer Rekord! ★', W / 2, 380, 26, '#ff8fc0');
+    if (result.firstWin && boss.id < 6) text('Lichtfunke zurückgeholt! (' + beatenCount() + ' / 6)', W / 2, 415, 24, '#ffe28a');
     ctx.font = 'bold 20px Georgia'; ctx.fillStyle = INK; ctx.textAlign = 'center';
-    ctx.fillText('Enter = zum Menü   ·   R = nochmal kämpfen', W / 2, 450);
+    ctx.fillText('Enter = weiter   ·   R = nochmal kämpfen', W / 2, 450);
   }
 }
 
-// ---------------------------------------------------------------- Maus / Touch im Menü
+// ---------------------------------------------------------------- Maus-Klicks
 cv.addEventListener('pointerdown', e => {
   startAudio(); cv.focus();
   const r = cv.getBoundingClientRect();
   const mx = (e.clientX - r.left) * W / r.width, my = (e.clientY - r.top) * H / r.height;
-  if (state === 'menu') {
-    for (let i = 0; i < 3; i++) if (Math.abs(mx - cardX(i)) < 120 && my > 180 && my < 430) startFight(i);
-    if (my > 440 && my < 470) { easy = !easy; player = makePlayer(); }
-  } else if (state === 'lose' && stateT > 0.6) startFight(boss.id);
-  else if (state === 'result') state = 'menu';
+  if (e.button !== 0) return;
+  if (state === 'menu') titleClick(mx, my);
+  else if (state === 'map') mapClick(mx, my);
+  else if (state === 'lose' && stateT > 0.6) startFight(boss.id);
+  else if (state === 'result' && stateT > 0.5) afterResult();
 });
+
+function afterResult() {
+  if (boss.id === 6 && result.firstWin) startStory(ENDING, goMap);
+  else goMap();
+}
 
 // ---------------------------------------------------------------- Hauptschleife
 function update(dt) {
   shake = Math.max(0, shake - dt * 40);
   switch (state) {
-    case 'menu': menuUpdate(dt); break;
+    case 'menu': titleUpdate(dt); break;
+    case 'map': mapUpdate(dt); break;
+    case 'story': storyUpdate(dt); break;
     case 'intro':
       stateT += dt; boss.t += dt; updatePlayer(dt, false); updateFx(dt);
       if (stateT > 2) state = 'fight';
@@ -1172,7 +1152,7 @@ function update(dt) {
     case 'fight':
       if (paused) {
         if (hit('pause')) paused = false;
-        if (pressed['KeyQ']) { paused = false; state = 'menu'; musicPlaying = false; }
+        if (pressed['KeyQ']) { paused = false; goMap(); }
         return;
       }
       if (hit('pause')) { paused = true; return; }
@@ -1192,13 +1172,13 @@ function update(dt) {
       stateT += dt; updateFx(dt); boss.t += dt;
       if (stateT > 0.6) {
         if (pressed['KeyR'] || pressed['Enter'] || padPressed.ok) startFight(boss.id);
-        else if (pressed['Escape']) state = 'menu';
+        else if (pressed['Escape']) goMap();
       }
       break;
     case 'result':
       stateT += dt;
       if (pressed['KeyR']) startFight(boss.id);
-      else if (hit('ok')) state = 'menu';
+      else if (hit('ok') && stateT > 0.5) afterResult();
       break;
   }
 }
@@ -1206,7 +1186,9 @@ function update(dt) {
 function draw() {
   ctx.save();
   if (shake > 0) ctx.translate(rnd(-shake, shake) * 0.5, rnd(-shake, shake) * 0.5);
-  if (state === 'menu') drawMenu();
+  if (state === 'menu') drawTitle();
+  else if (state === 'map') drawMap();
+  else if (state === 'story') drawStory();
   else {
     drawBg(BOSSES[boss.id].bg);
     FLASH = boss.flash > 0; BOSSES[boss.id].draw(boss); FLASH = false;
@@ -1214,6 +1196,7 @@ function draw() {
     if (state !== 'lose') drawPlayer();
     else if (stateT < 1.5) { ctx.globalAlpha = Math.max(0, 1 - stateT); drawPlayer(); ctx.globalAlpha = 1; }
     drawFx();
+    if (BOSSES[boss.id].overlay) BOSSES[boss.id].overlay(boss);
     if (state !== 'result') drawHud();
     drawOverlay();
   }
@@ -1228,7 +1211,7 @@ function loop(now) {
   requestAnimationFrame(loop); // immer weitermachen, auch wenn unten ein Fehler passiert
   try { readPad(); } catch (e) { }
   try { update(dt); } catch (e) { lastError = 'update: ' + e.message; console.error(e); }
-  try { draw(); } catch (e) { lastError = 'draw: ' + e.message; console.error(e); ctx.restore(); }
+  try { draw(); } catch (e) { lastError = 'draw: ' + e.message; console.error(e); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; }
   for (const k in pressed) delete pressed[k];
   try { musicUpdate(); } catch (e) { }
   if (lastError) {
@@ -1238,7 +1221,11 @@ function loop(now) {
     ctx.fillText('Fehler: ' + lastError, 10, 17); ctx.restore();
   }
 }
-requestAnimationFrame(loop);
+// Erst loslegen, wenn alle Dateien (neue Bosse, Karte, Geschichte) geladen sind
+addEventListener('load', () => requestAnimationFrame(loop));
 </script>
+<script src="neue-bosse.js"></script>
+<script src="karte.js"></script>
+<script src="geschichte.js"></script>
 </body>
 </html>
