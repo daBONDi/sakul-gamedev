@@ -292,7 +292,7 @@ let wackeln = 0;
 
 function neuerSpieler(id, s) {
   return { id, x: s.x * T + (T - 26) / 2, y: s.y * T + T - 34, w: 26, h: 34, vx: 0, vy: 0, g: 1,
-    boden: false, coyote: 0, sprungPuffer: 0, blick: 1, dashT: 0, dashWeg: false, dashCd: 0,
+    boden: false, coyote: 0, sprungPuffer: 0, kraftPuffer: 0, blick: 1, dashT: 0, dashWeg: false, dashCd: 0,
     doppel: false, stampf: false, tot: 0, cut: false, keinCut: false, auf: null,
     proxy: { dx: 0, dy: 0 }, quetsch: 0, anim: 0, gleit: false, welt: 'sf', blinz: 2 + Math.random() * 3 };
 }
@@ -418,22 +418,23 @@ function schrittSpieler(p, inp, dt, partner) {
   if (p.auf) { cdx = p.auf.dx; cdy = p.auf.dy; }
 
   if (inp.sprung) p.sprungPuffer = 0.13; else p.sprungPuffer -= dt;
+  if (inp.kraft) p.kraftPuffer = 0.12; else p.kraftPuffer -= dt;
   p.coyote = p.boden ? 0.1 : p.coyote - dt;
   p.dashCd -= dt;
   if (p.boden) { p.doppel = false; p.dashWeg = false; }
 
   // --- Kräfte
   if (welt === 'sf') {
-    if (kira && inp.kraft && !p.dashWeg && p.dashCd <= 0 && p.dashT <= 0) {
-      p.dashT = 0.17; p.dashWeg = !p.boden; p.dashCd = 0.35; p.vy = 0; SND.dash();
+    if (kira && p.kraftPuffer > 0 && !p.dashWeg && p.dashCd <= 0 && p.dashT <= 0) {
+      p.kraftPuffer = 0; p.dashT = 0.2; p.dashWeg = !p.boden; p.dashCd = 0.35; p.vy = 0; SND.dash();
     }
-    if (!kira && inp.kraft && p.boden) {
-      p.g *= -1; p.boden = false; p.auf = null; cdx = cdy = 0; p.vy = 120 * p.g; SND.dreh();
+    if (!kira && p.kraftPuffer > 0 && p.boden) {
+      p.kraftPuffer = 0; p.g *= -1; p.boden = false; p.auf = null; cdx = cdy = 0; p.vy = 120 * p.g; SND.dreh();
       for (let i = 0; i < 14; i++) neuTeilchen(p.x + p.w / 2, p.y + p.h / 2, (Math.random() - 0.5) * 260, (Math.random() - 0.5) * 260, 0.5, '#7dffb0', 4, 0);
     }
   } else {
-    if (!kira && inp.kraft && !p.boden && !p.stampf) {
-      p.stampf = true; p.vx = 0; p.vy = 1100; SND.stampf();
+    if (!kira && p.kraftPuffer > 0 && !p.boden && !p.stampf) {
+      p.kraftPuffer = 0; p.stampf = true; p.vx = 0; p.vy = 1100; SND.stampf();
     }
   }
 
@@ -986,7 +987,8 @@ function zeichneAnsicht(i, vx0, vw, z) {
   if (welt === 'sf') kraft = kira ? `${kk}: Schub-Dash 🚀` : `${kk}: Schwerkraft drehen 🧲`;
   else kraft = kira ? `${sk} in der Luft: Doppelsprung · ${kk} halten: Gleiten 🧚` : `${kk} in der Luft: Stampfen 💥`;
   ctx.fillStyle = '#00000088';
-  ctx.beginPath(); ctx.roundRect ? ctx.roundRect(10, 10, 20 + Math.max(90, ctx.measureText(kraft).width * 1.1), 52, 10) : ctx.rect(10, 10, 300, 52); ctx.fill();
+  ctx.font = '14px system-ui, sans-serif';
+  ctx.beginPath(); ctx.roundRect ? ctx.roundRect(10, 10, 20 + Math.max(90, ctx.measureText(kraft).width), 52, 10) : ctx.rect(10, 10, 300, 52); ctx.fill();
   ctx.textAlign = 'left'; ctx.textBaseline = 'top';
   ctx.font = 'bold 20px system-ui, sans-serif';
   ctx.fillStyle = kira ? KIRA_F : BO_F; ctx.fillText(name, 20, 16);
