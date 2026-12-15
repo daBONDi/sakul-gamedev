@@ -204,6 +204,7 @@
 <div id="hilfeSchirm" class="schirm" style="display:none">
   <h2>So geht's</h2>
   <div class="hilfe" style="font-size:1rem">
+    🎣 <b>Fiete:</b> kurz klicken = Hieb · gedrückt halten = Angel aufladen · loslassen = werfen (nur VOLL zieht er sich hin)<br><br>
     🎮 <b>PC:</b> WASD laufen · Maus zielen · Linksklick schießen · <b>E</b>, Leertaste oder Rechtsklick = SUPER<br><br>
     📱 <b>Handy/Tablet:</b> links ziehen = laufen · rechts ziehen + loslassen = schießen (nur tippen = automatisch zielen) · gelber Knopf = SUPER<br><br>
     🌿 Im Busch bist du unsichtbar!<br>
@@ -1066,23 +1067,28 @@ const HEROES = {
   },
   fiete: {
     name: 'Fiete', titel: 'Angel-Otter', preis: 800, color: '#8a5a3a',
-    desc: 'Nah: Flossen-Hieb. Weit: Angel auswerfen und hinziehen! Treffer fangen 🐟. Super: Tauch-Angriff – je mehr Fische, desto stärker!',
+    desc: 'Tippen: Flossen-Hieb. Gedrückt halten: Angel aufladen – VOLL geladen zieht sie dich zum Gegner! Treffer fangen 🐟. Super: Tauch-Angriff!',
+    aufladen: true, ladeZeit: 0.8,
     hp: 4200, speed: 175, reload: 1.1, range: 400, aiRange: 360, superRange: 400, shotSpeed: 950, superFrei: true,
-    attack(b, a, d) {
-      if (d != null && d < 150) {
-        // Kurz zielen = schneller Hieb
+    // ladung: 0 = nur getippt, 1 = voll aufgeladen
+    attack(b, a, d, ladung) {
+      if (ladung == null) ladung = d != null && d < 150 ? 0 : 1;
+      if (ladung < 0.15) {
+        // Kurz tippen = schneller Hieb
         for (let i = -1; i <= 1; i++) shoot(b, a + i * 0.25, { speed: 900, range: 150, dmg: 480, r: 10, color: '#bfefff', gain: 0.07, kind: 'kralle', onHit: () => fischFangen(b) });
         sndNah(b.x, b.y, 1200, 0.07, 'sawtooth', 0.04, 400);
       } else {
-        // Weit zielen = Angel auswerfen: trifft sie, zieht sich Fiete zum Gegner hin
-        shoot(b, a, { speed: 950, range: 400, dmg: 550, r: 8, color: '#ff4040', gain: 0.15, kind: 'angel',
+        // Gedrückt halten = Angel auswerfen: je länger geladen, desto weiter.
+        // Nur VOLL geladen zieht sich Fiete zum Gegner hin!
+        const voll = ladung >= 1;
+        shoot(b, a, { speed: 950, range: 220 + 200 * ladung, dmg: 550, r: 8, color: voll ? '#7dff8a' : '#ff4040', gain: 0.15, kind: 'angel',
           onHit: o => {
             fischFangen(b);
-            if (b.jump || !b.alive) return;
+            if (!voll || b.jump || !b.alive) return;
             const k = Math.atan2(o.y - b.y, o.x - b.x), weg = Math.max(0, dist(b, o) - b.r - o.r - 6);
             b.dash = { vx: Math.cos(k) * 900, vy: Math.sin(k) * 900, t: 0, dur: weg / 900, hit: new Set(G.brawlers) };   // hinziehen, ohne Schubs-Schaden
           } });
-        sndNah(b.x, b.y, 700, 0.15, 'sine', 0.05, 1500);
+        sndNah(b.x, b.y, voll ? 900 : 700, 0.15, 'sine', 0.05, voll ? 2200 : 1500);
       }
     },
     // Super: abtauchen, unter Wasser hinschwimmen und mit einem großen Platsch auftauchen
@@ -1328,7 +1334,7 @@ function sprengen(x, y, rad) {
   }
   G.mapV++;
 }
-function tryAttack(b, a, d) {
+function tryAttack(b, a, d, ladung) {
   // Wer den Ball hat, schießt den Ball statt zu kämpfen
   if (G.ball && G.ball.traeger === b) {
     if (!b.alive || b.jump || b.stunT > 0 || b.atkCd > 0 || G.startT > 0 || G.over) return false;
@@ -1337,7 +1343,7 @@ function tryAttack(b, a, d) {
   if (!b.alive || b.jump || b.stunT > 0 || b.ammo < 1 || b.atkCd > 0 || G.startT > 0 || G.over) return false;
   b.ammo -= 1; b.atkCd = 0.33; b.lastAtk = G.time; b.revealT = 0.9; b.ang = a;
   if (b.tarnT > 0) { b.tarnT = 0; b.hinterhalt = true; }   // Angriff aus dem Versteck = extra stark
-  b.hero.attack(b, a, d);
+  b.hero.attack(b, a, d, ladung);
   b.hinterhalt = false;
   return true;
 }
@@ -1370,7 +1376,7 @@ function heal(b, amt) {
 function kill(t, src) {
   const killer = src && src.owner ? src.owner : src;
   if (killer === G.player && t !== G.player) G.stats.kills++;
-  t.alive = false; t.hp = 0; t.jump = null; t.dash = null; t.tarnT = 0; t.stunT = 0; t.pumpT = 0; t.schildT = 0; t.fische = 0; t.geistT = 0; t.r = 21; t.z = 0;
+  t.alive = false; t.hp = 0; t.jump = null; t.dash = null; t.tarnT = 0; t.stunT = 0; t.pumpT = 0; t.schildT = 0; t.fische = 0; t.geistT = 0; t.laedt = false; t.ladung = 0; t.r = 21; t.z = 0;
   for (let i = 0; i < 26; i++) { const k = rand(0, 6.28), v = rand(80, 300); G.parts.push({ x: t.x, y: t.y, vx: Math.cos(k) * v, vy: Math.sin(k) * v, t: 0, max: rand(.4, .8), col: t.hero.color, size: rand(4, 10) }); }
   G.feed.push({ txt: (src ? src.name : 'Giftwolke') + '  ➜  ' + t.name, t: 4, gut: src === G.player || (src && src.team === G.player.team), schlecht: t === G.player || t.team === G.player.team });
   sndNah(t.x, t.y, 300, 0.4, 'triangle', 0.1, 60);
@@ -1423,12 +1429,12 @@ cv.addEventListener('pointerdown', e => {
   if (!G) return;
   if (e.pointerType === 'mouse') {
     input.touch = false; input.mx = e.clientX; input.my = e.clientY;
-    if (e.button === 0) input.mdown = true;
+    if (e.button === 0) { input.mdown = true; input.klick = true; }
     if (e.button === 2) playerSuper();
     return;
   }
   input.touch = true;
-  const s = { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: e.clientX, y: e.clientY };
+  const s = { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: e.clientX, y: e.clientY, t0: performance.now() };
   const sb = superKnopf();
   if (Math.hypot(e.clientX - sb.x, e.clientY - sb.y) < sb.r + 14) { s.ox = sb.x; s.oy = sb.y; input.sup = s; }
   else if (e.clientX < innerWidth / 2) input.mv = s;
@@ -1461,7 +1467,12 @@ function touchFeuer(s, isSuper) {
     const t = naechsterFeind(p, R + 40);
     if (t) { a = Math.atan2(t.y - p.y, t.x - p.x); d = dist(p, t); } else { a = p.ang; d = R * 0.7; }
   } else { a = Math.atan2(dy, dx); d = Math.min(1, L / 90) * R; }
-  if (isSuper) useSuper(p, a, d); else tryAttack(p, a, d);
+  if (isSuper) useSuper(p, a, d);
+  else if (p.hero.aufladen) {
+    // Antippen = Hieb, Ziehen und Halten = Angel aufladen
+    const ladung = L < 18 ? 0 : Math.min(1, (performance.now() - s.t0) / 1000 / p.hero.ladeZeit);
+    tryAttack(p, a, d, ladung); p.laedt = false; p.ladung = 0; p.vollTon = false;
+  } else tryAttack(p, a, d);
 }
 function playerSuper() {
   const p = G.player; if (!p) return;
@@ -1637,6 +1648,13 @@ function botUpdate(b, dt) {
     const willSuper = h.aiSuper ? h.aiSuper(b, t, d) : d < h.superRange;
     if (!bereit) { /* noch nicht schießen */ }
     else if (b.superC >= 1 && willSuper && Math.random() < B.st.superMal * dt * 4 + (B.st.superMal >= 1 ? 1 : 0) && (h.lob || h.superFrei || !rayBlock(b.x, b.y, t.x, t.y))) useSuper(b, a + rand(-.05, .05), pd);
+    else if (h.aufladen && d >= 150 && d < h.aiRange + 40) {
+      // Bot lädt die Angel erst voll auf, dann wirft er
+      B.ladeT = (B.ladeT || 0) + dt; b.laedt = true; b.ladung = Math.min(1, B.ladeT / h.ladeZeit);
+      if (b.ladung >= 1 && B.fireCd <= 0 && b.ammo >= 1 && !rayBlock(b.x, b.y, t.x, t.y)) {
+        tryAttack(b, a + rand(-B.err, B.err), pd, 1); B.ladeT = 0; b.laedt = false; b.ladung = 0; B.fireCd = rand(B.st.fire[0], B.st.fire[1]);
+      }
+    }
     else if (d < h.aiRange && B.fireCd <= 0 && b.ammo >= 1 && (h.lob || h.durchWand || !rayBlock(b.x, b.y, t.x, t.y))) {
       tryAttack(b, a + rand(-B.err, B.err), pd + rand(-30, 30)); B.fireCd = rand(B.st.fire[0], B.st.fire[1]);
     }
@@ -1679,8 +1697,19 @@ function update(dt) {
     if (!input.touch) {
       const wx = input.mx / zoom + G.cam.x, wy = input.my / zoom + G.cam.y;
       p.ang = Math.atan2(wy - p.y, wx - p.x); p.aimD = Math.hypot(wx - p.x, wy - p.y);
-      if (input.mdown) tryAttack(p, p.ang, p.aimD);
+      if (p.hero.aufladen) {
+        // Gedrückt halten = aufladen, loslassen = werfen
+        if (input.mdown || input.klick) {
+          if (!p.laedt) { p.laedt = true; p.ladung = 0; } else p.ladung = Math.min(1, p.ladung + dt / p.hero.ladeZeit);
+          if (p.ladung >= 1 && !p.vollTon) { p.vollTon = true; snd(1400, 0.1, 'sine', 0.06, 1900); }
+        } else if (p.laedt) { tryAttack(p, p.ang, p.aimD, p.ladung); p.laedt = false; p.ladung = 0; p.vollTon = false; }
+        input.klick = false;
+      } else if (input.mdown) tryAttack(p, p.ang, p.aimD);
     } else {
+      if (p.hero.aufladen && input.atk && Math.hypot(input.atk.x - input.atk.ox, input.atk.y - input.atk.oy) >= 18) {
+        p.laedt = true; p.ladung = Math.min(1, (performance.now() - input.atk.t0) / 1000 / p.hero.ladeZeit);
+        if (p.ladung >= 1 && !p.vollTon) { p.vollTon = true; snd(1400, 0.1, 'sine', 0.06, 1900); }
+      }
       const s = input.atk || input.sup;
       if (s && Math.hypot(s.x - s.ox, s.y - s.oy) > 18) p.ang = Math.atan2(s.y - s.oy, s.x - s.ox);
       else if (L > 0.1) p.ang = Math.atan2(my, mx);
@@ -1991,6 +2020,13 @@ function drawHUDBar(c, b, freund) {
   c.beginPath(); c.roundRect(x - w / 2, y, w * clamp(b.hp / b.maxHp, 0, 1), 7, 3); c.fill();
   c.font = 'bold 12px system-ui'; c.textAlign = 'center'; c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.lineWidth = 3;
   c.strokeText(b.name, x, y - 5); c.fillText(b.name, x, y - 5);
+  if (b.laedt) {
+    // Lade-Balken der Angel
+    const voll = b.ladung >= 1;
+    c.fillStyle = 'rgba(0,0,0,.6)'; c.fillRect(x - w / 2, y + 17, w, 6);
+    c.fillStyle = voll ? '#7dff8a' : '#ffd23f'; c.fillRect(x - w / 2, y + 17, w * b.ladung, 6);
+    if (voll) { c.font = 'bold 12px system-ui'; c.fillStyle = '#7dff8a'; c.strokeText('VOLL! 🎣', x, y + 36); c.fillText('VOLL! 🎣', x, y + 36); }
+  }
   if (b === G.player) {
     for (let i = 0; i < 3; i++) {
       c.fillStyle = 'rgba(0,0,0,.6)'; c.fillRect(x - w / 2 + i * 18.6, y + 10, 16.6, 5);
@@ -2163,6 +2199,12 @@ function render(t) {
       const h = p.hero; c.fillStyle = 'rgba(255,255,255,.18)';
       if (G.ball && G.ball.traeger === p) {
         c.beginPath(); c.moveTo(p.x, p.y); c.arc(p.x, p.y, 520, p.ang - 0.04, p.ang + 0.04); c.closePath(); c.fill();
+      } else if (h.aufladen) {
+        if (p.laedt) {
+          const L = 220 + 200 * p.ladung;
+          c.fillStyle = p.ladung >= 1 ? 'rgba(125,255,138,.35)' : 'rgba(255,255,255,.18)';
+          c.beginPath(); c.moveTo(p.x, p.y); c.arc(p.x, p.y, L, p.ang - 0.04, p.ang + 0.04); c.closePath(); c.fill();
+        } else { c.beginPath(); c.moveTo(p.x, p.y); c.arc(p.x, p.y, 150, p.ang - 0.3, p.ang + 0.3); c.closePath(); c.fill(); }
       } else if (h.lob) {
         let d = clamp(p.aimD, 90, h.range);
         if (input.touch && input.atk) d = Math.min(1, Math.hypot(input.atk.x - input.atk.ox, input.atk.y - input.atk.oy) / 90) * h.range;
