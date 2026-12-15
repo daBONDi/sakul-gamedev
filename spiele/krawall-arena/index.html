@@ -48,18 +48,35 @@
   .sterne i{position:absolute;width:6px;height:6px;border-radius:50%;background:#ffd23f;opacity:.5;animation:fliegen linear infinite}
   @keyframes fliegen{from{transform:translateY(105vh)}to{transform:translateY(-10vh)}}
   .schirm > *{position:relative}
+  .geld{display:flex;gap:1.2rem;justify-content:center;font-size:1.4rem;margin-bottom:.4rem}
+  .weg{cursor:pointer}
+  .weg.gift{border-color:#7dff8a;background:#1f5a3a;animation:puls 1s ease-in-out infinite}
+  .kaufen{display:block;margin:.3rem auto 0;font-size:.95rem;font-weight:bold;padding:.25rem .8rem;border:none;border-radius:10px;background:#ffd23f;color:#3a2000;box-shadow:0 3px 0 #b35c00;cursor:pointer}
+  .kaufen.arm{background:#777;color:#ddd;box-shadow:0 3px 0 #444}
+  .karte.zu{opacity:.8;cursor:pointer}
+  .karte.zu canvas{filter:grayscale(.8) brightness(.7)}
+  #wegListe{display:flex;flex-direction:column;gap:.4rem;width:min(420px,92vw);max-height:60vh;overflow-y:auto;padding:.3rem}
+  .stufe{display:flex;align-items:center;gap:.7rem;background:#2b2160;border:3px solid #4b3c9a;border-radius:12px;padding:.4rem .8rem}
+  .stufe .p{width:70px;font-weight:bold}
+  .stufe .b{flex:1;font-size:1.15rem}
+  .stufe.fertig{opacity:.5}
+  .stufe.offen{border-color:#7dff8a;background:#1f5a3a}
+  .stufe.gross .b{color:#ffd23f;font-weight:bold}
+  .stufe button{font-weight:bold;border:none;border-radius:10px;padding:.3rem .8rem;background:#7dff8a;color:#063;box-shadow:0 3px 0 #2a8a4a;cursor:pointer}
+  #toast{position:fixed;left:50%;top:18px;transform:translateX(-50%);background:#000c;color:#fff;padding:.6rem 1.2rem;border-radius:12px;font-size:1.1rem;z-index:9;display:none;text-align:center}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <button id="raus">✖ Aufgeben</button>
+<div id="toast"></div>
 
 <!-- ===== STARTMENÜ (Lobby) ===== -->
 <div id="start" class="schirm">
   <div class="sterne" id="sterne"></div>
   <h1>KRAWALL-ARENA</h1>
-  <div class="pokale">🏆 <span id="pokale">0</span> Pokale</div>
-  <div class="weg" id="weg"></div>
+  <div class="geld"><span>🏆 <span id="pokale">0</span> Pokale</span><span>💠 <span id="credits">0</span> Credits</span></div>
+  <div class="weg" id="weg" title="Pokal-Weg öffnen"></div>
   <div class="lobby">
     <canvas id="vorschau" title="Kämpfer wechseln"></canvas>
     <div class="heldName" id="lobbyName"></div>
@@ -78,9 +95,17 @@
 <!-- ===== KÄMPFER-AUSWAHL ===== -->
 <div id="heldenSchirm" class="schirm" style="display:none">
   <h2>Wähle deinen Kämpfer</h2>
-  <div class="pokale">🏆 <span id="pokale2">0</span> Pokale</div>
+  <div class="geld"><span>💠 <span id="credits2">0</span> Credits</span></div>
   <div class="reihe" id="helden"></div>
   <button class="los" id="heldenFertig">✔ Fertig</button>
+</div>
+
+<!-- ===== POKAL-WEG ===== -->
+<div id="wegSchirm" class="schirm" style="display:none">
+  <h2>🏆 Pokal-Weg</h2>
+  <div class="geld"><span>🏆 <span id="pokale3">0</span></span><span>💠 <span id="credits3">0</span></span></div>
+  <div id="wegListe"></div>
+  <button class="los klein" id="wegZurueck">⬅ Zurück</button>
 </div>
 
 <!-- ===== MODUS-AUSWAHL ===== -->
@@ -105,7 +130,8 @@
     🌿 Im Busch bist du unsichtbar!<br>
     ⭐ Treffer laden deinen Super auf.<br>
     ❤️ Wer 3 Sekunden nicht kämpft, heilt sich.<br>
-    🏆 Gewinne Pokale, um neue Kämpfer freizuschalten!<br><br>
+    🏆 Gewinne Pokale! Auf dem Pokal-Weg gibt es dafür 💠 Credits.<br>
+    💠 Mit Credits kaufst du neue Kämpfer. Jedes Spiel gibt auch ein paar Credits.<br><br>
     ⌨️ Im Startmenü: <b>Enter</b> = Spielen
   </div>
   <button class="los klein" id="hilfeZurueck">⬅ Zurück</button>
@@ -142,6 +168,17 @@ const STUFEN = {
 };
 const SAVE = Object.assign({ pokale: 0, held: 'funki', modus: 'gem', stufe: 'normal' },
   JSON.parse(localStorage.getItem('krawall-arena') || '{}'));
+// Alte Spielstände: Kämpfer, die schon freigeschaltet waren, bleiben deine!
+if (!SAVE.helden) {
+  const alt = { funki: 0, pieks: 0, brumm: 20, lumi: 40, zack: 70, kralle: 100, eisi: 130, okti: 160, hacki: 200, rumms: 250 };
+  SAVE.helden = Object.keys(alt).filter(id => alt[id] <= SAVE.pokale);
+}
+if (SAVE.credits == null) SAVE.credits = 0;
+if (!SAVE.abgeholt) SAVE.abgeholt = [];
+// Pokal-Weg: alle 10 Pokale eine Belohnung, alle 50 eine große
+const WEG = [];
+for (let i = 1; i <= 100; i++) WEG.push({ p: i * 10, credits: i % 5 === 0 ? 100 + i * 4 : 20 + Math.min(i, 30) * 2, gross: i % 5 === 0 });
+function offeneBelohnungen() { return WEG.filter(w => w.p <= SAVE.pokale && !SAVE.abgeholt.includes(w.p)); }
 function speichern() { localStorage.setItem('krawall-arena', JSON.stringify(SAVE)); }
 
 // ---------- Sound (Web Audio, nur Pieptöne) ----------
@@ -366,7 +403,7 @@ function koerper(c, x, y, r, farbe, rand_) {
 // =====================================================================
 const HEROES = {
   funki: {
-    name: 'Funki', titel: 'Blitz-Roboter', need: 0, color: '#ffcc33',
+    name: 'Funki', titel: 'Blitz-Roboter', preis: 0, color: '#ffcc33',
     desc: 'Funken-Schrot aus der Nähe. Super: Turbo-Sprung!',
     hp: 3800, speed: 175, reload: 1.35, range: 280, zielBreite: 0.25, aiRange: 240, superRange: 330, shotSpeed: 760,
     attack(b, a) {
@@ -399,7 +436,7 @@ const HEROES = {
     },
   },
   pieks: {
-    name: 'Pieks', titel: 'Kaktus-Scharfschütze', need: 0, color: '#4fbf4a',
+    name: 'Pieks', titel: 'Kaktus-Scharfschütze', preis: 0, color: '#4fbf4a',
     desc: 'Langer Stachel-Schuss. Super: Stachel-Sturm in alle Richtungen!',
     hp: 2800, speed: 165, reload: 1.8, range: 540, aiRange: 500, superRange: 300, shotSpeed: 1050,
     attack(b, a) {
@@ -422,7 +459,7 @@ const HEROES = {
     },
   },
   brumm: {
-    name: 'Brumm', titel: 'Honig-Bär', need: 20, color: '#a8692e',
+    name: 'Brumm', titel: 'Honig-Bär', preis: 100, color: '#a8692e',
     desc: 'Wirft Honigtöpfe über Wände. Super: klebrige Honig-Flut!',
     hp: 5400, speed: 150, reload: 1.5, range: 360, aiRange: 340, superRange: 400, lob: true,
     attack(b, a, d) {
@@ -448,7 +485,7 @@ const HEROES = {
     },
   },
   lumi: {
-    name: 'Lumi', titel: 'Glühwürmchen', need: 40, color: '#9a6bff',
+    name: 'Lumi', titel: 'Glühwürmchen', preis: 150, color: '#9a6bff',
     desc: 'Licht-Kugel, die von Wänden abprallt. Super: Heil-Licht fürs Team!',
     hp: 3100, speed: 172, reload: 1.4, range: 480, superFrei: true, aiRange: 430, superRange: 99999, shotSpeed: 640,
     attack(b, a) {
@@ -479,7 +516,7 @@ const HEROES = {
     },
   },
   zack: {
-    name: 'Zack', titel: 'Feuer-Echse', need: 70, color: '#ff6a2b',
+    name: 'Zack', titel: 'Feuer-Echse', preis: 200, color: '#ff6a2b',
     desc: 'Flammenwerfer, trifft mehrere auf einmal. Super: Riesen-Feuerball!',
     hp: 4300, speed: 165, reload: 0.95, range: 230, zielBreite: 0.2, aiRange: 200, superRange: 480, shotSpeed: 560,
     attack(b, a) {
@@ -507,7 +544,7 @@ const HEROES = {
 
   // ---------------- NEUE KÄMPFER ----------------
   kralle: {
-    name: 'Kralle', titel: 'Ninja-Katze', need: 100, color: '#8a8cab',
+    name: 'Kralle', titel: 'Ninja-Katze', preis: 300, color: '#8a8cab',
     desc: 'Super schnell, Krallen-Hieb aus der Nähe. Super: wird unsichtbar!',
     hp: 4100, speed: 200, reload: 0.9, range: 170, aiRange: 150, superRange: 650, shotSpeed: 900, zielBreite: 0.3, superFrei: true,
     attack(b, a) {
@@ -542,7 +579,7 @@ const HEROES = {
     },
   },
   eisi: {
-    name: 'Eisi', titel: 'Eis-Pinguin', need: 130, color: '#26324d',
+    name: 'Eisi', titel: 'Eis-Pinguin', preis: 350, color: '#26324d',
     desc: 'Eis-Zapfen machen Gegner langsam. Super: Bauch-Rutscher!',
     hp: 3400, speed: 170, reload: 1.3, range: 420, aiRange: 380, superRange: 360, shotSpeed: 820,
     attack(b, a) {
@@ -572,7 +609,7 @@ const HEROES = {
     },
   },
   okti: {
-    name: 'Okti', titel: 'Tinten-Krake', need: 160, color: '#e0508a',
+    name: 'Okti', titel: 'Tinten-Krake', preis: 400, color: '#e0508a',
     desc: 'Spritzt 4 Tinten-Kleckse. Super: Tinten-Strudel zieht Gegner rein!',
     hp: 3300, speed: 168, reload: 1.2, range: 400, aiRange: 360, superRange: 420, shotSpeed: 600, zielBreite: 0.18, superFrei: true,
     attack(b, a) {
@@ -598,7 +635,7 @@ const HEROES = {
     },
   },
   hacki: {
-    name: 'Hacki', titel: 'Biber-Baumeister', need: 200, color: '#9a6232',
+    name: 'Hacki', titel: 'Biber-Baumeister', preis: 500, color: '#9a6232',
     desc: 'Wirft Holzspäne. Super: baut einen Holz-Turm, der von allein schießt!',
     hp: 4200, speed: 160, reload: 1.2, range: 380, aiRange: 340, superRange: 450, shotSpeed: 800, zielBreite: 0.06, superFrei: true,
     attack(b, a) {
@@ -629,7 +666,7 @@ const HEROES = {
     },
   },
   rumms: {
-    name: 'Rumms', titel: 'Maulwurf-Sprengmeister', need: 250, color: '#8a7766',
+    name: 'Rumms', titel: 'Maulwurf-Sprengmeister', preis: 600, color: '#8a7766',
     desc: 'Wirft 3 Bomben über Wände. Super: Mega-Bombe sprengt sogar Wände weg!',
     hp: 3000, speed: 165, reload: 1.6, range: 380, aiRange: 360, superRange: 400, lob: true, lobRad: 50, superFrei: true,
     lobZiele(d) { const dd = clamp(d == null ? 300 : d, 130, 340); return [dd - 65, dd, dd + 65]; },
@@ -1377,7 +1414,10 @@ function finish(ergebnis) {
   const vorher = SAVE.pokale;
   SAVE.pokale = Math.max(0, SAVE.pokale + delta); speichern();
   G.titel = titel; G.delta = SAVE.pokale - vorher;
-  G.neu = HELD_IDS.filter(id => HEROES[id].need > vorher && HEROES[id].need <= SAVE.pokale).map(id => HEROES[id].name);
+  // Credits fürs Mitspielen
+  G.creditsPlus = G.mode !== 'sd' ? { sieg: 10, unentschieden: 4, niederlage: 2 }[ergebnis] : [10, 7, 5, 3, 2, 2][ergebnis - 1];
+  SAVE.credits += G.creditsPlus; speichern();
+  G.neu = offeneBelohnungen().length;
   const gut = ergebnis === 'sieg' || ergebnis === 1 || ergebnis === 2;
   if (gut) [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => snd(f, 0.2, 'square', 0.06), i * 130));
   else [400, 300, 200].forEach((f, i) => setTimeout(() => snd(f, 0.25, 'triangle', 0.08), i * 180));
@@ -1386,7 +1426,7 @@ function zeigeEnde() {
   G.endShown = true;
   document.getElementById('endeTitel').textContent = G.titel;
   document.getElementById('endeText').textContent = G.ergebnisText + '   🏆 ' + (G.delta >= 0 ? '+' : '') + G.delta + ' Pokale (jetzt ' + SAVE.pokale + ')';
-  document.getElementById('endeNeu').textContent = G.neu.length ? '🔓 Neu freigeschaltet: ' + G.neu.join(', ') + '!' : '';
+  document.getElementById('endeNeu').textContent = '+' + G.creditsPlus + ' 💠 Credits' + (G.neu ? '   🎁 Belohnung auf dem Pokal-Weg wartet!' : '');
   document.getElementById('ende').style.display = 'flex';
   document.getElementById('raus').style.display = 'none';
 }
@@ -1734,7 +1774,26 @@ requestAnimationFrame(loop);
 //  MENÜ
 // =====================================================================
 const MODI = { gem: '💎 Kristall-Jagd', sd: '☠️ Letzter Überlebender', ball: '⚽ Krawall-Ball', kopf: '⭐ Kopfgeld', tresor: '🔐 Tresor-Knacker' };
-const SCHIRME = ['start', 'heldenSchirm', 'modusSchirm', 'hilfeSchirm'];
+const SCHIRME = ['start', 'heldenSchirm', 'modusSchirm', 'hilfeSchirm', 'wegSchirm'];
+let toastT = null;
+function toast(txt) {
+  const t = document.getElementById('toast'); t.textContent = txt; t.style.display = 'block';
+  clearTimeout(toastT); toastT = setTimeout(() => t.style.display = 'none', 2200);
+}
+function kaufen(id) {
+  const hd = HEROES[id];
+  if (SAVE.credits < hd.preis) { toast('Dir fehlen noch ' + (hd.preis - SAVE.credits) + ' 💠 für ' + hd.name + '. Spiel weiter und hol dir Belohnungen!'); snd(200, 0.2, 'triangle', 0.06); return; }
+  if (!confirm(hd.name + ' für ' + hd.preis + ' Credits kaufen?')) return;
+  SAVE.credits -= hd.preis; SAVE.helden.push(id); SAVE.held = id; speichern(); baueMenu();
+  toast('🎉 ' + hd.name + ' gehört jetzt dir!');
+  [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => snd(f, 0.15, 'square', 0.06), i * 110));
+}
+function abholen(w) {
+  if (SAVE.abgeholt.includes(w.p) || w.p > SAVE.pokale) return;
+  SAVE.abgeholt.push(w.p); SAVE.credits += w.credits; speichern(); baueMenu();
+  toast('🎁 +' + w.credits + ' 💠 Credits!');
+  [784, 1046, 1318].forEach((f, i) => setTimeout(() => snd(f, 0.12, 'sine', 0.07), i * 90));
+}
 function zeigeSchirm(id) {
   for (const s of SCHIRME) document.getElementById(s).style.display = s === id ? 'flex' : 'none';
 }
@@ -1742,38 +1801,57 @@ function zeigeSchirm(id) {
 function wertBalken(name, v) { return '<div class="wert"><span>' + name + '</span><div class="balken"><i style="width:' + Math.round(clamp(v, 0.08, 1) * 100) + '%"></i></div></div>'; }
 
 function baueMenu() {
-  if (!HEROES[SAVE.held] || HEROES[SAVE.held].need > SAVE.pokale) SAVE.held = 'funki';
+  if (!HEROES[SAVE.held] || !SAVE.helden.includes(SAVE.held)) SAVE.held = 'funki';
+  for (const id of ['funki', 'pieks']) if (!SAVE.helden.includes(id)) SAVE.helden.push(id);
   const h = HEROES[SAVE.held];
   document.getElementById('pokale').textContent = SAVE.pokale;
-  document.getElementById('pokale2').textContent = SAVE.pokale;
+  document.getElementById('pokale3').textContent = SAVE.pokale;
+  for (const k of ['credits', 'credits2', 'credits3']) document.getElementById(k).textContent = SAVE.credits;
   document.getElementById('lobbyName').textContent = h.name;
   document.getElementById('lobbyTitel').textContent = h.titel;
   if (!MODI[SAVE.modus]) SAVE.modus = 'gem';
   document.getElementById('modusName').textContent = MODI[SAVE.modus];
   if (!STUFEN[SAVE.stufe]) SAVE.stufe = 'normal';
   document.getElementById('btnStufe').textContent = 'Gegner: ' + STUFEN[SAVE.stufe].name;
-  // Pokal-Weg: welcher Kämpfer kommt als Nächstes?
-  const zu = HELD_IDS.filter(id => HEROES[id].need > SAVE.pokale).sort((a, b) => HEROES[a].need - HEROES[b].need);
-  const weg = document.getElementById('weg');
-  if (zu.length) {
-    const n = HEROES[zu[0]];
-    const vorher = Math.max(0, ...HELD_IDS.map(id => HEROES[id].need).filter(v => v <= SAVE.pokale));
-    const k = (SAVE.pokale - vorher) / (n.need - vorher);
-    weg.innerHTML = 'Nächster Kämpfer: 🔒 <b>' + n.name + '</b> bei ' + n.need + ' 🏆<div class="balken"><i style="width:' + Math.round(k * 100) + '%"></i></div>';
-  } else weg.innerHTML = '🎉 Du hast <b>alle ' + HELD_IDS.length + ' Kämpfer</b> freigeschaltet!';
+  // Pokal-Weg: nächste Belohnung
+  const weg = document.getElementById('weg'), offen = offeneBelohnungen();
+  weg.classList.toggle('gift', offen.length > 0);
+  if (offen.length) weg.innerHTML = '🎁 <b>' + offen.length + (offen.length === 1 ? ' Belohnung' : ' Belohnungen') + '</b> abholen! (hier klicken)';
+  else {
+    const n = WEG.find(w => w.p > SAVE.pokale);
+    if (n) {
+      const k = (SAVE.pokale - (n.p - 10)) / 10;
+      weg.innerHTML = 'Nächste Belohnung: <b>💠 ' + n.credits + '</b> bei ' + n.p + ' 🏆<div class="balken"><i style="width:' + Math.round(clamp(k, 0, 1) * 100) + '%"></i></div>';
+    } else weg.innerHTML = '🎉 Du hast den ganzen Pokal-Weg geschafft!';
+  }
+  // Liste im Pokal-Weg-Schirm
+  const liste = document.getElementById('wegListe'); liste.innerHTML = '';
+  let ersteOffen = null;
+  for (const w of WEG) {
+    const fertig = SAVE.abgeholt.includes(w.p), kannAbholen = !fertig && w.p <= SAVE.pokale;
+    const z = document.createElement('div');
+    z.className = 'stufe' + (fertig ? ' fertig' : '') + (kannAbholen ? ' offen' : '') + (w.gross ? ' gross' : '');
+    z.innerHTML = '<span class="p">🏆 ' + w.p + '</span><span class="b">' + (w.gross ? '🎁 ' : '') + '💠 ' + w.credits + '</span>';
+    if (fertig) z.insertAdjacentHTML('beforeend', '<span>✔</span>');
+    else if (kannAbholen) { const btn = document.createElement('button'); btn.textContent = 'Abholen!'; btn.onclick = () => abholen(w); z.appendChild(btn); if (!ersteOffen) ersteOffen = z; }
+    else { z.insertAdjacentHTML('beforeend', '<span>🔒</span>'); if (!ersteOffen) ersteOffen = z; }
+    liste.appendChild(z);
+  }
+  if (ersteOffen && document.getElementById('wegSchirm').style.display !== 'none') liste.scrollTop = Math.max(0, ersteOffen.offsetTop - liste.offsetTop - 60);
 
   // Kämpfer-Karten
   const box = document.getElementById('helden'); box.innerHTML = '';
   for (const id of HELD_IDS) {
-    const hd = HEROES[id], gesperrt = hd.need > SAVE.pokale;
+    const hd = HEROES[id], gesperrt = !SAVE.helden.includes(id);
     const d = document.createElement('div');
     d.className = 'karte' + (SAVE.held === id ? ' aktiv' : '') + (gesperrt ? ' zu' : '');
     const cvs = document.createElement('canvas'); cvs.width = 90; cvs.height = 90;
     const cc = cvs.getContext('2d'); hd.draw(cc, 45, 52, 24, Math.PI / 2, 0);
     d.appendChild(cvs);
-    d.insertAdjacentHTML('beforeend', '<b>' + hd.name + '</b><small>' + (gesperrt ? '🔒 Ab ' + hd.need + ' 🏆' : hd.titel + '<br>' + hd.desc) + '</small>' +
-      wertBalken('❤️ Leben', hd.hp / 5400) + wertBalken('👟 Tempo', (hd.speed - 120) / 80) + wertBalken('🎯 Reichw.', hd.range / 540));
-    d.onclick = () => { if (gesperrt) return; SAVE.held = id; speichern(); baueMenu(); snd(700, 0.08, 'square', 0.05, 1000); };
+    d.insertAdjacentHTML('beforeend', '<b>' + hd.name + '</b><small>' + hd.titel + '<br>' + hd.desc + '</small>' +
+      wertBalken('❤️ Leben', hd.hp / 5400) + wertBalken('👟 Tempo', (hd.speed - 120) / 80) + wertBalken('🎯 Reichw.', hd.range / 540) +
+      (gesperrt ? '<button class="kaufen' + (SAVE.credits < hd.preis ? ' arm' : '') + '">💠 ' + hd.preis + ' kaufen</button>' : ''));
+    d.onclick = () => { if (gesperrt) { kaufen(id); return; } SAVE.held = id; speichern(); baueMenu(); snd(700, 0.08, 'square', 0.05, 1000); };
     box.appendChild(d);
   }
   document.querySelectorAll('.modus').forEach(m => {
@@ -1835,6 +1913,8 @@ document.getElementById('btnHelden').onclick = () => zeigeSchirm('heldenSchirm')
 document.getElementById('vorschau').onclick = () => zeigeSchirm('heldenSchirm');
 document.getElementById('heldenFertig').onclick = () => zeigeSchirm('start');
 document.getElementById('btnModus').onclick = () => zeigeSchirm('modusSchirm');
+document.getElementById('weg').onclick = () => { zeigeSchirm('wegSchirm'); baueMenu(); };
+document.getElementById('wegZurueck').onclick = () => { zeigeSchirm('start'); baueMenu(); };
 document.getElementById('btnStufe').onclick = () => {
   const reihe = Object.keys(STUFEN);
   SAVE.stufe = reihe[(reihe.indexOf(SAVE.stufe) + 1) % reihe.length]; speichern(); baueMenu();
