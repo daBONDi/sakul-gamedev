@@ -41,6 +41,8 @@
   #aufgabenListe{display:flex;flex-direction:column;gap:.6rem;align-items:center}
   .passKopf{background:#2b2160;border:3px solid #ffd23f;border-radius:14px;padding:.5rem 1rem;width:min(420px,92vw);box-sizing:border-box;text-align:center;font-size:1.1rem}
   #passListe{display:flex;flex-direction:column;gap:.4rem;width:min(420px,92vw);max-height:52vh;overflow-y:auto;padding:.3rem;margin-top:.5rem}
+  #dropCanvas{width:300px;height:300px;cursor:pointer;touch-action:manipulation}
+  .dropText{font-size:1.5rem;font-weight:bold;min-height:2.2em;text-align:center;text-shadow:0 3px 0 #000}
   .passReihe{display:grid;grid-template-columns:44px 1fr 1fr;gap:.35rem;align-items:stretch}
   .passReihe.titel{font-weight:bold;color:#cfc6ff;text-align:center;font-size:.85rem;position:sticky;top:0;background:#2a1d66;z-index:1;padding:.2rem 0;border-radius:8px}
   .passReihe .p{display:flex;align-items:center;justify-content:center;font-weight:bold;background:#4b3c9a;border-radius:10px}
@@ -116,6 +118,7 @@
   <div class="reihe">
     <button class="los klein" id="btnAufgaben">📋 Aufgaben</button>
     <button class="los klein" id="btnPass">🎟️ Pass</button>
+    <button class="los klein" id="btnDrops">🌟 Glücks-Sterne</button>
   </div>
   <div class="reihe">
     <button class="los klein" id="btnHelden">🦸 Kämpfer</button>
@@ -133,6 +136,19 @@
   <div class="geld"><span>💠 <span id="credits2">0</span></span><span>🪙 <span id="muenzen2">0</span></span><span>🔋 <span id="pp2">0</span></span><span>💚 <span id="smaragde2">0</span></span></div>
   <div class="reihe" id="helden"></div>
   <button class="los" id="heldenFertig">✔ Fertig</button>
+</div>
+
+<!-- ===== GLÜCKS-STERNE ===== -->
+<div id="dropSchirm" class="schirm" style="display:none">
+  <h2>🌟 Glücks-Sterne</h2>
+  <div class="pokale">Du hast <b id="dropZahl">0</b> 🌟</div>
+  <canvas id="dropCanvas" title="Tippen!"></canvas>
+  <div id="dropText" class="dropText"></div>
+  <div class="reihe">
+    <button class="los klein" id="dropZurueck">⬅ Zurück</button>
+  </div>
+  <div class="hilfe">🌟 bekommst du für jeden Sieg und jede Aufgabe. Tippe auf den Stern – vielleicht wird er seltener!<br>
+    <span style="color:#7dd0ff">Selten</span> · <span style="color:#5fe08a">Super selten</span> · <span style="color:#c46bff">Episch</span> · <span style="color:#ff4f6a">Mythisch</span> · <span style="color:#ffd23f">Legendär</span></div>
 </div>
 
 <!-- ===== AUFGABEN ===== -->
@@ -190,6 +206,7 @@
     ❤️ Wer 3 Sekunden nicht kämpft, heilt sich.<br>
     🏆 Gewinne Pokale! Auf dem Pokal-Weg gibt es dafür 💠 Credits.<br>
     💠 Mit Credits kaufst du neue Kämpfer. Jedes Spiel gibt auch ein paar Credits.<br>
+    🌟 Glücks-Sterne gibt es für Siege und Aufgaben – tippe sie an und lass dich überraschen!<br>
     💚 Smaragde gibt es für Aufgaben (+2) und im Pass. Für 20 💚 kaufst du den Smaragd-Pass mit Extra-Belohnungen!<br>
     📋 Aufgaben geben 🎟️ Pass-Punkte. Im Pass gibt es Belohnungen und sogar Gratis-Kämpfer!<br>
     🪙 Münzen + 🔋 Power-Punkte machen deine Kämpfer stärker (bis Stufe 9)! Jede Stufe: +7 % Leben und Schaden.<br><br>
@@ -241,6 +258,7 @@ if (SAVE.credits == null) SAVE.credits = 0;
 if (SAVE.muenzen == null) SAVE.muenzen = 0;
 if (SAVE.pp == null) SAVE.pp = 0;
 if (SAVE.smaragde == null) SAVE.smaragde = 10;   // Start-Geschenk: 10 Smaragde
+if (SAVE.drops == null) SAVE.drops = 3;           // Start-Geschenk: 3 Glücks-Sterne
 if (!SAVE.level) SAVE.level = {};
 // ---------- AUFGABEN ----------
 const AUFGABEN_ARTEN = {
@@ -1900,7 +1918,9 @@ function finish(ergebnis) {
   G.creditsPlus = G.mode !== 'sd' ? { sieg: 10, unentschieden: 4, niederlage: 2 }[ergebnis] : [10, 7, 5, 3, 2, 2][ergebnis - 1];
   G.muenzenPlus = G.mode !== 'sd' ? { sieg: 20, unentschieden: 10, niederlage: 6 }[ergebnis] : [20, 15, 10, 8, 6, 5][ergebnis - 1];
   G.ppPlus = G.mode !== 'sd' ? { sieg: 15, unentschieden: 8, niederlage: 5 }[ergebnis] : [15, 12, 8, 6, 5, 4][ergebnis - 1];
-  SAVE.credits += G.creditsPlus; SAVE.muenzen += G.muenzenPlus; SAVE.pp += G.ppPlus; speichern();
+  SAVE.credits += G.creditsPlus; SAVE.muenzen += G.muenzenPlus; SAVE.pp += G.ppPlus;
+  G.dropPlus = (G.mode !== 'sd' ? ergebnis === 'sieg' : ergebnis <= 2) ? 1 : 0;   // Sieg = 1 Glücks-Stern
+  SAVE.drops += G.dropPlus; speichern();
   G.neu = offeneBelohnungen().length;
   // Aufgaben auswerten
   const gewonnen = ergebnis === 'sieg' || ergebnis === 1 || ergebnis === 2, st = G.stats;
@@ -1923,7 +1943,7 @@ function zeigeEnde() {
   G.endShown = true;
   document.getElementById('endeTitel').textContent = G.titel;
   document.getElementById('endeText').textContent = G.ergebnisText + '   🏆 ' + (G.delta >= 0 ? '+' : '') + G.delta + ' Pokale (jetzt ' + SAVE.pokale + ')';
-  document.getElementById('endeNeu').textContent = '+' + G.creditsPlus + ' 💠   +' + G.muenzenPlus + ' 🪙   +' + G.ppPlus + ' 🔋' + '   +' + G.passPlus + ' 🎟️' +
+  document.getElementById('endeNeu').textContent = '+' + G.creditsPlus + ' 💠   +' + G.muenzenPlus + ' 🪙   +' + G.ppPlus + ' 🔋' + '   +' + G.passPlus + ' 🎟️' + (G.dropPlus ? '   +1 🌟' : '') +
     (G.aufgabenFertig ? '\n📋 ' + G.aufgabenFertig + (G.aufgabenFertig === 1 ? ' Aufgabe' : ' Aufgaben') + ' geschafft!' : '') +
     (G.neu ? '\n🎁 Belohnung auf dem Pokal-Weg wartet!' : '');
   document.getElementById('endeNeu').style.whiteSpace = 'pre-line';
@@ -2328,7 +2348,7 @@ let last = performance.now();
 function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (G && !G.endShown) { update(dt); render(now / 1000); }
-  if (!G) zeichneVorschau(now / 1000);
+  if (!G) { zeichneVorschau(now / 1000); zeichneDrop(now / 1000); }
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
@@ -2337,7 +2357,120 @@ requestAnimationFrame(loop);
 //  MENÜ
 // =====================================================================
 const MODI = { gem: '💎 Kristall-Jagd', sd: '☠️ Letzter Überlebender', ball: '⚽ Krawall-Ball', kopf: '⭐ Kopfgeld', tresor: '🔐 Tresor-Knacker' };
-const SCHIRME = ['start', 'heldenSchirm', 'modusSchirm', 'hilfeSchirm', 'wegSchirm', 'aufgabenSchirm', 'passSchirm'];
+const SCHIRME = ['start', 'heldenSchirm', 'modusSchirm', 'hilfeSchirm', 'wegSchirm', 'aufgabenSchirm', 'passSchirm', 'dropSchirm'];
+
+// =====================================================================
+//  GLÜCKS-STERNE  (antippen → wird vielleicht seltener → Belohnung!)
+// =====================================================================
+const SELTENHEIT = [
+  { name: 'Selten',       col: '#7dd0ff', chance: 50 },
+  { name: 'Super selten', col: '#5fe08a', chance: 28 },
+  { name: 'Episch',       col: '#c46bff', chance: 15 },
+  { name: 'Mythisch',     col: '#ff4f6a', chance: 5 },
+  { name: 'Legendär',     col: '#ffd23f', chance: 2 },
+];
+// Was in welchem Stern stecken kann: [Art, Menge]
+const DROP_INHALT = [
+  [['muenzen', 50], ['pp', 25], ['credits', 20]],
+  [['muenzen', 120], ['pp', 60], ['credits', 50], ['passxp', 100]],
+  [['muenzen', 300], ['pp', 150], ['credits', 120], ['smaragde', 5]],
+  [['muenzen', 700], ['credits', 300], ['smaragde', 10], ['held', 400]],
+  [['held', 99999]],
+];
+let DROP = null;     // der Stern, der gerade geöffnet wird
+function seltenheitWuerfeln() {
+  let w = Math.random() * 100;
+  for (let i = 0; i < SELTENHEIT.length; i++) { w -= SELTENHEIT[i].chance; if (w < 0) return i; }
+  return 0;
+}
+function dropTippen() {
+  if (!DROP || DROP.fertig) {
+    if (SAVE.drops <= 0) { toast('Keine 🌟 mehr – gewinne Spiele oder mach Aufgaben!'); return; }
+    SAVE.drops--; SAVE.dropAktiv = seltenheitWuerfeln(); speichern();
+    DROP = { stufe: 0, ziel: SAVE.dropAktiv, fertig: false, wackel: 0, funken: [] };
+    dropTextSetzen(); baueMenu(); snd(400, 0.1, 'sine', 0.06, 600); return;
+  }
+  DROP.wackel = 0.35;
+  if (DROP.stufe < DROP.ziel) {
+    DROP.stufe++;
+    funkenSpruehen(SELTENHEIT[DROP.stufe].col, 30);
+    snd(400 + DROP.stufe * 220, 0.2, 'square', 0.07, 800 + DROP.stufe * 300);
+    dropTextSetzen(); return;
+  }
+  // Öffnen!
+  const b = dropBelohnung(DROP.ziel);
+  DROP.fertig = true; DROP.belohnung = b; SAVE.dropAktiv = null; speichern(); baueMenu();
+  funkenSpruehen(SELTENHEIT[DROP.ziel].col, 70);
+  [523, 659, 784, 1046, 1318].slice(0, 2 + DROP.ziel).forEach((f, k) => setTimeout(() => snd(f, 0.15, 'square', 0.06), k * 90));
+  dropTextSetzen();
+}
+function dropBelohnung(selt) {
+  let [art, menge] = pick(DROP_INHALT[selt]);
+  if (art === 'held') {
+    // Kämpfer, den du noch nicht hast (Mythisch nur günstige, Legendär alle außer Pass-Kämpfer)
+    const zu = HELD_IDS.filter(id => !SAVE.helden.includes(id) && !HEROES[id].nurPass && HEROES[id].preis <= menge);
+    if (zu.length) { const id = pick(zu); SAVE.helden.push(id); return '🦸 ' + HEROES[id].name + ' gehört jetzt dir!'; }
+    [art, menge] = selt >= 4 ? ['credits', 1000] : ['credits', 300];
+  }
+  if (art === 'passxp') { SAVE.pass.xp += menge; return '+' + menge + ' 🎟️ Pass-Punkte'; }
+  SAVE[art] += menge;
+  return '+' + menge + ' ' + GELD[art];
+}
+function dropTextSetzen() {
+  const el = document.getElementById('dropText');
+  if (!DROP) { el.innerHTML = SAVE.drops > 0 ? 'Tippe auf den Stern! 👆' : 'Keine 🌟 da'; el.style.color = '#fff'; return; }
+  const r = SELTENHEIT[DROP.fertig ? DROP.ziel : DROP.stufe];
+  el.style.color = r.col;
+  el.innerHTML = DROP.fertig ? r.name + '!<br><span style="color:#fff">' + DROP.belohnung + '</span>' : r.name + '<br><small style="color:#fff">Tippen!</small>';
+}
+function funkenSpruehen(col, n) {
+  for (let i = 0; i < n; i++) { const k = rand(0, 6.28), v = rand(80, 320); DROP.funken.push({ x: 150, y: 150, vx: Math.cos(k) * v, vy: Math.sin(k) * v, t: 0, col }); }
+}
+// Stern zeichnen (Spitzen, Glanz, wackelt beim Tippen)
+const dcv = document.getElementById('dropCanvas'), dctx = dcv.getContext('2d');
+dcv.width = 600; dcv.height = 600;
+let dropLetzt = 0;
+function zeichneDrop(t) {
+  if (document.getElementById('dropSchirm').style.display === 'none') return;
+  const c = dctx, dt = Math.min(0.05, t - dropLetzt); dropLetzt = t;
+  c.setTransform(2, 0, 0, 2, 0, 0); c.clearRect(0, 0, 300, 300);
+  const kein = !DROP && SAVE.drops <= 0;
+  const r = SELTENHEIT[DROP ? (DROP.fertig ? DROP.ziel : DROP.stufe) : 0];
+  // Lichtstrahlen
+  c.save(); c.translate(150, 150); c.rotate(t * 0.4);
+  for (let i = 0; i < 14; i++) { c.fillStyle = i % 2 ? r.col + '33' : 'rgba(255,255,255,.05)'; c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, 150, i / 14 * 6.283, (i + 1) / 14 * 6.283); c.closePath(); c.fill(); }
+  c.restore();
+  if (DROP && DROP.wackel > 0) DROP.wackel -= dt;
+  const w = DROP && DROP.wackel > 0 ? Math.sin(DROP.wackel * 60) * 0.18 : Math.sin(t * 2) * 0.05;
+  const gr = DROP && DROP.fertig ? 1.15 : 1 + Math.sin(t * 4) * 0.04;
+  c.save(); c.translate(150, 150); c.rotate(w); c.scale(gr, gr);
+  if (kein) c.globalAlpha = 0.3;
+  // Leuchten
+  const g = c.createRadialGradient(0, 0, 10, 0, 0, 120); g.addColorStop(0, r.col + 'aa'); g.addColorStop(1, r.col + '00');
+  c.fillStyle = g; c.beginPath(); c.arc(0, 0, 120, 0, 7); c.fill();
+  // Stern mit 5 Spitzen
+  c.fillStyle = r.col; c.strokeStyle = '#fff'; c.lineWidth = 5; c.lineJoin = 'round';
+  c.beginPath();
+  for (let i = 0; i < 10; i++) { const k = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? 38 : 85; c.lineTo(Math.cos(k) * rr, Math.sin(k) * rr); }
+  c.closePath(); c.fill(); c.stroke();
+  // Glanz + Gesicht
+  c.fillStyle = 'rgba(255,255,255,.45)'; c.beginPath(); c.ellipse(-18, -22, 14, 8, -0.6, 0, 7); c.fill();
+  c.fillStyle = '#1a1a2a'; c.beginPath(); c.ellipse(-13, 2, 5, 8, 0, 0, 7); c.ellipse(13, 2, 5, 8, 0, 0, 7); c.fill();
+  c.strokeStyle = '#1a1a2a'; c.lineWidth = 3; c.beginPath(); c.arc(0, 14, 9, 0.2, Math.PI - 0.2); c.stroke();
+  if (DROP && DROP.fertig) { c.font = 'bold 26px system-ui'; c.textAlign = 'center'; c.fillStyle = '#fff'; c.fillText('✨', 0, -95); }
+  c.restore();
+  // Funken
+  if (DROP) for (let i = DROP.funken.length - 1; i >= 0; i--) {
+    const f = DROP.funken[i]; f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vx *= 0.95; f.vy *= 0.95;
+    c.globalAlpha = Math.max(0, 1 - f.t); c.fillStyle = f.col; c.beginPath(); c.arc(f.x, f.y, 5, 0, 7); c.fill();
+    if (f.t > 1) DROP.funken.splice(i, 1);
+  }
+  c.globalAlpha = 1;
+  // Zahl
+  c.font = 'bold 20px system-ui'; c.textAlign = 'center'; c.fillStyle = '#fff';
+  if (DROP && DROP.fertig && SAVE.drops > 0) c.fillText('Nochmal tippen = nächster Stern', 150, 290);
+}
+dcv.onclick = dropTippen;
 let toastT = null;
 function toast(txt) {
   const t = document.getElementById('toast'); t.textContent = txt; t.style.display = 'block';
@@ -2373,8 +2506,8 @@ function levelKnopfText(id) {
 function aufgabeAbholen(i) {
   const a = SAVE.aufgaben[i]; if (!a || a.stand < a.ziel) return;
   const vorher = passStufe();
-  SAVE.pass.xp += a.xp; SAVE.smaragde += 2; SAVE.aufgaben[i] = neueAufgabe(); speichern(); baueMenu();
-  toast('📋 +' + a.xp + ' 🎟️  +2 💚!' + (passStufe() > vorher ? '  🎟️ Neue Pass-Stufe!' : ''));
+  SAVE.pass.xp += a.xp; SAVE.smaragde += 2; SAVE.drops++; SAVE.aufgaben[i] = neueAufgabe(); speichern(); baueMenu();
+  toast('📋 +' + a.xp + ' 🎟️  +2 💚  +1 🌟!' + (passStufe() > vorher ? '  🎟️ Neue Pass-Stufe!' : ''));
   [659, 880, 1175].forEach((f, k) => setTimeout(() => snd(f, 0.12, 'sine', 0.07), k * 90));
 }
 function aufgabeTauschen(i) {
@@ -2432,6 +2565,9 @@ function neueSaison() {
   SAVE.pass = { xp: Math.max(0, SAVE.pass.xp - PASS_XP * PASS_STUFEN), abgeholt: [], gold: [], premium: false, saison: SAVE.pass.saison + 1 }; speichern(); baueMenu();
 }
 function baueAufgabenUndPass() {
+  const bD = document.getElementById('btnDrops');
+  bD.textContent = '🌟 Glücks-Sterne' + (SAVE.drops ? ' (' + SAVE.drops + ')' : ''); bD.classList.toggle('neu', SAVE.drops > 0);
+  document.getElementById('dropZahl').textContent = SAVE.drops;
   // Knöpfe in der Lobby leuchten, wenn es was abzuholen gibt
   const nA = fertigeAufgaben().length, nP = offenePass().length;
   const bA = document.getElementById('btnAufgaben'), bP = document.getElementById('btnPass');
@@ -2443,7 +2579,7 @@ function baueAufgabenUndPass() {
     const fertig = a.stand >= a.ziel, d = document.createElement('div');
     d.className = 'aufgabe' + (fertig ? ' fertig' : '');
     const zahl = v => v.toLocaleString('de-DE');
-    d.innerHTML = '<div class="kopf"><span>' + AUFGABEN_ARTEN[a.typ].text(a) + '</span><span class="xp">+' + a.xp + ' 🎟️ +2 💚</span></div>' +
+    d.innerHTML = '<div class="kopf"><span>' + AUFGABEN_ARTEN[a.typ].text(a) + '</span><span class="xp">+' + a.xp + ' 🎟️ +2 💚 +1 🌟</span></div>' +
       '<div class="unten"><div class="balken"><i style="width:' + Math.round(a.stand / a.ziel * 100) + '%"></i></div><span>' + zahl(a.stand) + ' / ' + zahl(a.ziel) + '</span></div>';
     const btn = document.createElement('button');
     if (fertig) { btn.className = 'hol'; btn.textContent = 'Abholen!'; btn.onclick = () => aufgabeAbholen(i); }
@@ -2629,6 +2765,13 @@ document.getElementById('btnCode').onclick = () => {
   if (c && !cheatPruefen(c)) toast('❌ Diesen Code gibt es nicht.');
 };
 const oeffne = id => () => { zeigeSchirm(id); baueMenu(); };
+document.getElementById('btnDrops').onclick = () => {
+  // Ein angefangener Stern (z. B. nach Neuladen) wird weiter geöffnet
+  if (SAVE.dropAktiv != null && (!DROP || DROP.fertig)) DROP = { stufe: 0, ziel: SAVE.dropAktiv, fertig: false, wackel: 0, funken: [] };
+  else if (DROP && DROP.fertig) DROP = null;
+  zeigeSchirm('dropSchirm'); baueMenu(); dropTextSetzen();
+};
+document.getElementById('dropZurueck').onclick = oeffne('start');
 document.getElementById('btnAufgaben').onclick = oeffne('aufgabenSchirm');
 document.getElementById('btnPass').onclick = oeffne('passSchirm');
 document.getElementById('aufgabenZumPass').onclick = oeffne('passSchirm');
