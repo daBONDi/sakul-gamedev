@@ -989,6 +989,54 @@ const HEROES = {
     },
   },
 
+  nebli: {
+    name: 'Nebli', titel: 'Nebel-Gespenst', preis: 750, color: '#b8a8ff',
+    desc: 'Gruselige Umarmung aus der Nähe – geht durch Wände, in der Mitte doppelter Schaden! Super: Spuk-Modus – schwebt durch Wände!',
+    hp: 4300, speed: 178, reload: 1.15, range: 165, aiRange: 140, superRange: 650, zielBreite: 0.65, superFrei: true, durchWand: true,
+    attack(b, a) {
+      const R = 165;
+      for (const o of G.brawlers) {
+        if (!o.alive || o.team === b.team || o.z > 20) continue;
+        const d = dist(b, o); if (d > R + o.r) continue;
+        let w = Math.atan2(o.y - b.y, o.x - b.x) - a; w = Math.atan2(Math.sin(w), Math.cos(w));
+        if (Math.abs(w) > 0.65 && d > b.r + o.r + 5) continue;
+        const mitte = Math.abs(w) < 0.22 && d > 55;          // genau in der Mitte = doppelter Schaden
+        damage(o, (mitte ? 1300 : 650) * b.dmgMul, b);
+        b.superC = Math.min(1, b.superC + 0.12);
+        if (mitte) addText(o.x, o.y - 48, 'BUH!', '#d8ccff', 16);
+      }
+      for (const tu of G.tuerme.concat(G.tresore)) if (tu.team !== b.team && dist(b, tu) < R + tu.r) tu.hp -= 650 * b.dmgMul;
+      G.parts.push({ bogen: true, x: b.x, y: b.y, ang: a, rad: R, t: 0, max: 0.28, vx: 0, vy: 0, col: '#d8ccff' });
+      sndNah(b.x, b.y, 220, 0.25, 'sine', 0.07, 90);
+    },
+    // Super: 4 Sekunden Spuk-Modus – durchsichtig, schneller und schwebt durch Wände
+    superAtk(b) {
+      b.geistT = 4;
+      for (let i = 0; i < 20; i++) G.parts.push({ x: b.x, y: b.y, vx: rand(-120, 120), vy: rand(-120, 120), t: 0, max: .7, col: '#d8ccff', size: rand(6, 12) });
+      sndNah(b.x, b.y, 500, 0.6, 'sine', 0.08, 150);
+    },
+    aiSuper(b, t, d) { return t && d < 650 && d > 180; },
+    draw(c, x, y, r, a, t) {
+      // Laterne
+      const ex = Math.cos(a), ey = Math.sin(a);
+      const lx = x + ex * r * 1.1 - ey * r * 0.6, ly = y + ey * r * 1.1 + ex * r * 0.6;
+      const g = c.createRadialGradient(lx, ly, 1, lx, ly, 16); g.addColorStop(0, 'rgba(160,255,200,.8)'); g.addColorStop(1, 'rgba(160,255,200,0)');
+      c.fillStyle = g; circ(c, lx, ly, 16);
+      c.fillStyle = '#3a3050'; c.fillRect(lx - 4, ly - 6, 8, 11); c.fillStyle = '#a0ffc8'; c.fillRect(lx - 2.5, ly - 4, 5, 7);
+      // Gespenster-Körper: runder Kopf, wellige Unterkante
+      c.fillStyle = this.color; c.strokeStyle = 'rgba(40,20,80,.6)'; c.lineWidth = 3;
+      c.beginPath(); c.arc(x, y - r * 0.15, r, Math.PI, 0);
+      c.lineTo(x + r, y + r * 0.75);
+      for (let i = 0; i < 4; i++) { const sx = x + r - (i + 0.5) * r / 2, wob = Math.sin(t * 6 + i) * 3; c.quadraticCurveTo(sx, y + r * 1.15 + wob, x + r - (i + 1) * r / 2, y + r * 0.75); }
+      c.closePath(); c.fill(); c.stroke();
+      // Nebel-Schwaden
+      c.fillStyle = 'rgba(255,255,255,.35)'; circ(c, x - r * 0.4, y - r * 0.55, r * 0.25);
+      // große dunkle Augen + Mund
+      c.fillStyle = '#2a1a4a';
+      for (const s of [-1, 1]) { c.beginPath(); c.ellipse(x + s * r * 0.33 + ex * r * 0.15, y - r * 0.2 + ey * r * 0.1, r * 0.16, r * 0.24, 0, 0, 7); c.fill(); }
+      c.beginPath(); c.ellipse(x + ex * r * 0.15, y + r * 0.3 + ey * r * 0.1, r * 0.14, r * 0.1 + Math.abs(Math.sin(t * 3)) * r * 0.06, 0, 0, 7); c.fill();
+    },
+  },
   fiete: {
     name: 'Fiete', titel: 'Angel-Otter', preis: 800, color: '#8a5a3a',
     desc: 'Nah: Flossen-Hieb. Weit: Angel auswerfen und hinziehen! Treffer fangen 🐟. Super: Tauch-Angriff – je mehr Fische, desto stärker!',
@@ -1224,7 +1272,7 @@ function tor(team) {
   else snd(200, 0.4, 'triangle', 0.08, 100);
   if (G.tore[team] >= 2) { finish(team === 'blau' ? 'sieg' : 'niederlage'); return; }
   // Anstoß: alle zurück an den Start
-  for (const b of G.brawlers) Object.assign(b, { alive: true, hp: b.maxHp, x: b.spawnX, y: b.spawnY, ammo: 3, revealT: 0, slowT: 0, tarnT: 0, dash: null, jump: null, z: 0, stunT: 0, pumpT: 0, schildT: 0, r: 21 });
+  for (const b of G.brawlers) Object.assign(b, { alive: true, hp: b.maxHp, x: b.spawnX, y: b.spawnY, ammo: 3, revealT: 0, slowT: 0, tarnT: 0, dash: null, jump: null, z: 0, stunT: 0, pumpT: 0, schildT: 0, geistT: 0, r: 21 });
   G.bullets = []; G.lobs = []; G.areas = []; G.tuerme = []; G.minen = [];
   Object.assign(G.ball, { x: 12.5 * T, y: 16.5 * T, vx: 0, vy: 0, traeger: null, cd: null, cdT: 0 });
   G.startT = 3;
@@ -1295,7 +1343,7 @@ function heal(b, amt) {
 function kill(t, src) {
   const killer = src && src.owner ? src.owner : src;
   if (killer === G.player && t !== G.player) G.stats.kills++;
-  t.alive = false; t.hp = 0; t.jump = null; t.dash = null; t.tarnT = 0; t.stunT = 0; t.pumpT = 0; t.schildT = 0; t.fische = 0; t.r = 21; t.z = 0;
+  t.alive = false; t.hp = 0; t.jump = null; t.dash = null; t.tarnT = 0; t.stunT = 0; t.pumpT = 0; t.schildT = 0; t.fische = 0; t.geistT = 0; t.r = 21; t.z = 0;
   for (let i = 0; i < 26; i++) { const k = rand(0, 6.28), v = rand(80, 300); G.parts.push({ x: t.x, y: t.y, vx: Math.cos(k) * v, vy: Math.sin(k) * v, t: 0, max: rand(.4, .8), col: t.hero.color, size: rand(4, 10) }); }
   G.feed.push({ txt: (src ? src.name : 'Giftwolke') + '  ➜  ' + t.name, t: 4, gut: src === G.player || (src && src.team === G.player.team), schlecht: t === G.player || t.team === G.player.team });
   sndNah(t.x, t.y, 300, 0.4, 'triangle', 0.1, 60);
@@ -1411,11 +1459,16 @@ function teamSieht(viewer, t) {
 // =====================================================================
 function moveBrawler(b, mx, my, dt) {
   if (b.jump || b.dash || !b.alive || b.stunT > 0) return;
-  const sp = b.hero.speed * (b.slowT > 0 ? 0.55 : 1) * (b.tarnT > 0 ? 1.3 : 1) * (b.pumpT > 0 ? 1.15 : 1);
+  const sp = b.hero.speed * (b.slowT > 0 ? 0.55 : 1) * (b.tarnT > 0 ? 1.3 : 1) * (b.pumpT > 0 ? 1.15 : 1) * (b.geistT > 0 ? 1.4 : 1);
   const ox = b.x, oy = b.y;
   const balltraeger = G.ball && G.ball.traeger === b ? 0.9 : 1;
-  b.x += mx * sp * balltraeger * dt; resolve(b);
-  b.y += my * sp * balltraeger * dt; resolve(b);
+  if (b.geistT > 0) {       // Gespenst schwebt durch Wände (bleibt aber in der Arena)
+    b.x = clamp(b.x + mx * sp * balltraeger * dt, b.r, W * T - b.r);
+    b.y = clamp(b.y + my * sp * balltraeger * dt, b.r, H * T - b.r);
+  } else {
+    b.x += mx * sp * balltraeger * dt; resolve(b);
+    b.y += my * sp * balltraeger * dt; resolve(b);
+  }
   for (const s of G.tresore) { const dx = b.x - s.x, dy = b.y - s.y, L = Math.hypot(dx, dy), m = s.r + b.r; if (L < m && L > 0.01) { b.x = s.x + dx / L * m; b.y = s.y + dy / L * m; } }
   b.vx = (b.x - ox) / dt; b.vy = (b.y - oy) / dt;
   b.moving = Math.abs(mx) + Math.abs(my) > 0.1;
@@ -1557,7 +1610,7 @@ function botUpdate(b, dt) {
     const willSuper = h.aiSuper ? h.aiSuper(b, t, d) : d < h.superRange;
     if (!bereit) { /* noch nicht schießen */ }
     else if (b.superC >= 1 && willSuper && Math.random() < B.st.superMal * dt * 4 + (B.st.superMal >= 1 ? 1 : 0) && (h.lob || h.superFrei || !rayBlock(b.x, b.y, t.x, t.y))) useSuper(b, a + rand(-.05, .05), pd);
-    else if (d < h.aiRange && B.fireCd <= 0 && b.ammo >= 1 && (h.lob || !rayBlock(b.x, b.y, t.x, t.y))) {
+    else if (d < h.aiRange && B.fireCd <= 0 && b.ammo >= 1 && (h.lob || h.durchWand || !rayBlock(b.x, b.y, t.x, t.y))) {
       tryAttack(b, a + rand(-B.err, B.err), pd + rand(-30, 30)); B.fireCd = rand(B.st.fire[0], B.st.fire[1]);
     }
   } else {
@@ -1613,10 +1666,13 @@ function update(dt) {
   // ---- Alle Kämpfer ----
   for (const b of G.brawlers) {
     if (!b.alive) {
-      if (G.mode !== 'sd' && !G.over) { b.respawnT -= dt; if (b.respawnT <= 0) { Object.assign(b, { alive: true, hp: b.maxHp, x: b.spawnX, y: b.spawnY, ammo: 3, revealT: 0, slowT: 0, tarnT: 0, dash: null, stunT: 0, pumpT: 0, schildT: 0, r: 21 }); } }
+      if (G.mode !== 'sd' && !G.over) { b.respawnT -= dt; if (b.respawnT <= 0) { Object.assign(b, { alive: true, hp: b.maxHp, x: b.spawnX, y: b.spawnY, ammo: 3, revealT: 0, slowT: 0, tarnT: 0, dash: null, stunT: 0, pumpT: 0, schildT: 0, geistT: 0, r: 21 }); } }
       continue;
     }
     b.atkCd -= dt; b.revealT -= dt; b.slowT -= dt; b.hitFlash -= dt; b.tarnT -= dt; b.stunT = (b.stunT || 0) - dt; b.schildT = (b.schildT || 0) - dt;
+    if (b.geistT > 0) { b.geistT -= dt; if (b.geistT <= 0) befreien(b); }   // Spuk vorbei: aus der Wand raus
+    // Nebli lädt den Super schneller, wenn Gegner in der Nähe sind
+    if (b.id === 'nebli' && G.startT <= 0 && G.brawlers.some(o => o.alive && o.team !== b.team && dist(o, b) < 260)) b.superC = Math.min(1, b.superC + dt * 0.04);
     // Pumpi aufgeblasen: groß + Stachel-Schaden bei Berührung
     if (b.pumpT > 0) {
       b.pumpT -= dt; b.pumpTick -= dt;
@@ -2063,6 +2119,7 @@ function render(t) {
       const ring = G.mode !== 'sd' ? (b.team === 'blau' ? '#3fa0ff' : '#ff3f3f') : (b === p ? '#4cff6a' : '#ff3f3f');
       if (b.inBush && b.team === p.team) c.globalAlpha = 0.6;
       if (b.tarnT > 0) c.globalAlpha = 0.35;
+      if (b.geistT > 0) c.globalAlpha = 0.45 + Math.sin(t * 10) * 0.1;
       drawBrawler(c, b, t, ring);
       c.globalAlpha = 1;
     }
@@ -2174,7 +2231,12 @@ function render(t) {
   // Partikel + Zahlen
   for (const q of G.parts) {
     const k = q.t / q.max;
-    if (q.ring) { c.strokeStyle = q.col; c.globalAlpha = 1 - k; c.lineWidth = 6; c.beginPath(); c.arc(q.x, q.y, q.rad * (0.4 + k * 0.6), 0, 7); c.stroke(); }
+    if (q.bogen) {
+      c.globalAlpha = (1 - k) * 0.7; c.fillStyle = q.col;
+      c.beginPath(); c.moveTo(q.x, q.y); c.arc(q.x, q.y, q.rad * (0.6 + k * 0.4), q.ang - 0.65, q.ang + 0.65); c.closePath(); c.fill();
+      c.fillStyle = '#fff'; c.beginPath(); c.moveTo(q.x, q.y); c.arc(q.x, q.y, q.rad * (0.6 + k * 0.4), q.ang - 0.22, q.ang + 0.22); c.closePath(); c.fill();
+    }
+    else if (q.ring) { c.strokeStyle = q.col; c.globalAlpha = 1 - k; c.lineWidth = 6; c.beginPath(); c.arc(q.x, q.y, q.rad * (0.4 + k * 0.6), 0, 7); c.stroke(); }
     else { c.globalAlpha = 1 - k; c.fillStyle = q.col; circ(c, q.x, q.y, q.size * (1 - k * 0.5)); }
   }
   c.globalAlpha = 1;
