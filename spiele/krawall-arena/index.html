@@ -219,7 +219,7 @@
 <div id="hilfeSchirm" class="schirm" style="display:none">
   <h2>So geht's</h2>
   <div class="hilfe" style="font-size:1rem">
-    🎣 <b>Fiete:</b> kurz klicken = Hieb · gedrückt halten = Angel aufladen · loslassen = werfen (nur VOLL zieht er sich hin)<br><br>
+    🎣 <b>Fiete:</b> kurz klicken = Hieb · gedrückt halten = Angel aufladen · loslassen = werfen. VOLL geladen zieht er sich zu Gegnern hin – und trifft die Angel eine Wand, hüpft er drüber!<br><br>
     🎮 <b>PC:</b> WASD laufen · Maus zielen · Linksklick schießen · <b>E</b>, Leertaste oder Rechtsklick = SUPER<br><br>
     📱 <b>Handy/Tablet:</b> links ziehen = laufen · rechts ziehen + loslassen = schießen (nur tippen = automatisch zielen) · gelber Knopf = SUPER<br><br>
     🌿 Im Busch bist du unsichtbar!<br>
@@ -1085,7 +1085,7 @@ const HEROES = {
   },
   fiete: {
     name: 'Fiete', titel: 'Angel-Otter', preis: 800, color: '#8a5a3a',
-    desc: 'Tippen: Flossen-Hieb. Gedrückt halten: Angel aufladen – VOLL geladen zieht sie dich zum Gegner! Treffer fangen 🐟. Super: Tauch-Angriff!',
+    desc: 'Tippen: Flossen-Hieb. Halten: Angel aufladen – VOLL geladen zieht sie dich zum Gegner oder lässt dich über Wände hüpfen! Treffer fangen 🐟. Super: Tauch-Angriff!',
     aufladen: true, ladeZeit: 1.5,
     hp: 4200, speed: 175, reload: 1.1, range: 400, aiRange: 360, superRange: 400, shotSpeed: 950, superFrei: true,
     // ladung: 0 = nur getippt, 1 = voll aufgeladen
@@ -1100,6 +1100,8 @@ const HEROES = {
         // Nur VOLL geladen zieht sich Fiete zum Gegner hin!
         const voll = ladung >= 1;
         shoot(b, a, { speed: 950, range: 220 + 200 * ladung, dmg: 550, r: 8, color: voll ? '#7dff8a' : '#ff4040', gain: 0.15, kind: 'angel',
+          // VOLL geladen und gegen eine Wand? Dann hüpft Fiete drüber!
+          onEnd: voll ? (x, y, k) => { if (k && k.wand) wandSprung(b, x, y, Math.atan2(k.vy, k.vx)); } : undefined,
           onHit: o => {
             fischFangen(b);
             if (!voll || b.jump || !b.alive) return;
@@ -1404,6 +1406,26 @@ function tor(team) {
 
 // Mega-Bombe: Wände und Büsche im Umkreis verschwinden (nicht der Rand)
 // Fiete fängt einen Fisch (max. 10)
+// Fiete hüpft mit der Angel über eine Wand: Landeplatz hinter der Wand suchen
+function wandSprung(b, wx, wy, a) {
+  if (!b.alive || b.jump || b.dash || b.stunT > 0) return;
+  const ca = Math.cos(a), sa = Math.sin(a);
+  let lx = null, ly = null;
+  for (let w = 12; w <= 4 * T; w += 8) {      // bis zu 4 Kästchen dicke Wände
+    const px = wx + ca * w, py = wy + sa * w;
+    if (px < b.r || py < b.r || px > W * T - b.r || py > H * T - b.r) break;
+    if (!blockMove(tile(Math.floor(px / T), Math.floor(py / T)))) { lx = px + ca * (b.r + 4); ly = py + sa * (b.r + 4); break; }
+  }
+  if (lx == null) return;                      // Wand zu dick oder Rand der Arena: kein Sprung
+  const weg = Math.hypot(lx - b.x, ly - b.y);
+  b.jump = { sx: b.x, sy: b.y, tx: lx, ty: ly, t: 0, dur: 0.35 + weg / 1100 };
+  b.jump.land = () => {
+    for (let i = 0; i < 14; i++) G.parts.push({ x: b.x, y: b.y, vx: rand(-160, 160), vy: rand(-160, 160), t: 0, max: .4, col: '#bfefff', size: rand(3, 7) });
+    sndNah(b.x, b.y, 500, 0.12, 'sine', 0.06, 250);
+  };
+  addText(b.x, b.y - 50, 'HUI! 🎣', '#7dff8a', 18);
+  sndNah(b.x, b.y, 400, 0.3, 'sine', 0.07, 1400);
+}
 function fischFangen(b) {
   b.fische = Math.min(10, (b.fische || 0) + 1);
   addText(b.x, b.y - 55, '+🐟', '#7fd8ff', 18);
@@ -1885,7 +1907,7 @@ function update(dt) {
           const yBlock = blockShot(tile(Math.floor(px / T), Math.floor(s.y / T)));
           if (xBlock) s.vx = -s.vx; if (yBlock) s.vy = -s.vy; if (!xBlock && !yBlock) { s.vx = -s.vx; s.vy = -s.vy; }
           s.x = px; s.y = py; s.bounce--; s.hit.clear();
-        } else { ende = true; break; }
+        } else { ende = true; s.wand = true; break; }   // Schuss ist gegen eine Wand geflogen
       }
       for (const o of G.brawlers) {
         if (!o.alive || o.team === s.team || s.hit.has(o) || o.z > 20) continue;
@@ -1909,7 +1931,7 @@ function update(dt) {
     }
     s.left -= weg;
     if (s.left <= 0) ende = true;
-    if (ende) { if (s.onEnd) s.onEnd(s.x, s.y); G.bullets.splice(i, 1); }
+    if (ende) { if (s.onEnd) s.onEnd(s.x, s.y, s); G.bullets.splice(i, 1); }
   }
   // ---- Wurfgeschosse (fliegen über Wände) ----
   for (let i = G.lobs.length - 1; i >= 0; i--) {
