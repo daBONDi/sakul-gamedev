@@ -596,7 +596,7 @@ function makeBrawler(id, team, x, y, isBot, name) {
     hero: h, id, team, x, y, r: 21, hp: h.hp, maxHp: h.hp, ammo: 3, atkCd: 0, superC: 0, alive: true,
     isBot, name, ang: y < H * T / 2 ? Math.PI / 2 : -Math.PI / 2, lastAtk: -9, lastHurt: -9, revealT: 0,
     gems: 0, cubes: 0, dmgMul: 1, slowT: 0, respawnT: 0, spawnX: x, spawnY: y, vx: 0, vy: 0, z: 0,
-    moving: false, jump: null, hitFlash: 0, poisonT: 0, inBush: false, aimD: 300,
+    moving: false, jump: null, dash: null, tarnT: 0, hitFlash: 0, poisonT: 0, inBush: false, aimD: 300,
     bot: isBot ? { think: 0, goal: { x, y }, near: 30, fireCd: 1, err: rand(0.08, 0.2), strafe: 1, strafeT: 0, chkT: 1, lx: x, ly: y, stuckT: 0, sx: 0, sy: 0, field: null, fieldKey: '' } : null,
   };
 }
@@ -607,7 +607,7 @@ function startMatch() {
   const mode = SAVE.modus;
   MAP = spiegeln(mode === 'gem' ? KARTE_GEM : KARTE_SD); H = MAP.length; W = MAP[0].length;
   G = { mode, time: 0, brawlers: [], bullets: [], lobs: [], areas: [], gems: [], cubes: [], parts: [], texts: [], feed: [],
-        boxes: new Map(), over: false, endT: 0, startT: 2.5, cam: { x: 0, y: 0 }, shake: 0 };
+        boxes: new Map(), tuerme: [], mapV: 0, over: false, endT: 0, startT: 2.5, cam: { x: 0, y: 0 }, shake: 0 };
   const namen = BOT_NAMEN.slice().sort(() => Math.random() - 0.5);
   const freiMachen = (tx, ty) => { MAP[ty][tx] = '.'; };
   if (mode === 'gem') {
@@ -629,7 +629,7 @@ function startMatch() {
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (MAP[y][x] === 'K') G.boxes.set(x + ',' + y, 2600);
     G.zone = 0; G.zoneMax = W * T / 2 - 3.5 * T;
   }
-  document.getElementById('menu').style.display = 'none';
+  zeigeSchirm(null);
   document.getElementById('ende').style.display = 'none';
   document.getElementById('raus').style.display = 'block';
   input.mdown = false; input.mv = input.atk = input.sup = null;
@@ -641,7 +641,7 @@ function startMatch() {
 function shoot(b, ang, o) {
   const c = Math.cos(ang), s = Math.sin(ang);
   G.bullets.push({ x: b.x + c * b.r * 0.8, y: b.y + s * b.r * 0.8, vx: c * o.speed, vy: s * o.speed, speed: o.speed,
-    left: o.range, range: o.range, dmg: o.dmg * b.dmgMul, r: o.r || 7, color: o.color, owner: b, team: b.team,
+    left: o.range, range: o.range, dmg: o.dmg * b.dmgMul * (b.hinterhalt ? 1.6 : 1), slow: o.slow || 0, r: o.r || 7, color: o.color, owner: b, team: b.team,
     pierce: !!o.pierce, bounce: o.bounce || 0, gain: o.gain || 0, isSuper: !!o.isSuper, hit: new Set(), kind: o.kind || 'dot', onEnd: o.onEnd, ang });
 }
 function lob(b, tx, ty, o) {
@@ -652,6 +652,7 @@ function explode(x, y, rad, dmg, owner, gain, col) {
     damage(o, dmg * owner.dmgMul, owner);
     if (gain) owner.superC = Math.min(1, owner.superC + gain);
   }
+  for (const tu of G.tuerme) if (tu.team !== owner.team && Math.hypot(tu.x - x, tu.y - y) < rad + tu.r) tu.hp -= dmg;
   // Kisten treffen
   const r2 = Math.ceil(rad / T);
   const cx = Math.floor(x / T), cy = Math.floor(y / T);
@@ -665,20 +666,39 @@ function hitBox(tx, ty, dmg) {
   const k = tx + ',' + ty; if (!G.boxes.has(k)) return;
   const hp = G.boxes.get(k) - dmg;
   if (hp <= 0) {
-    G.boxes.delete(k); MAP[ty][tx] = '.';
+    G.boxes.delete(k); MAP[ty][tx] = '.'; G.mapV++;
     G.cubes.push({ x: (tx + .5) * T, y: (ty + .5) * T, vx: 0, vy: 0, r: 12 });
     for (let i = 0; i < 14; i++) G.parts.push({ x: (tx + .5) * T, y: (ty + .5) * T, vx: rand(-200, 200), vy: rand(-200, 200), t: 0, max: .5, col: '#b8803f', size: rand(4, 8) });
     sndNah((tx + .5) * T, (ty + .5) * T, 200, 0.2, 'square', 0.07, 90);
   } else G.boxes.set(k, hp);
 }
+// Mega-Bombe: Wände und Büsche im Umkreis verschwinden (nicht der Rand)
+function sprengen(x, y, rad) {
+  const cx = Math.floor(x / T), cy = Math.floor(y / T), r2 = Math.ceil(rad / T);
+  for (let ty = cy - r2; ty <= cy + r2; ty++) for (let tx = cx - r2; tx <= cx + r2; tx++) {
+    if (tx <= 0 || ty <= 0 || tx >= W - 1 || ty >= H - 1) continue;
+    const mx = (tx + .5) * T, my = (ty + .5) * T;
+    if (Math.hypot(mx - x, my - y) > rad) continue;
+    const ch = MAP[ty][tx];
+    if (ch === 'K') hitBox(tx, ty, 99999);
+    else if (ch === '#' || ch === '*') {
+      MAP[ty][tx] = '.';
+      const col = ch === '*' ? '#3cb84a' : G.mode === 'gem' ? '#c48650' : '#9a9aae';
+      for (let i = 0; i < 10; i++) G.parts.push({ x: mx, y: my, vx: rand(-220, 220), vy: rand(-220, 220), t: 0, max: rand(.4, .8), col, size: rand(5, 11) });
+    }
+  }
+  G.mapV++;
+}
 function tryAttack(b, a, d) {
   if (!b.alive || b.jump || b.ammo < 1 || b.atkCd > 0 || G.startT > 0 || G.over) return false;
   b.ammo -= 1; b.atkCd = 0.33; b.lastAtk = G.time; b.revealT = 0.9; b.ang = a;
+  if (b.tarnT > 0) { b.tarnT = 0; b.hinterhalt = true; }   // Angriff aus dem Versteck = extra stark
   b.hero.attack(b, a, d);
+  b.hinterhalt = false;
   return true;
 }
 function useSuper(b, a, d) {
-  if (!b.alive || b.jump || b.superC < 1 || G.startT > 0 || G.over) return false;
+  if (!b.alive || b.jump || b.dash || b.superC < 1 || G.startT > 0 || G.over) return false;
   b.superC = 0; b.lastAtk = G.time; b.revealT = 1; b.ang = a;
   b.hero.superAtk(b, a, d);
   addText(b.x, b.y - 50, 'SUPER!', '#ffd23f', 22);
@@ -700,7 +720,7 @@ function heal(b, amt) {
   addText(b.x + rand(-10, 10), b.y - b.r - 18, '+' + Math.round(amt), '#7dff8a', 15);
 }
 function kill(t, src) {
-  t.alive = false; t.hp = 0; t.jump = null; t.z = 0;
+  t.alive = false; t.hp = 0; t.jump = null; t.dash = null; t.tarnT = 0; t.z = 0;
   for (let i = 0; i < 26; i++) { const k = rand(0, 6.28), v = rand(80, 300); G.parts.push({ x: t.x, y: t.y, vx: Math.cos(k) * v, vy: Math.sin(k) * v, t: 0, max: rand(.4, .8), col: t.hero.color, size: rand(4, 10) }); }
   G.feed.push({ txt: (src ? src.name : 'Giftwolke') + '  ➜  ' + t.name, t: 4, gut: src === G.player || (src && src.team === G.player.team), schlecht: t === G.player || t.team === G.player.team });
   sndNah(t.x, t.y, 300, 0.4, 'triangle', 0.1, 60);
@@ -795,6 +815,7 @@ function playerSuper() {
 function teamSieht(viewer, t) {
   if (!t.alive) return false;
   if (t.team === viewer.team) return true;
+  if (t.tarnT > 0) { for (const o of G.brawlers) if (o.alive && o.team === viewer.team && dist(o, t) < 80) return true; return false; }
   if (!t.inBush || t.revealT > 0) return true;
   for (const o of G.brawlers) if (o.alive && o.team === viewer.team && dist(o, t) < 115) return true;
   return false;
@@ -804,8 +825,8 @@ function teamSieht(viewer, t) {
 //  BEWEGUNG
 // =====================================================================
 function moveBrawler(b, mx, my, dt) {
-  if (b.jump || !b.alive) return;
-  const sp = b.hero.speed * (b.slowT > 0 ? 0.55 : 1);
+  if (b.jump || b.dash || !b.alive) return;
+  const sp = b.hero.speed * (b.slowT > 0 ? 0.55 : 1) * (b.tarnT > 0 ? 1.3 : 1);
   const ox = b.x, oy = b.y;
   b.x += mx * sp * dt; resolve(b);
   b.y += my * sp * dt; resolve(b);
@@ -872,7 +893,7 @@ function pfadRichtung(b, gx, gy) {
   const gtx = Math.floor(gx / T), gty = Math.floor(gy / T);
   const tx = Math.floor(b.x / T), ty = Math.floor(b.y / T);
   if ((tx === gtx && ty === gty) || wegFrei(b.x, b.y, gx, gy, b.r)) return norm(gx - b.x, gy - b.y);
-  const key = gtx + ',' + gty;
+  const key = gtx + ',' + gty + ',' + G.mapV;
   if (B.fieldKey !== key) { B.field = bfs(gtx, gty); B.fieldKey = key; }
   const f = B.field; let bv = f[ty * W + tx]; if (bv < 0) bv = 1e9;
   let best = null;
@@ -916,7 +937,7 @@ function botUpdate(b, dt) {
     const a = Math.atan2(py - b.y, px - b.x), pd = Math.hypot(px - b.x, py - b.y);
     b.ang = a;
     const willSuper = h.aiSuper ? h.aiSuper(b, t, d) : d < h.superRange;
-    if (b.superC >= 1 && willSuper && (h.lob || b.id === 'lumi' || !rayBlock(b.x, b.y, t.x, t.y))) useSuper(b, a + rand(-.05, .05), pd);
+    if (b.superC >= 1 && willSuper && (h.lob || h.superFrei || !rayBlock(b.x, b.y, t.x, t.y))) useSuper(b, a + rand(-.05, .05), pd);
     else if (d < h.aiRange && B.fireCd <= 0 && b.ammo >= 1 && (h.lob || !rayBlock(b.x, b.y, t.x, t.y))) {
       tryAttack(b, a + rand(-B.err, B.err), pd + rand(-30, 30)); B.fireCd = rand(.3, .8);
     }
@@ -968,10 +989,10 @@ function update(dt) {
   // ---- Alle Kämpfer ----
   for (const b of G.brawlers) {
     if (!b.alive) {
-      if (G.mode === 'gem' && !G.over) { b.respawnT -= dt; if (b.respawnT <= 0) { Object.assign(b, { alive: true, hp: b.maxHp, x: b.spawnX, y: b.spawnY, ammo: 3, revealT: 0, slowT: 0 }); } }
+      if (G.mode === 'gem' && !G.over) { b.respawnT -= dt; if (b.respawnT <= 0) { Object.assign(b, { alive: true, hp: b.maxHp, x: b.spawnX, y: b.spawnY, ammo: 3, revealT: 0, slowT: 0, tarnT: 0, dash: null }); } }
       continue;
     }
-    b.atkCd -= dt; b.revealT -= dt; b.slowT -= dt; b.hitFlash -= dt;
+    b.atkCd -= dt; b.revealT -= dt; b.slowT -= dt; b.hitFlash -= dt; b.tarnT -= dt;
     if (b.ammo < 3) b.ammo = Math.min(3, b.ammo + dt / b.hero.reload);
     if (G.time - Math.max(b.lastAtk, b.lastHurt) > 3 && b.hp < b.maxHp) b.hp = Math.min(b.maxHp, b.hp + b.maxHp * 0.13 * dt);
     b.inBush = tile(Math.floor(b.x / T), Math.floor(b.y / T)) === '*';
@@ -979,6 +1000,17 @@ function update(dt) {
       const j = b.jump; j.t += dt; const k = Math.min(1, j.t / j.dur);
       b.x = j.sx + (j.tx - j.sx) * k; b.y = j.sy + (j.ty - j.sy) * k; b.z = Math.sin(k * Math.PI) * 70;
       if (k >= 1) { b.jump = null; b.z = 0; b.x = clamp(b.x, b.r, W * T - b.r); b.y = clamp(b.y, b.r, H * T - b.r); befreien(b); j.land(); G.shake = Math.max(G.shake, 5); }
+    }
+    // Bauch-Rutscher (Eisi)
+    if (b.dash) {
+      const d = b.dash; d.t += dt;
+      b.x += d.vx * dt; b.y += d.vy * dt; resolve(b); b.vx = d.vx; b.vy = d.vy; b.moving = true;
+      for (const o of G.brawlers) if (o.alive && o.team !== b.team && !d.hit.has(o) && dist(o, b) < o.r + b.r + 6) {
+        d.hit.add(o); damage(o, 1200 * b.dmgMul, b);
+        o.x += d.vx * 0.09; o.y += d.vy * 0.09; befreien(o); o.slowT = Math.max(o.slowT, 1.5);
+      }
+      if (Math.random() < 0.7) G.parts.push({ x: b.x + rand(-10, 10), y: b.y + rand(-10, 10), vx: 0, vy: 0, t: 0, max: .5, col: '#e8fbff', size: rand(4, 8) });
+      if (d.t >= d.dur) b.dash = null;
     }
     // Giftwolke
     if (G.mode === 'sd') {
@@ -1020,10 +1052,15 @@ function update(dt) {
         if (!o.alive || o.team === s.team || s.hit.has(o) || o.z > 20) continue;
         if (Math.hypot(o.x - s.x, o.y - s.y) < o.r + s.r) {
           s.hit.add(o); damage(o, s.dmg, s.owner);
+          if (s.slow) o.slowT = Math.max(o.slowT, s.slow);
           if (!s.isSuper) s.owner.superC = Math.min(1, s.owner.superC + s.gain);
           for (let q = 0; q < 5; q++) G.parts.push({ x: s.x, y: s.y, vx: rand(-120, 120), vy: rand(-120, 120), t: 0, max: .25, col: s.color, size: 4 });
           if (!s.pierce) { ende = true; break; }
         }
+      }
+      if (!ende) for (const tu of G.tuerme) {
+        if (tu.team === s.team || s.hit.has(tu)) continue;
+        if (Math.hypot(tu.x - s.x, tu.y - s.y) < tu.r + s.r) { s.hit.add(tu); tu.hp -= s.dmg; if (!s.pierce) { ende = true; break; } }
       }
     }
     s.left -= weg;
@@ -1038,6 +1075,11 @@ function update(dt) {
   // ---- Flächen (Honig, Feuer, Heilung) ----
   for (let i = G.areas.length - 1; i >= 0; i--) {
     const a = G.areas[i]; a.t += dt; a.tick -= dt;
+    if (a.type === 'strudel') for (const b of G.brawlers) {
+      if (!b.alive || b.team === a.team || b.jump) continue;
+      const dx = a.x - b.x, dy = a.y - b.y, L = Math.hypot(dx, dy);
+      if (L < a.rad && L > 10) { b.x += dx / L * a.pull * dt; b.y += dy / L * a.pull * dt; resolve(b); }
+    }
     for (const b of G.brawlers) if (b.alive && a.type === 'honig' && b.team !== a.team && Math.hypot(b.x - a.x, b.y - a.y) < a.rad) b.slowT = 0.3;
     if (a.tick <= 0) {
       a.tick = 0.4;
@@ -1047,6 +1089,23 @@ function update(dt) {
       }
     }
     if (a.t > a.dur) G.areas.splice(i, 1);
+  }
+  // ---- Holz-Türme (Hacki) ----
+  for (let i = G.tuerme.length - 1; i >= 0; i--) {
+    const tu = G.tuerme[i]; tu.life -= dt; tu.cd -= dt;
+    if (laeuft && tu.cd <= 0) {
+      let best = null, bd = 430;
+      for (const o of G.brawlers) if (o.alive && o.team !== tu.team && teamSieht(tu, o)) { const d = dist(tu, o); if (d < bd && !rayBlock(tu.x, tu.y, o.x, o.y)) { bd = d; best = o; } }
+      if (best) {
+        tu.cd = 0.55; tu.ang = Math.atan2(best.y - tu.y, best.x - tu.x);
+        shoot(tu, tu.ang, { speed: 700, range: 440, dmg: 260, r: 6, color: '#e0b070', isSuper: true, kind: 'holz' });
+        sndNah(tu.x, tu.y, 420, 0.05, 'square', 0.03, 200);
+      }
+    }
+    if (tu.life <= 0 || tu.hp <= 0) {
+      for (let q = 0; q < 16; q++) G.parts.push({ x: tu.x, y: tu.y, vx: rand(-180, 180), vy: rand(-180, 180), t: 0, max: .6, col: '#9a6232', size: rand(4, 9) });
+      G.tuerme.splice(i, 1);
+    }
   }
   // ---- Kristalle & Kraftwürfel rutschen ----
   for (const g of G.gems.concat(G.cubes)) { g.x += g.vx * dt; g.y += g.vy * dt; resolve(g); const f = Math.pow(0.03, dt); g.vx *= f; g.vy *= f; }
@@ -1142,6 +1201,20 @@ function drawHUDBar(c, b, freund) {
   if (b.gems > 0) { c.font = 'bold 14px system-ui'; c.fillStyle = '#e8a8ff'; c.strokeText('💎' + b.gems, x, y - 20); c.fillText('💎' + b.gems, x, y - 20); }
   if (b.cubes > 0) { c.font = 'bold 13px system-ui'; c.fillStyle = '#7dff8a'; c.strokeText('⚡' + b.cubes, x + 38, y + 7); c.fillText('⚡' + b.cubes, x + 38, y + 7); }
 }
+function drawTurm(c, tu, freund) {
+  const x = tu.x, y = tu.y;
+  c.fillStyle = 'rgba(0,0,0,.28)'; c.beginPath(); c.ellipse(x, y + 14, 22, 9, 0, 0, 7); c.fill();
+  c.strokeStyle = freund ? '#3fa0ff' : '#ff3f3f'; c.lineWidth = 3; c.beginPath(); c.ellipse(x, y + 14, 23, 9, 0, 0, 7); c.stroke();
+  c.fillStyle = '#7a4a20'; c.strokeStyle = '#3a2410'; c.lineWidth = 2;
+  c.fillRect(x - 15, y - 22, 30, 36); c.strokeRect(x - 15, y - 22, 30, 36);
+  for (const v of [-10, 2]) { c.beginPath(); c.moveTo(x - 15, y + v); c.lineTo(x + 15, y + v); c.stroke(); }
+  c.fillStyle = '#9a6232'; circ(c, x, y - 24, 13);
+  c.strokeStyle = '#3a2410'; c.lineWidth = 7; c.beginPath(); c.moveTo(x, y - 24); c.lineTo(x + Math.cos(tu.ang) * 22, y - 24 + Math.sin(tu.ang) * 22); c.stroke();
+  // Lebensbalken (wird mit der Zeit kleiner)
+  const w = 40, k = clamp(Math.min(tu.hp / tu.maxHp, tu.life / 12), 0, 1);
+  c.fillStyle = 'rgba(0,0,0,.6)'; c.fillRect(x - w / 2 - 1, y - 48, w + 2, 7);
+  c.fillStyle = freund ? '#4cb8ff' : '#ff4c4c'; c.fillRect(x - w / 2, y - 47, w * k, 5);
+}
 function drawGem(c, x, y, t) {
   const s = 10 + Math.sin(t * 4 + x) * 1.2;
   c.fillStyle = '#c46bff'; c.strokeStyle = '#5a1f8a'; c.lineWidth = 2;
@@ -1179,8 +1252,13 @@ function render(t) {
   for (const a of G.areas) {
     const al = Math.min(1, (a.dur - a.t) * 2);
     c.globalAlpha = al * 0.55;
-    c.fillStyle = a.type === 'honig' ? '#ffb52e' : a.type === 'feuer' ? '#ff5a1a' : '#7dff8a';
+    c.fillStyle = a.type === 'honig' ? '#ffb52e' : a.type === 'feuer' ? '#ff5a1a' : a.type === 'strudel' ? '#8a3ad0' : '#7dff8a';
     circ(c, a.x, a.y, a.rad);
+    if (a.type === 'strudel') {
+      c.strokeStyle = 'rgba(30,0,60,.7)'; c.lineWidth = 5;
+      for (let i = 0; i < 3; i++) { c.beginPath(); for (let k = 0; k < 1; k += 0.05) { const w = -t * 5 + i * 2.1 + k * 5, rr = a.rad * (1 - k); c.lineTo(a.x + Math.cos(w) * rr, a.y + Math.sin(w) * rr); } c.stroke(); }
+      c.fillStyle = '#8a3ad0';
+    }
     c.globalAlpha = al; c.strokeStyle = c.fillStyle; c.lineWidth = 3; c.beginPath(); c.arc(a.x, a.y, a.rad, 0, 7); c.stroke();
     if (a.type === 'heil') { c.fillStyle = '#fff'; c.font = 'bold 26px system-ui'; c.textAlign = 'center'; c.fillText('+', a.x + Math.sin(t * 3) * 40, a.y - ((t * 60) % 80)); }
     c.globalAlpha = 1;
@@ -1195,6 +1273,7 @@ function render(t) {
   const sichtbar = G.brawlers.filter(b => b.alive && teamSieht(p, b));
   const proZeile = {};
   for (const b of sichtbar) { const r = Math.floor(b.y / T); (proZeile[r] = proZeile[r] || []).push(b); }
+  for (const tu of G.tuerme) { const r = Math.floor(tu.y / T); (proZeile[r] = proZeile[r] || []).push(tu); }
   for (let ty = y0; ty <= y1 + 1; ty++) {
     if (ty <= y1) for (let tx = x0; tx <= x1; tx++) {
       const ch = MAP[ty][tx];
@@ -1212,8 +1291,10 @@ function render(t) {
       }
     }
     for (const b of (proZeile[ty - 1] || [])) {
+      if (b.life != null) { drawTurm(c, b, b.team === p.team); continue; }
       const ring = G.mode === 'gem' ? (b.team === 'blau' ? '#3fa0ff' : '#ff3f3f') : (b === p ? '#4cff6a' : '#ff3f3f');
       if (b.inBush && b.team === p.team) c.globalAlpha = 0.6;
+      if (b.tarnT > 0) c.globalAlpha = 0.35;
       drawBrawler(c, b, t, ring);
       c.globalAlpha = 1;
     }
@@ -1226,9 +1307,9 @@ function render(t) {
       if (h.lob) {
         let d = clamp(p.aimD, 90, h.range);
         if (input.touch && input.atk) d = Math.min(1, Math.hypot(input.atk.x - input.atk.ox, input.atk.y - input.atk.oy) / 90) * h.range;
-        circ(c, p.x + Math.cos(p.ang) * d, p.y + Math.sin(p.ang) * d, 75);
+        for (const dd of (h.lobZiele ? h.lobZiele(d) : [d])) circ(c, p.x + Math.cos(p.ang) * dd, p.y + Math.sin(p.ang) * dd, h.lobRad || 75);
       } else {
-        const breite = p.id === 'funki' ? 0.25 : p.id === 'zack' ? 0.2 : 0.035;
+        const breite = h.zielBreite || 0.035;
         c.beginPath(); c.moveTo(p.x, p.y); c.arc(p.x, p.y, h.range, p.ang - breite, p.ang + breite); c.closePath(); c.fill();
       }
     }
@@ -1239,6 +1320,21 @@ function render(t) {
     if (s.kind === 'needle') {
       c.strokeStyle = s.color; c.lineWidth = 4; c.lineCap = 'round';
       const a = Math.atan2(s.vy, s.vx); c.beginPath(); c.moveTo(s.x - Math.cos(a) * 14, s.y - Math.sin(a) * 14); c.lineTo(s.x + Math.cos(a) * 6, s.y + Math.sin(a) * 6); c.stroke();
+    } else if (s.kind === 'eis') {
+      const a = Math.atan2(s.vy, s.vx), ca = Math.cos(a), sa = Math.sin(a);
+      c.fillStyle = '#e8fdff'; c.strokeStyle = '#3fb4ff'; c.lineWidth = 2;
+      c.beginPath(); c.moveTo(s.x + ca * 10, s.y + sa * 10); c.lineTo(s.x - sa * 5, s.y + ca * 5); c.lineTo(s.x - ca * 16, s.y - sa * 16); c.lineTo(s.x + sa * 5, s.y - ca * 5); c.closePath(); c.fill(); c.stroke();
+    } else if (s.kind === 'kralle') {
+      const a = Math.atan2(s.vy, s.vx); c.strokeStyle = '#fff'; c.lineWidth = 3; c.lineCap = 'round';
+      c.globalAlpha = Math.max(0.2, s.left / s.range);
+      c.beginPath(); c.arc(s.x - Math.cos(a) * 10, s.y - Math.sin(a) * 10, 12, a - 0.9, a + 0.9); c.stroke();
+      c.globalAlpha = 1;
+    } else if (s.kind === 'holz') {
+      c.save(); c.translate(s.x, s.y); c.rotate(s.left / 30);
+      c.fillStyle = '#e0b070'; c.strokeStyle = '#6a3f15'; c.lineWidth = 2; c.fillRect(-7, -4, 14, 8); c.strokeRect(-7, -4, 14, 8);
+      c.restore();
+    } else if (s.kind === 'tinte') {
+      c.fillStyle = '#3a1a5a'; circ(c, s.x, s.y, s.r); c.fillStyle = '#9a5ad0'; circ(c, s.x - 2, s.y - 2, s.r * 0.4);
     } else if (s.kind === 'flame') {
       const k = 1 - s.left / s.range; c.globalAlpha = 1 - k * 0.7;
       c.fillStyle = k < 0.4 ? '#ffe14d' : '#ff6a1a'; circ(c, s.x, s.y, s.r * (0.6 + k));
@@ -1360,6 +1456,7 @@ let last = performance.now();
 function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (G && !G.endShown) { update(dt); render(now / 1000); }
+  if (!G) zeichneVorschau(now / 1000);
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
@@ -1367,37 +1464,113 @@ requestAnimationFrame(loop);
 // =====================================================================
 //  MENÜ
 // =====================================================================
+const MODI = { gem: '💎 Kristall-Jagd', sd: '☠️ Letzter Überlebender' };
+const SCHIRME = ['start', 'heldenSchirm', 'modusSchirm', 'hilfeSchirm'];
+function zeigeSchirm(id) {
+  for (const s of SCHIRME) document.getElementById(s).style.display = s === id ? 'flex' : 'none';
+}
+// Kleine Werte-Balken für die Kämpfer-Karten
+function wertBalken(name, v) { return '<div class="wert"><span>' + name + '</span><div class="balken"><i style="width:' + Math.round(clamp(v, 0.08, 1) * 100) + '%"></i></div></div>'; }
+
 function baueMenu() {
+  if (!HEROES[SAVE.held] || HEROES[SAVE.held].need > SAVE.pokale) SAVE.held = 'funki';
+  const h = HEROES[SAVE.held];
   document.getElementById('pokale').textContent = SAVE.pokale;
-  if (HEROES[SAVE.held].need > SAVE.pokale) SAVE.held = 'funki';
+  document.getElementById('pokale2').textContent = SAVE.pokale;
+  document.getElementById('lobbyName').textContent = h.name;
+  document.getElementById('lobbyTitel').textContent = h.titel;
+  document.getElementById('modusName').textContent = MODI[SAVE.modus];
+  // Pokal-Weg: welcher Kämpfer kommt als Nächstes?
+  const zu = HELD_IDS.filter(id => HEROES[id].need > SAVE.pokale).sort((a, b) => HEROES[a].need - HEROES[b].need);
+  const weg = document.getElementById('weg');
+  if (zu.length) {
+    const n = HEROES[zu[0]];
+    const vorher = Math.max(0, ...HELD_IDS.map(id => HEROES[id].need).filter(v => v <= SAVE.pokale));
+    const k = (SAVE.pokale - vorher) / (n.need - vorher);
+    weg.innerHTML = 'Nächster Kämpfer: 🔒 <b>' + n.name + '</b> bei ' + n.need + ' 🏆<div class="balken"><i style="width:' + Math.round(k * 100) + '%"></i></div>';
+  } else weg.innerHTML = '🎉 Du hast <b>alle ' + HELD_IDS.length + ' Kämpfer</b> freigeschaltet!';
+
+  // Kämpfer-Karten
   const box = document.getElementById('helden'); box.innerHTML = '';
   for (const id of HELD_IDS) {
-    const h = HEROES[id], zu = h.need > SAVE.pokale;
+    const hd = HEROES[id], gesperrt = hd.need > SAVE.pokale;
     const d = document.createElement('div');
-    d.className = 'karte' + (SAVE.held === id ? ' aktiv' : '') + (zu ? ' zu' : '');
+    d.className = 'karte' + (SAVE.held === id ? ' aktiv' : '') + (gesperrt ? ' zu' : '');
     const cvs = document.createElement('canvas'); cvs.width = 90; cvs.height = 90;
-    const cc = cvs.getContext('2d'); h.draw(cc, 45, 52, 24, Math.PI / 2, 0);
+    const cc = cvs.getContext('2d'); hd.draw(cc, 45, 52, 24, Math.PI / 2, 0);
     d.appendChild(cvs);
-    d.insertAdjacentHTML('beforeend', '<b>' + h.name + '</b><small>' + (zu ? '🔒 Ab ' + h.need + ' 🏆' : h.titel + '<br>' + h.desc) + '</small>');
-    d.onclick = () => { if (zu) return; SAVE.held = id; speichern(); baueMenu(); };
+    d.insertAdjacentHTML('beforeend', '<b>' + hd.name + '</b><small>' + (gesperrt ? '🔒 Ab ' + hd.need + ' 🏆' : hd.titel + '<br>' + hd.desc) + '</small>' +
+      wertBalken('❤️ Leben', hd.hp / 5400) + wertBalken('👟 Tempo', (hd.speed - 120) / 80) + wertBalken('🎯 Reichw.', hd.range / 540));
+    d.onclick = () => { if (gesperrt) return; SAVE.held = id; speichern(); baueMenu(); snd(700, 0.08, 'square', 0.05, 1000); };
     box.appendChild(d);
   }
   document.querySelectorAll('.modus').forEach(m => {
     m.classList.toggle('aktiv', m.dataset.m === SAVE.modus);
-    m.onclick = () => { SAVE.modus = m.dataset.m; speichern(); baueMenu(); };
+    m.onclick = () => { SAVE.modus = m.dataset.m; speichern(); baueMenu(); zeigeSchirm('start'); };
   });
 }
+
+// Großer Kämpfer auf dem Podest im Startmenü
+const vcv = document.getElementById('vorschau'), vctx = vcv.getContext('2d');
+vcv.width = 520; vcv.height = 480;
+let mausX = 0, mausY = 0;
+addEventListener('pointermove', e => { mausX = e.clientX; mausY = e.clientY; });
+function zeichneVorschau(t) {
+  if (document.getElementById('start').style.display === 'none') return;
+  const c = vctx, w = 260, h = 240, h0 = HEROES[SAVE.held];
+  c.setTransform(2, 0, 0, 2, 0, 0); c.clearRect(0, 0, w, h);
+  // Lichtstrahlen
+  c.save(); c.translate(w / 2, h / 2 + 10); c.rotate(t * 0.3);
+  for (let i = 0; i < 12; i++) {
+    c.fillStyle = i % 2 ? 'rgba(255,210,63,.12)' : 'rgba(255,255,255,.04)';
+    c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, 150, i / 12 * Math.PI * 2, (i + 1) / 12 * Math.PI * 2); c.closePath(); c.fill();
+  }
+  c.restore();
+  // Podest
+  c.fillStyle = '#b35c00'; c.beginPath(); c.ellipse(w / 2, h - 34, 82, 24, 0, 0, 7); c.fill();
+  c.fillRect(w / 2 - 82, h - 46, 164, 12);
+  c.fillStyle = '#ffd23f'; c.beginPath(); c.ellipse(w / 2, h - 46, 82, 24, 0, 0, 7); c.fill();
+  // Kämpfer schaut zur Maus
+  const r = vcv.getBoundingClientRect();
+  const bob = Math.abs(Math.sin(t * 3)) * 7;
+  const hx = w / 2, hy = h - 100 - bob;
+  const a = Math.atan2(mausY - (r.top + hy), mausX - (r.left + hx));
+  c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(w / 2, h - 50, 50 - bob, 14, 0, 0, 7); c.fill();
+  c.save(); c.translate(hx, hy); c.scale(2.4, 2.4); h0.draw(c, 0, 0, 24, a, t); c.restore();
+}
+
+// Fliegende Funken im Hintergrund
+for (let i = 0; i < 25; i++) {
+  const f = document.createElement('i');
+  f.style.left = Math.random() * 100 + '%';
+  f.style.animationDuration = (6 + Math.random() * 10) + 's';
+  f.style.animationDelay = (-Math.random() * 16) + 's';
+  const g = 3 + Math.random() * 6; f.style.width = f.style.height = g + 'px';
+  document.getElementById('sterne').appendChild(f);
+}
+
 function zumMenu() {
   G = null;
   document.getElementById('ende').style.display = 'none';
   document.getElementById('raus').style.display = 'none';
-  document.getElementById('menu').style.display = 'flex';
+  zeigeSchirm('start');
   baueMenu();
 }
 document.getElementById('los').onclick = startMatch;
 document.getElementById('nochmal').onclick = startMatch;
 document.getElementById('zumMenu').onclick = zumMenu;
+document.getElementById('btnHelden').onclick = () => zeigeSchirm('heldenSchirm');
+document.getElementById('vorschau').onclick = () => zeigeSchirm('heldenSchirm');
+document.getElementById('heldenFertig').onclick = () => zeigeSchirm('start');
+document.getElementById('btnModus').onclick = () => zeigeSchirm('modusSchirm');
+document.getElementById('modusZurueck').onclick = () => zeigeSchirm('start');
+document.getElementById('btnHilfe').onclick = () => zeigeSchirm('hilfeSchirm');
+document.getElementById('hilfeZurueck').onclick = () => zeigeSchirm('start');
 document.getElementById('raus').onclick = () => { if (confirm('Wirklich aufgeben? (Keine Pokale verloren)')) zumMenu(); };
+addEventListener('keydown', e => {
+  if (!G && e.code === 'Enter' && document.getElementById('start').style.display !== 'none') startMatch();
+  if (!G && e.code === 'Escape') zeigeSchirm('start');
+});
 baueMenu();
 </script>
 </body>
