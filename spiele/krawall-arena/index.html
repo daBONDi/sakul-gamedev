@@ -430,9 +430,9 @@ const HEROES = {
   kralle: {
     name: 'Kralle', titel: 'Ninja-Katze', need: 100, color: '#8a8cab',
     desc: 'Super schnell, Krallen-Hieb aus der Nähe. Super: wird unsichtbar!',
-    hp: 3600, speed: 200, reload: 0.9, range: 150, aiRange: 130, superRange: 650, shotSpeed: 900, zielBreite: 0.3, superFrei: true,
+    hp: 4100, speed: 200, reload: 0.9, range: 170, aiRange: 150, superRange: 650, shotSpeed: 900, zielBreite: 0.3, superFrei: true,
     attack(b, a) {
-      for (let i = -1; i <= 1; i++) shoot(b, a + i * 0.22, { speed: 900, range: 150, dmg: 450, r: 10, color: '#ffffff', gain: 0.07, kind: 'kralle' });
+      for (let i = -1; i <= 1; i++) shoot(b, a + i * 0.22, { speed: 900, range: 170, dmg: 500, r: 10, color: '#ffffff', gain: 0.08, kind: 'kralle' });
       sndNah(b.x, b.y, 1600, 0.07, 'sawtooth', 0.04, 500);
     },
     // Super: 4 Sekunden unsichtbar + schneller. Der nächste Angriff macht extra Schaden!
