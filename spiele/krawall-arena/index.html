@@ -42,6 +42,7 @@
   .passKopf{background:#2b2160;border:3px solid #ffd23f;border-radius:14px;padding:.5rem 1rem;width:min(420px,92vw);box-sizing:border-box;text-align:center;font-size:1.1rem}
   #passListe{display:flex;flex-direction:column;gap:.4rem;width:min(420px,92vw);max-height:52vh;overflow-y:auto;padding:.3rem;margin-top:.5rem}
   #dropCanvas{width:300px;height:300px;cursor:pointer;touch-action:manipulation}
+  .tabAktiv{background:#ffd23f !important;color:#3a2000 !important;box-shadow:0 4px 0 #b35c00 !important}
   .dropText{font-size:1.5rem;font-weight:bold;min-height:2.2em;text-align:center;text-shadow:0 3px 0 #000}
   .passReihe{display:grid;grid-template-columns:44px 1fr 1fr;gap:.35rem;align-items:stretch}
   .passReihe.titel{font-weight:bold;color:#cfc6ff;text-align:center;font-size:.85rem;position:sticky;top:0;background:#2a1d66;z-index:1;padding:.2rem 0;border-radius:8px}
@@ -140,15 +141,19 @@
 
 <!-- ===== GLÜCKS-STERNE ===== -->
 <div id="dropSchirm" class="schirm" style="display:none">
-  <h2>🌟 Glücks-Sterne</h2>
-  <div class="pokale">Du hast <b id="dropZahl">0</b> 🌟</div>
+  <h2>🌟 Glücks-Sterne & 🌀 Chaos-Kugeln</h2>
+  <div class="reihe">
+    <button class="los mini" id="tabStern">🌟 Glücks-Sterne: <b id="dropZahl">0</b></button>
+    <button class="los mini" id="tabChaos">🌀 Chaos-Kugeln: <b id="chaosZahl">0</b></button>
+  </div>
   <canvas id="dropCanvas" title="Tippen!"></canvas>
   <div id="dropText" class="dropText"></div>
   <div class="reihe">
     <button class="los klein" id="dropZurueck">⬅ Zurück</button>
   </div>
   <div class="hilfe">🌟 bekommst du für jeden Sieg und jede Aufgabe. Tippe auf den Stern – vielleicht wird er seltener!<br>
-    <span style="color:#7dd0ff">Selten</span> · <span style="color:#5fe08a">Super selten</span> · <span style="color:#c46bff">Episch</span> · <span style="color:#ff4f6a">Mythisch</span> · <span style="color:#ffd23f">Legendär</span></div>
+    <span style="color:#7dd0ff">Selten</span> · <span style="color:#5fe08a">Super selten</span> · <span style="color:#c46bff">Episch</span> · <span style="color:#ff4f6a">Mythisch</span> · <span style="color:#ffd23f">Legendär</span> · <span style="color:#ff7af0">ULTRA</span><br>
+    🌀 Chaos-Kugeln starten bei Super selten, können ULTRA werden und sich <b>aufspalten</b> – dann gibt es mehrere Belohnungen auf einmal! Du bekommst eine für jeden 5. Sieg.</div>
 </div>
 
 <!-- ===== AUFGABEN ===== -->
@@ -207,6 +212,7 @@
     🏆 Gewinne Pokale! Auf dem Pokal-Weg gibt es dafür 💠 Credits.<br>
     💠 Mit Credits kaufst du neue Kämpfer. Jedes Spiel gibt auch ein paar Credits.<br>
     🌟 Glücks-Sterne gibt es für Siege und Aufgaben – tippe sie an und lass dich überraschen!<br>
+    🌀 Chaos-Kugeln gibt es für jeden 5. Sieg – sie können sich in bis zu 8 Belohnungen aufspalten!<br>
     💚 Smaragde gibt es für Aufgaben (+2) und im Pass. Für 20 💚 kaufst du den Smaragd-Pass mit Extra-Belohnungen!<br>
     📋 Aufgaben geben 🎟️ Pass-Punkte. Im Pass gibt es Belohnungen und sogar Gratis-Kämpfer!<br>
     🪙 Münzen + 🔋 Power-Punkte machen deine Kämpfer stärker (bis Stufe 9)! Jede Stufe: +7 % Leben und Schaden.<br><br>
@@ -259,6 +265,9 @@ if (SAVE.muenzen == null) SAVE.muenzen = 0;
 if (SAVE.pp == null) SAVE.pp = 0;
 if (SAVE.smaragde == null) SAVE.smaragde = 10;   // Start-Geschenk: 10 Smaragde
 if (SAVE.drops == null) SAVE.drops = 3;           // Start-Geschenk: 3 Glücks-Sterne
+if (SAVE.chaos == null) SAVE.chaos = 1;           // Start-Geschenk: 1 Chaos-Kugel
+if (SAVE.siegZaehler == null) SAVE.siegZaehler = 0;
+if (typeof SAVE.dropAktiv === 'number') SAVE.dropAktiv = { ziel: SAVE.dropAktiv, teile: 1, chaos: false };   // alter Spielstand
 if (!SAVE.level) SAVE.level = {};
 // ---------- AUFGABEN ----------
 const AUFGABEN_ARTEN = {
@@ -1920,7 +1929,10 @@ function finish(ergebnis) {
   G.ppPlus = G.mode !== 'sd' ? { sieg: 15, unentschieden: 8, niederlage: 5 }[ergebnis] : [15, 12, 8, 6, 5, 4][ergebnis - 1];
   SAVE.credits += G.creditsPlus; SAVE.muenzen += G.muenzenPlus; SAVE.pp += G.ppPlus;
   G.dropPlus = (G.mode !== 'sd' ? ergebnis === 'sieg' : ergebnis <= 2) ? 1 : 0;   // Sieg = 1 Glücks-Stern
-  SAVE.drops += G.dropPlus; speichern();
+  SAVE.drops += G.dropPlus;
+  G.chaosPlus = 0;
+  if (G.dropPlus) { SAVE.siegZaehler++; if (SAVE.siegZaehler % 5 === 0) { SAVE.chaos++; G.chaosPlus = 1; } }
+  speichern();
   G.neu = offeneBelohnungen().length;
   // Aufgaben auswerten
   const gewonnen = ergebnis === 'sieg' || ergebnis === 1 || ergebnis === 2, st = G.stats;
@@ -1943,7 +1955,7 @@ function zeigeEnde() {
   G.endShown = true;
   document.getElementById('endeTitel').textContent = G.titel;
   document.getElementById('endeText').textContent = G.ergebnisText + '   🏆 ' + (G.delta >= 0 ? '+' : '') + G.delta + ' Pokale (jetzt ' + SAVE.pokale + ')';
-  document.getElementById('endeNeu').textContent = '+' + G.creditsPlus + ' 💠   +' + G.muenzenPlus + ' 🪙   +' + G.ppPlus + ' 🔋' + '   +' + G.passPlus + ' 🎟️' + (G.dropPlus ? '   +1 🌟' : '') +
+  document.getElementById('endeNeu').textContent = '+' + G.creditsPlus + ' 💠   +' + G.muenzenPlus + ' 🪙   +' + G.ppPlus + ' 🔋' + '   +' + G.passPlus + ' 🎟️' + (G.dropPlus ? '   +1 🌟' : '') + (G.chaosPlus ? '\n🌀 5. Sieg: +1 Chaos-Kugel!' : '') +
     (G.aufgabenFertig ? '\n📋 ' + G.aufgabenFertig + (G.aufgabenFertig === 1 ? ' Aufgabe' : ' Aufgaben') + ' geschafft!' : '') +
     (G.neu ? '\n🎁 Belohnung auf dem Pokal-Weg wartet!' : '');
   document.getElementById('endeNeu').style.whiteSpace = 'pre-line';
@@ -2368,7 +2380,14 @@ const SELTENHEIT = [
   { name: 'Episch',       col: '#c46bff', chance: 15 },
   { name: 'Mythisch',     col: '#ff4f6a', chance: 5 },
   { name: 'Legendär',     col: '#ffd23f', chance: 2 },
+  { name: 'ULTRA',        col: '#ff7af0', chance: 0 },    // nur in Chaos-Kugeln
 ];
+// Chaos-Kugeln: Chancen ab "Super selten" (Index 1) bis ULTRA (Index 5)
+const CHAOS_CHANCEN = [0, 45, 30, 15, 8, 2];
+// In wie viele Teile spaltet sie sich? [Anzahl, Chance in %]
+const CHAOS_TEILE = [[1, 40], [2, 25], [3, 15], [4, 10], [5, 5], [6, 3], [8, 2]];
+function wuerfeln(liste) { let w = Math.random() * 100; for (const [wert, ch] of liste) { w -= ch; if (w < 0) return wert; } return liste[0][0]; }
+let DROPMODUS = 'stern';
 // Was in welchem Stern stecken kann: [Art, Menge]
 const DROP_INHALT = [
   [['muenzen', 50], ['pp', 25], ['credits', 20]],
@@ -2376,6 +2395,7 @@ const DROP_INHALT = [
   [['muenzen', 300], ['pp', 150], ['credits', 120], ['smaragde', 5]],
   [['muenzen', 700], ['credits', 300], ['smaragde', 10], ['held', 400]],
   [['held', 99999]],
+  [['held', 99999], ['smaragde', 25], ['credits', 1500]],      // ULTRA
 ];
 let DROP = null;     // der Stern, der gerade geöffnet wird
 function seltenheitWuerfeln() {
@@ -2385,9 +2405,13 @@ function seltenheitWuerfeln() {
 }
 function dropTippen() {
   if (!DROP || DROP.fertig) {
-    if (SAVE.drops <= 0) { toast('Keine 🌟 mehr – gewinne Spiele oder mach Aufgaben!'); return; }
-    SAVE.drops--; SAVE.dropAktiv = seltenheitWuerfeln(); speichern();
-    DROP = { stufe: 0, ziel: SAVE.dropAktiv, fertig: false, wackel: 0, funken: [] };
+    const chaos = DROPMODUS === 'chaos', vorrat = chaos ? 'chaos' : 'drops';
+    if (SAVE[vorrat] <= 0) { toast(chaos ? 'Keine 🌀 mehr – jeder 5. Sieg gibt eine!' : 'Keine 🌟 mehr – gewinne Spiele oder mach Aufgaben!'); return; }
+    SAVE[vorrat]--;
+    SAVE.dropAktiv = chaos ? { ziel: wuerfeln(CHAOS_CHANCEN.map((c, k) => [k, c])), teile: wuerfeln(CHAOS_TEILE), chaos: true }
+                           : { ziel: seltenheitWuerfeln(), teile: 1, chaos: false };
+    speichern();
+    DROP = neuerDrop(SAVE.dropAktiv);
     dropTextSetzen(); baueMenu(); snd(400, 0.1, 'sine', 0.06, 600); return;
   }
   DROP.wackel = 0.35;
@@ -2397,11 +2421,26 @@ function dropTippen() {
     snd(400 + DROP.stufe * 220, 0.2, 'square', 0.07, 800 + DROP.stufe * 300);
     dropTextSetzen(); return;
   }
+  if (DROP.anzahl < DROP.teile) {
+    // Chaos-Kugel spaltet sich auf!
+    DROP.anzahl = DROP.teile <= 3 ? DROP.anzahl + 1 : Math.min(DROP.teile, DROP.anzahl * 2);
+    funkenSpruehen('#ffffff', 40);
+    snd(900, 0.15, 'sawtooth', 0.06, 300); setTimeout(() => snd(1200, 0.12, 'square', 0.05, 1800), 100);
+    dropTextSetzen(); return;
+  }
   // Öffnen!
-  const b = dropBelohnung(DROP.ziel);
-  DROP.fertig = true; DROP.belohnung = b; SAVE.dropAktiv = null; speichern(); baueMenu();
-  funkenSpruehen(SELTENHEIT[DROP.ziel].col, 70);
-  [523, 659, 784, 1046, 1318].slice(0, 2 + DROP.ziel).forEach((f, k) => setTimeout(() => snd(f, 0.15, 'square', 0.06), k * 90));
+  const liste = []; for (let k = 0; k < DROP.teile; k++) liste.push(dropBelohnung(DROP.ziel));
+  DROP.fertig = true; DROP.belohnung = liste.join('<br>'); SAVE.dropAktiv = null; speichern(); baueMenu();
+  funkenSpruehen(SELTENHEIT[DROP.ziel].col, 70 + DROP.teile * 10);
+  [523, 659, 784, 1046, 1318, 1568].slice(0, 2 + DROP.ziel).forEach((f, k) => setTimeout(() => snd(f, 0.15, 'square', 0.06), k * 90));
+  dropTextSetzen();
+}
+function neuerDrop(a) { return { stufe: a.chaos ? 1 : 0, ziel: a.ziel, teile: a.teile || 1, anzahl: 1, chaos: !!a.chaos, fertig: false, wackel: 0, funken: [] }; }
+function dropModusSetzen(m) {
+  if (DROP && !DROP.fertig) { toast('Öffne erst den aktuellen Drop fertig! 👆'); return; }
+  DROPMODUS = m; DROP = null;
+  document.getElementById('tabStern').classList.toggle('tabAktiv', m === 'stern');
+  document.getElementById('tabChaos').classList.toggle('tabAktiv', m === 'chaos');
   dropTextSetzen();
 }
 function dropBelohnung(selt) {
@@ -2418,10 +2457,14 @@ function dropBelohnung(selt) {
 }
 function dropTextSetzen() {
   const el = document.getElementById('dropText');
-  if (!DROP) { el.innerHTML = SAVE.drops > 0 ? 'Tippe auf den Stern! 👆' : 'Keine 🌟 da'; el.style.color = '#fff'; return; }
-  const r = SELTENHEIT[DROP.fertig ? DROP.ziel : DROP.stufe];
+  if (!DROP) {
+    const n = DROPMODUS === 'chaos' ? SAVE.chaos : SAVE.drops;
+    el.innerHTML = n > 0 ? 'Tippe ' + (DROPMODUS === 'chaos' ? 'auf die Chaos-Kugel' : 'auf den Stern') + '! 👆' : 'Keine ' + (DROPMODUS === 'chaos' ? '🌀' : '🌟') + ' da';
+    el.style.color = '#fff'; return;
+  }
+  const r = SELTENHEIT[DROP.fertig ? DROP.ziel : DROP.stufe], mal = DROP.anzahl > 1 ? ' ×' + DROP.anzahl : '';
   el.style.color = r.col;
-  el.innerHTML = DROP.fertig ? r.name + '!<br><span style="color:#fff">' + DROP.belohnung + '</span>' : r.name + '<br><small style="color:#fff">Tippen!</small>';
+  el.innerHTML = DROP.fertig ? r.name + mal + '!<br><span style="color:#fff;font-size:1.1rem">' + DROP.belohnung + '</span>' : r.name + mal + '<br><small style="color:#fff">Tippen!</small>';
 }
 function funkenSpruehen(col, n) {
   for (let i = 0; i < n; i++) { const k = rand(0, 6.28), v = rand(80, 320); DROP.funken.push({ x: 150, y: 150, vx: Math.cos(k) * v, vy: Math.sin(k) * v, t: 0, col }); }
@@ -2434,8 +2477,10 @@ function zeichneDrop(t) {
   if (document.getElementById('dropSchirm').style.display === 'none') return;
   const c = dctx, dt = Math.min(0.05, t - dropLetzt); dropLetzt = t;
   c.setTransform(2, 0, 0, 2, 0, 0); c.clearRect(0, 0, 300, 300);
-  const kein = !DROP && SAVE.drops <= 0;
-  const r = SELTENHEIT[DROP ? (DROP.fertig ? DROP.ziel : DROP.stufe) : 0];
+  const istChaos = DROP ? DROP.chaos : DROPMODUS === 'chaos';
+  const kein = !DROP && (istChaos ? SAVE.chaos : SAVE.drops) <= 0;
+  const r = SELTENHEIT[DROP ? (DROP.fertig ? DROP.ziel : DROP.stufe) : istChaos ? 1 : 0];
+  const ultra = r.name === 'ULTRA', bunt = ultra ? 'hsl(' + Math.floor(t * 150 % 360) + ',95%,65%)' : r.col;
   // Lichtstrahlen
   c.save(); c.translate(150, 150); c.rotate(t * 0.4);
   for (let i = 0; i < 14; i++) { c.fillStyle = i % 2 ? r.col + '33' : 'rgba(255,255,255,.05)'; c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, 150, i / 14 * 6.283, (i + 1) / 14 * 6.283); c.closePath(); c.fill(); }
@@ -2449,16 +2494,30 @@ function zeichneDrop(t) {
   const g = c.createRadialGradient(0, 0, 10, 0, 0, 120); g.addColorStop(0, r.col + 'aa'); g.addColorStop(1, r.col + '00');
   c.fillStyle = g; c.beginPath(); c.arc(0, 0, 120, 0, 7); c.fill();
   // Stern mit 5 Spitzen
-  c.fillStyle = r.col; c.strokeStyle = '#fff'; c.lineWidth = 5; c.lineJoin = 'round';
+  c.fillStyle = bunt; c.strokeStyle = '#fff'; c.lineWidth = 5; c.lineJoin = 'round';
   c.beginPath();
-  for (let i = 0; i < 10; i++) { const k = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? 38 : 85; c.lineTo(Math.cos(k) * rr, Math.sin(k) * rr); }
+  if (istChaos) {
+    // Chaos-Kugel: zackig, dreht sich, mit Wirbel
+    for (let i = 0; i < 16; i++) { const k = i * Math.PI / 8 + t * 0.8, rr = i % 2 ? 52 : 78 + Math.sin(t * 6 + i) * 8; c.lineTo(Math.cos(k) * rr, Math.sin(k) * rr); }
+  } else for (let i = 0; i < 10; i++) { const k = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? 38 : 85; c.lineTo(Math.cos(k) * rr, Math.sin(k) * rr); }
   c.closePath(); c.fill(); c.stroke();
+  if (istChaos) {
+    c.strokeStyle = 'rgba(40,0,60,.45)'; c.lineWidth = 4; c.beginPath();
+    for (let k = 0; k < 1; k += 0.03) { const w = k * 12 - t * 3, rr = k * 48; c.lineTo(Math.cos(w) * rr, Math.sin(w) * rr); }
+    c.stroke();
+  }
   // Glanz + Gesicht
   c.fillStyle = 'rgba(255,255,255,.45)'; c.beginPath(); c.ellipse(-18, -22, 14, 8, -0.6, 0, 7); c.fill();
   c.fillStyle = '#1a1a2a'; c.beginPath(); c.ellipse(-13, 2, 5, 8, 0, 0, 7); c.ellipse(13, 2, 5, 8, 0, 0, 7); c.fill();
   c.strokeStyle = '#1a1a2a'; c.lineWidth = 3; c.beginPath(); c.arc(0, 14, 9, 0.2, Math.PI - 0.2); c.stroke();
   if (DROP && DROP.fertig) { c.font = 'bold 26px system-ui'; c.textAlign = 'center'; c.fillStyle = '#fff'; c.fillText('✨', 0, -95); }
   c.restore();
+  // Aufgespaltene Teile kreisen drumherum
+  if (DROP && DROP.anzahl > 1) for (let i = 0; i < DROP.anzahl; i++) {
+    const k = i / DROP.anzahl * Math.PI * 2 + t * 1.2, px = 150 + Math.cos(k) * 122, py = 150 + Math.sin(k) * 122;
+    c.fillStyle = bunt; c.strokeStyle = '#fff'; c.lineWidth = 3; c.beginPath(); c.arc(px, py, 15, 0, 7); c.fill(); c.stroke();
+    c.fillStyle = '#1a1a2a'; c.beginPath(); c.arc(px - 4, py - 1, 2, 0, 7); c.arc(px + 4, py - 1, 2, 0, 7); c.fill();
+  }
   // Funken
   if (DROP) for (let i = DROP.funken.length - 1; i >= 0; i--) {
     const f = DROP.funken[i]; f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vx *= 0.95; f.vy *= 0.95;
@@ -2468,7 +2527,7 @@ function zeichneDrop(t) {
   c.globalAlpha = 1;
   // Zahl
   c.font = 'bold 20px system-ui'; c.textAlign = 'center'; c.fillStyle = '#fff';
-  if (DROP && DROP.fertig && SAVE.drops > 0) c.fillText('Nochmal tippen = nächster Stern', 150, 290);
+  if (DROP && DROP.fertig && (istChaos ? SAVE.chaos : SAVE.drops) > 0) c.fillText('Nochmal tippen = nächste' + (istChaos ? ' Kugel' : 'r Stern'), 150, 290);
 }
 dcv.onclick = dropTippen;
 let toastT = null;
@@ -2566,8 +2625,10 @@ function neueSaison() {
 }
 function baueAufgabenUndPass() {
   const bD = document.getElementById('btnDrops');
-  bD.textContent = '🌟 Glücks-Sterne' + (SAVE.drops ? ' (' + SAVE.drops + ')' : ''); bD.classList.toggle('neu', SAVE.drops > 0);
+  const nDrops = SAVE.drops + SAVE.chaos;
+  bD.textContent = '🌟 Drops' + (nDrops ? ' (' + nDrops + ')' : ''); bD.classList.toggle('neu', nDrops > 0);
   document.getElementById('dropZahl').textContent = SAVE.drops;
+  document.getElementById('chaosZahl').textContent = SAVE.chaos;
   // Knöpfe in der Lobby leuchten, wenn es was abzuholen gibt
   const nA = fertigeAufgaben().length, nP = offenePass().length;
   const bA = document.getElementById('btnAufgaben'), bP = document.getElementById('btnPass');
@@ -2767,9 +2828,17 @@ document.getElementById('btnCode').onclick = () => {
 const oeffne = id => () => { zeigeSchirm(id); baueMenu(); };
 document.getElementById('btnDrops').onclick = () => {
   // Ein angefangener Stern (z. B. nach Neuladen) wird weiter geöffnet
-  if (SAVE.dropAktiv != null && (!DROP || DROP.fertig)) DROP = { stufe: 0, ziel: SAVE.dropAktiv, fertig: false, wackel: 0, funken: [] };
+  if (SAVE.dropAktiv != null && (!DROP || DROP.fertig)) { DROP = neuerDrop(SAVE.dropAktiv); DROPMODUS = DROP.chaos ? 'chaos' : 'stern'; }
   else if (DROP && DROP.fertig) DROP = null;
-  zeigeSchirm('dropSchirm'); baueMenu(); dropTextSetzen();
+  if (!DROP) DROPMODUS = SAVE.drops <= 0 && SAVE.chaos > 0 ? 'chaos' : 'stern';
+  zeigeSchirm('dropSchirm'); baueMenu();
+  document.getElementById('tabStern').classList.toggle('tabAktiv', DROPMODUS === 'stern');
+  document.getElementById('tabChaos').classList.toggle('tabAktiv', DROPMODUS === 'chaos');
+  dropTextSetzen();
+};
+document.getElementById('tabStern').onclick = () => dropModusSetzen('stern');
+document.getElementById('tabChaos').onclick = () => {
+  dropModusSetzen('chaos');
 };
 document.getElementById('dropZurueck').onclick = oeffne('start');
 document.getElementById('btnAufgaben').onclick = oeffne('aufgabenSchirm');
