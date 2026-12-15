@@ -195,7 +195,10 @@
     🪙 Münzen + 🔋 Power-Punkte machen deine Kämpfer stärker (bis Stufe 9)! Jede Stufe: +7 % Leben und Schaden.<br><br>
     ⌨️ Im Startmenü: <b>Enter</b> = Spielen
   </div>
-  <button class="los klein" id="hilfeZurueck">⬅ Zurück</button>
+  <div class="reihe">
+    <button class="los mini" id="btnCode">🔑 Code eingeben</button>
+    <button class="los klein" id="hilfeZurueck">⬅ Zurück</button>
+  </div>
 </div>
 
 <div id="ende" class="schirm" style="display:none">
@@ -2260,6 +2263,21 @@ function smaragdPassKaufen() {
   toast('💚 Smaragd-Pass freigeschaltet! Hol dir deine Extra-Belohnungen!');
   [523, 659, 784, 1046, 1318].forEach((f, k) => setTimeout(() => snd(f, 0.15, 'square', 0.06), k * 100));
 }
+// ---------- CHEATCODES ----------
+const CHEATS = {
+  pass() {
+    if (SAVE.pass.premium) { toast('💚 Du hast den Smaragd-Pass schon!'); return; }
+    SAVE.pass.premium = true; speichern(); baueMenu();
+    toast('🔑 Cheat! Smaragd-Pass gratis freigeschaltet! 💚');
+    [523, 659, 784, 1046, 1318].forEach((f, k) => setTimeout(() => snd(f, 0.15, 'square', 0.06), k * 100));
+  },
+};
+function cheatPruefen(code) {
+  code = (code || '').trim().toLowerCase();
+  if (CHEATS[code]) { CHEATS[code](); return true; }
+  return false;
+}
+let getippt = '';
 function goldAbholen(w) {
   if (!SAVE.pass.premium || SAVE.pass.gold.includes(w.i) || w.i > passStufe()) return;
   SAVE.pass.gold.push(w.i);
@@ -2467,6 +2485,10 @@ document.getElementById('vorschau').onclick = () => zeigeSchirm('heldenSchirm');
 document.getElementById('heldenFertig').onclick = () => zeigeSchirm('start');
 document.getElementById('btnModus').onclick = () => zeigeSchirm('modusSchirm');
 document.getElementById('btnLevel').onclick = () => aufleveln(SAVE.held);
+document.getElementById('btnCode').onclick = () => {
+  const c = prompt('Geheimcode eingeben:');
+  if (c && !cheatPruefen(c)) toast('❌ Diesen Code gibt es nicht.');
+};
 const oeffne = id => () => { zeigeSchirm(id); baueMenu(); };
 document.getElementById('btnAufgaben').onclick = oeffne('aufgabenSchirm');
 document.getElementById('btnPass').onclick = oeffne('passSchirm');
@@ -2488,6 +2510,11 @@ document.getElementById('raus').onclick = () => { if (confirm('Wirklich aufgeben
 addEventListener('keydown', e => {
   if (!G && e.code === 'Enter' && document.getElementById('start').style.display !== 'none') startMatch();
   if (!G && e.code === 'Escape') zeigeSchirm('start');
+  // Cheatcode im Menü einfach tippen (z. B. "pass")
+  if (!G && e.key && e.key.length === 1) {
+    getippt = (getippt + e.key.toLowerCase()).slice(-12);
+    for (const code in CHEATS) if (getippt.endsWith(code)) { getippt = ''; CHEATS[code](); }
+  }
 });
 baueMenu();
 </script>
