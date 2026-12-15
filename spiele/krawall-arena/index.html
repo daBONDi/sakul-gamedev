@@ -42,6 +42,7 @@
   .passKopf{background:#2b2160;border:3px solid #ffd23f;border-radius:14px;padding:.5rem 1rem;width:min(420px,92vw);box-sizing:border-box;text-align:center;font-size:1.1rem}
   #passListe{display:flex;flex-direction:column;gap:.4rem;width:min(420px,92vw);max-height:52vh;overflow-y:auto;padding:.3rem;margin-top:.5rem}
   #dropCanvas{width:300px;height:300px;cursor:pointer;touch-action:manipulation}
+  .karte .an{display:block;margin:.3rem auto 0;font-size:.9rem;font-weight:bold;color:#7dff8a}
   .tabAktiv{background:#ffd23f !important;color:#3a2000 !important;box-shadow:0 4px 0 #b35c00 !important}
   .dropText{font-size:1.5rem;font-weight:bold;min-height:2.2em;text-align:center;text-shadow:0 3px 0 #000}
   .passReihe{display:grid;grid-template-columns:44px 1fr 1fr;gap:.35rem;align-items:stretch}
@@ -123,6 +124,7 @@
   </div>
   <div class="reihe">
     <button class="los klein" id="btnHelden">🦸 Kämpfer</button>
+    <button class="los klein" id="btnSkins">👕 Skins</button>
     <button class="los klein" id="btnModus">🎮 <span id="modusName"></span></button>
     <button class="los klein" id="btnStufe" title="Wie stark sind die Gegner?"></button>
   </div>
@@ -137,6 +139,19 @@
   <div class="geld"><span>💠 <span id="credits2">0</span></span><span>🪙 <span id="muenzen2">0</span></span><span>🔋 <span id="pp2">0</span></span><span>💚 <span id="smaragde2">0</span></span></div>
   <div class="reihe" id="helden"></div>
   <button class="los" id="heldenFertig">✔ Fertig</button>
+</div>
+
+<!-- ===== SKINS ===== -->
+<div id="skinSchirm" class="schirm" style="display:none">
+  <h2>👕 Skins</h2>
+  <div class="geld"><span>🪙 <span id="muenzen4">0</span></span><span>💚 <span id="smaragde5">0</span></span></div>
+  <div class="reihe" style="align-items:center">
+    <button class="los mini" id="skinLinks">◀</button>
+    <div class="heldName" id="skinHeld" style="min-width:200px;text-align:center;margin:0"></div>
+    <button class="los mini" id="skinRechts">▶</button>
+  </div>
+  <div class="reihe" id="skinListe"></div>
+  <button class="los klein" id="skinZurueck">✔ Fertig</button>
 </div>
 
 <!-- ===== GLÜCKS-STERNE ===== -->
@@ -214,6 +229,7 @@
     💠 Mit Credits kaufst du neue Kämpfer. Jedes Spiel gibt auch ein paar Credits.<br>
     🌟 Glücks-Sterne gibt es für Siege und Aufgaben – tippe sie an und lass dich überraschen!<br>
     🌀 Chaos-Kugeln gibt es für jeden 5. Sieg – sie können sich in bis zu 8 Belohnungen aufspalten!<br>
+    👕 Skins (Kostüme) kaufst du mit 🪙 oder 💚 – oder du findest sie in Glücks-Sternen und Chaos-Kugeln!<br>
     💚 Smaragde gibt es für Aufgaben (+2) und im Pass. Für 20 💚 kaufst du den Smaragd-Pass mit Extra-Belohnungen!<br>
     📋 Aufgaben geben 🎟️ Pass-Punkte. Im Pass gibt es Belohnungen und sogar Gratis-Kämpfer!<br>
     🪙 Münzen + 🔋 Power-Punkte machen deine Kämpfer stärker (bis Stufe 9)! Jede Stufe: +7 % Leben und Schaden.<br><br>
@@ -267,6 +283,8 @@ if (SAVE.pp == null) SAVE.pp = 0;
 if (SAVE.smaragde == null) SAVE.smaragde = 10;   // Start-Geschenk: 10 Smaragde
 if (SAVE.drops == null) SAVE.drops = 3;           // Start-Geschenk: 3 Glücks-Sterne
 if (SAVE.chaos == null) SAVE.chaos = 1;           // Start-Geschenk: 1 Chaos-Kugel
+if (!SAVE.skins) SAVE.skins = {};                 // gekaufte Skins: { fiete: ['gold', ...] }
+if (!SAVE.skinWahl) SAVE.skinWahl = {};           // angezogener Skin pro Kämpfer
 if (SAVE.siegZaehler == null) SAVE.siegZaehler = 0;
 if (typeof SAVE.dropAktiv === 'number') SAVE.dropAktiv = { ziel: SAVE.dropAktiv, teile: 1, chaos: false };   // alter Spielstand
 if (!SAVE.level) SAVE.level = {};
@@ -1068,7 +1086,7 @@ const HEROES = {
   fiete: {
     name: 'Fiete', titel: 'Angel-Otter', preis: 800, color: '#8a5a3a',
     desc: 'Tippen: Flossen-Hieb. Gedrückt halten: Angel aufladen – VOLL geladen zieht sie dich zum Gegner! Treffer fangen 🐟. Super: Tauch-Angriff!',
-    aufladen: true, ladeZeit: 0.8,
+    aufladen: true, ladeZeit: 1.5,
     hp: 4200, speed: 175, reload: 1.1, range: 400, aiRange: 360, superRange: 400, shotSpeed: 950, superFrei: true,
     // ladung: 0 = nur getippt, 1 = voll aufgeladen
     attack(b, a, d, ladung) {
@@ -1171,6 +1189,78 @@ const HEROES = {
   },
 };
 const HELD_IDS = Object.keys(HEROES);
+
+// =====================================================================
+//  SKINS  (andere Farbe + ein Kostüm-Teil; gibt es für jeden Kämpfer)
+// =====================================================================
+const SKINS = {
+  party:     { name: '🎉 Party',       farbe: '#ff7ad8', deko: 'partyhut',  preis: 150, geld: 'muenzen' },
+  cool:      { name: '😎 Cool',        deko: 'sonnenbrille',               preis: 200, geld: 'muenzen' },
+  weihnacht: { name: '🎅 Weihnachten', farbe: '#e03a3a', deko: 'muetze',    preis: 250, geld: 'muenzen' },
+  pirat:     { name: '🏴‍☠️ Pirat',      deko: 'pirat',                      preis: 300, geld: 'muenzen' },
+  teufel:    { name: '😈 Teufel',      farbe: '#c0202a', deko: 'hoerner',   preis: 350, geld: 'muenzen' },
+  schatten:  { name: '🌑 Schatten',    farbe: '#3a3550', deko: 'aura',      preis: 400, geld: 'muenzen' },
+  engel:     { name: '😇 Engel',       farbe: '#f4f4ff', deko: 'heiligenschein', preis: 8, geld: 'smaragde' },
+  koenig:    { name: '👑 König',       deko: 'krone',                      preis: 10, geld: 'smaragde' },
+  gold:      { name: '✨ Gold',        farbe: '#ffd23f', deko: 'glanz',     preis: 15, geld: 'smaragde' },
+};
+const SKIN_IDS = Object.keys(SKINS);
+function hatSkin(id, sk) { return (SAVE.skins[id] || []).includes(sk); }
+
+// Kämpfer mit Skin zeichnen
+function zeichneHeld(c, h, skinId, x, y, r, a, t) {
+  const sk = SKINS[skinId];
+  if (sk && sk.deko === 'aura') {
+    const g = c.createRadialGradient(x, y, r * 0.5, x, y, r * 1.9);
+    g.addColorStop(0, 'rgba(120,60,200,.6)'); g.addColorStop(1, 'rgba(120,60,200,0)');
+    c.fillStyle = g; c.beginPath(); c.arc(x, y, r * (1.8 + Math.sin(t * 5) * 0.1), 0, 7); c.fill();
+  }
+  const ich = sk && sk.farbe ? Object.assign(Object.create(h), { color: sk.farbe }) : h;
+  h.draw.call(ich, c, x, y, r, a, t);
+  if (sk) zeichneDeko(c, sk.deko, x, y, r, a, t);
+}
+function zeichneDeko(c, deko, x, y, r, a, t) {
+  const ex = Math.cos(a) * r * 0.12, kopf = y - r * 0.95;
+  c.lineWidth = 2; c.strokeStyle = 'rgba(0,0,0,.6)';
+  if (deko === 'krone') {
+    c.fillStyle = '#ffd23f'; c.beginPath();
+    c.moveTo(x - r * 0.55, kopf + 4); c.lineTo(x - r * 0.6, kopf - r * 0.45); c.lineTo(x - r * 0.3, kopf - r * 0.15); c.lineTo(x, kopf - r * 0.55);
+    c.lineTo(x + r * 0.3, kopf - r * 0.15); c.lineTo(x + r * 0.6, kopf - r * 0.45); c.lineTo(x + r * 0.55, kopf + 4); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = '#ff3050'; circ(c, x, kopf - r * 0.12, r * 0.1); c.fillStyle = '#3fa0ff'; circ(c, x - r * 0.35, kopf - r * 0.05, r * 0.07); circ(c, x + r * 0.35, kopf - r * 0.05, r * 0.07);
+  } else if (deko === 'muetze') {
+    c.fillStyle = '#e02a2a'; c.beginPath(); c.moveTo(x - r * 0.6, kopf + 3); c.quadraticCurveTo(x + r * 0.1, kopf - r * 1.1, x + r * 0.85, kopf - r * 0.5); c.lineTo(x + r * 0.6, kopf + 3); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = '#fff'; c.beginPath(); c.roundRect(x - r * 0.7, kopf - 1, r * 1.4, r * 0.28, r * 0.12); c.fill(); circ(c, x + r * 0.88, kopf - r * 0.5, r * 0.17);
+  } else if (deko === 'partyhut') {
+    c.fillStyle = '#4fe0ff'; c.beginPath(); c.moveTo(x - r * 0.4, kopf + 3); c.lineTo(x + r * 0.05, kopf - r * 0.95); c.lineTo(x + r * 0.45, kopf + 3); c.closePath(); c.fill(); c.stroke();
+    c.strokeStyle = '#ffd23f'; c.lineWidth = 3; for (const k of [0.3, 0.6]) { c.beginPath(); c.moveTo(x - r * 0.4 * (1 - k) + r * 0.05 * k - 2, kopf + 3 - k * r * 0.98); c.lineTo(x + r * 0.45 * (1 - k) + r * 0.05 * k + 2, kopf + 3 - k * r * 0.98); c.stroke(); }
+    c.fillStyle = '#ff4fd8'; circ(c, x + r * 0.05, kopf - r * 1.0, r * 0.15);
+  } else if (deko === 'pirat') {
+    c.fillStyle = '#1a1a22'; c.beginPath(); c.ellipse(x, kopf, r * 0.95, r * 0.32, 0, Math.PI, 0); c.fill();
+    c.beginPath(); c.moveTo(x - r * 0.7, kopf); c.quadraticCurveTo(x, kopf - r * 0.95, x + r * 0.7, kopf); c.closePath(); c.fill();
+    c.fillStyle = '#fff'; circ(c, x, kopf - r * 0.35, r * 0.12);
+    // Augenklappe
+    c.strokeStyle = '#1a1a22'; c.lineWidth = 2; c.beginPath(); c.moveTo(x - r * 0.9, y - r * 0.45); c.lineTo(x + r * 0.9, y - r * 0.05); c.stroke();
+    c.fillStyle = '#1a1a22'; c.beginPath(); c.ellipse(x + r * 0.33 + ex, y - r * 0.2, r * 0.22, r * 0.18, 0, 0, 7); c.fill();
+  } else if (deko === 'sonnenbrille') {
+    c.fillStyle = '#111'; for (const s of [-1, 1]) { c.beginPath(); c.roundRect(x + s * r * 0.33 - r * 0.25 + ex, y - r * 0.32, r * 0.5, r * 0.3, r * 0.1); c.fill(); }
+    c.strokeStyle = '#111'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(x - r * 0.1 + ex, y - r * 0.22); c.lineTo(x + r * 0.1 + ex, y - r * 0.22); c.stroke();
+    c.fillStyle = 'rgba(255,255,255,.5)'; for (const s of [-1, 1]) c.fillRect(x + s * r * 0.33 - r * 0.15 + ex, y - r * 0.28, r * 0.12, r * 0.06);
+  } else if (deko === 'heiligenschein') {
+    c.strokeStyle = '#ffe14d'; c.lineWidth = 4; c.beginPath(); c.ellipse(x, kopf - r * 0.45 + Math.sin(t * 3) * 2, r * 0.6, r * 0.2, 0, 0, 7); c.stroke();
+    c.fillStyle = 'rgba(255,255,255,.8)'; for (const s of [-1, 1]) { c.beginPath(); c.ellipse(x + s * r * 1.1, y - r * 0.1, r * 0.45, r * 0.22, s * -0.5, 0, 7); c.fill(); }
+  } else if (deko === 'hoerner') {
+    c.fillStyle = '#7a0a10'; for (const s of [-1, 1]) { c.beginPath(); c.moveTo(x + s * r * 0.25, kopf + 4); c.quadraticCurveTo(x + s * r * 0.75, kopf - r * 0.2, x + s * r * 0.6, kopf - r * 0.6); c.lineTo(x + s * r * 0.55, kopf + 4); c.closePath(); c.fill(); c.stroke(); }
+    // Teufelsschwanz
+    const k = a + Math.PI; c.strokeStyle = '#7a0a10'; c.lineWidth = 3;
+    c.beginPath(); c.moveTo(x + Math.cos(k) * r * 0.8, y + Math.sin(k) * r * 0.8); c.quadraticCurveTo(x + Math.cos(k + 0.6) * r * 1.4, y + Math.sin(k + 0.6) * r * 1.4, x + Math.cos(k) * r * 1.6, y + Math.sin(k) * r * 1.6); c.stroke();
+    c.fillStyle = '#7a0a10'; c.beginPath(); const sx = x + Math.cos(k) * r * 1.6, sy = y + Math.sin(k) * r * 1.6; c.moveTo(sx, sy - 5); c.lineTo(sx + 6, sy + 3); c.lineTo(sx - 6, sy + 3); c.closePath(); c.fill();
+  } else if (deko === 'glanz') {
+    for (let i = 0; i < 4; i++) {
+      const k = t * 1.5 + i * 1.57, px = x + Math.cos(k) * r * 1.3, py = y + Math.sin(k) * r * 1.3, g = 3 + Math.abs(Math.sin(t * 6 + i)) * 4;
+      c.fillStyle = '#fff8c0'; c.beginPath(); c.moveTo(px, py - g); c.lineTo(px + g * 0.3, py - g * 0.3); c.lineTo(px + g, py); c.lineTo(px + g * 0.3, py + g * 0.3); c.lineTo(px, py + g); c.lineTo(px - g * 0.3, py + g * 0.3); c.lineTo(px - g, py); c.lineTo(px - g * 0.3, py - g * 0.3); c.closePath(); c.fill();
+    }
+  }
+}
 const BOT_NAMEN = ['Bolzi', 'Kiki', 'Mampf', 'Zappi', 'Wusel', 'Pixel', 'Krümel', 'Flitzi', 'Rudi', 'Lotta', 'Knolle', 'Tschüssi', 'Bommel', 'Fips'];
 
 // =====================================================================
@@ -1227,6 +1317,7 @@ function startMatch() {
   for (const b of G.brawlers) {
     const st = b.isBot && b.team !== G.player.team ? STUFEN[SAVE.stufe] || STUFEN.normal : STUFEN.schwer;
     b.staerke = st.dmg; b.dmgMul = st.dmg;
+    b.skin = b === G.player ? SAVE.skinWahl[b.id] : Math.random() < 0.3 ? pick(SKIN_IDS) : null;
     b.maxHp = b.hp = Math.round(b.hero.hp * st.hp);
     if (b === G.player) { const m = levelMul(b.id); b.staerke *= m; b.dmgMul = b.staerke; b.maxHp = b.hp = Math.round(b.hp * m); }
     if (b.bot) { b.bot.st = st; b.bot.err = rand(st.err[0], st.err[1]); b.bot.sehT = 0; }
@@ -2008,7 +2099,7 @@ function drawBrawler(c, b, t, ringFarbe) {
   c.fillStyle = 'rgba(0,0,0,.28)'; c.beginPath(); c.ellipse(b.x, b.y + b.r * 0.75, b.r * (1 - b.z / 200), b.r * 0.38 * (1 - b.z / 200), 0, 0, 7); c.fill();
   if (ringFarbe) { c.strokeStyle = ringFarbe; c.lineWidth = 4; c.beginPath(); c.ellipse(b.x, b.y + b.r * 0.75, b.r * 1.05, b.r * 0.42, 0, 0, 7); c.stroke(); }
   if (b.superC >= 1) { c.strokeStyle = 'rgba(255,210,63,' + (0.5 + Math.sin(t * 8) * 0.3) + ')'; c.lineWidth = 3; c.beginPath(); c.arc(x, y - bob, b.r + 8, 0, 7); c.stroke(); }
-  b.hero.draw(c, x, y - bob, b.r, b.ang, t);
+  zeichneHeld(c, b.hero, b.skin, x, y - bob, b.r, b.ang, t);
   if (b.hitFlash > 0) { c.fillStyle = 'rgba(255,255,255,.6)'; circ(c, x, y - bob, b.r); }
   if (b.schildT > 0) { c.strokeStyle = 'rgba(46,204,113,' + (0.5 + Math.sin(t * 8) * 0.25) + ')'; c.lineWidth = 4; c.beginPath(); c.arc(x, y - bob, b.r + 12, 0, 7); c.stroke(); c.fillStyle = 'rgba(46,204,113,.15)'; circ(c, x, y - bob, b.r + 12); }
   if (b.stunT > 0) { c.font = '14px system-ui'; c.textAlign = 'center'; for (let i = 0; i < 3; i++) { const k = t * 5 + i * 2.1; c.fillText('⭐', x + Math.cos(k) * 18, y - b.r - 6 + Math.sin(k) * 5); } }
@@ -2411,7 +2502,40 @@ requestAnimationFrame(loop);
 //  MENÜ
 // =====================================================================
 const MODI = { gem: '💎 Kristall-Jagd', sd: '☠️ Letzter Überlebender', ball: '⚽ Krawall-Ball', kopf: '⭐ Kopfgeld', tresor: '🔐 Tresor-Knacker' };
-const SCHIRME = ['start', 'heldenSchirm', 'modusSchirm', 'hilfeSchirm', 'wegSchirm', 'aufgabenSchirm', 'passSchirm', 'dropSchirm'];
+const SCHIRME = ['start', 'heldenSchirm', 'modusSchirm', 'hilfeSchirm', 'wegSchirm', 'aufgabenSchirm', 'passSchirm', 'dropSchirm', 'skinSchirm'];
+function skinKaufen(id, sk) {
+  const s = SKINS[sk];
+  if (SAVE[s.geld] < s.preis) { toast('Dir fehlen noch ' + (s.preis - SAVE[s.geld]) + ' ' + GELD[s.geld] + ' für ' + s.name + '.'); snd(200, 0.2, 'triangle', 0.06); return; }
+  if (!confirm(s.name + '-Skin für ' + HEROES[id].name + ' kaufen? (' + s.preis + ' ' + GELD[s.geld] + ')')) return;
+  SAVE[s.geld] -= s.preis; (SAVE.skins[id] = SAVE.skins[id] || []).push(sk); SAVE.skinWahl[id] = sk; speichern(); baueMenu();
+  toast('👕 ' + HEROES[id].name + ' trägt jetzt ' + s.name + '!');
+  [659, 880, 1175].forEach((f, k) => setTimeout(() => snd(f, 0.12, 'sine', 0.07), k * 90));
+}
+function baueSkins() {
+  const id = SAVE.held, h = HEROES[id];
+  document.getElementById('skinHeld').textContent = h.name;
+  const liste = document.getElementById('skinListe'); liste.innerHTML = '';
+  for (const sk of [null].concat(SKIN_IDS)) {
+    const s = sk ? SKINS[sk] : null, hat = !sk || hatSkin(id, sk), an = (SAVE.skinWahl[id] || null) === sk;
+    const d = document.createElement('div'); d.className = 'karte' + (an ? ' aktiv' : '') + (hat ? '' : ' zu');
+    const cvs = document.createElement('canvas'); cvs.width = 90; cvs.height = 90;
+    zeichneHeld(cvs.getContext('2d'), h, sk, 45, 52, 24, Math.PI / 2, 1);
+    d.appendChild(cvs);
+    d.insertAdjacentHTML('beforeend', '<b>' + (s ? s.name : 'Standard') + '</b>' +
+      (an ? '<span class="an">✔ An</span>' : hat ? '<button class="kaufen level">Anziehen</button>'
+        : '<button class="kaufen' + (SAVE[s.geld] < s.preis ? ' arm' : '') + '">' + GELD[s.geld] + ' ' + s.preis + '</button>'));
+    d.onclick = () => {
+      if (an) return;
+      if (hat) { if (sk) SAVE.skinWahl[id] = sk; else delete SAVE.skinWahl[id]; speichern(); baueMenu(); snd(700, 0.08, 'square', 0.05, 1000); }
+      else skinKaufen(id, sk);
+    };
+    liste.appendChild(d);
+  }
+}
+function skinHeldWechseln(r) {
+  const meine = HELD_IDS.filter(id => SAVE.helden.includes(id));
+  SAVE.held = meine[(meine.indexOf(SAVE.held) + r + meine.length) % meine.length]; speichern(); baueMenu();
+}
 
 // =====================================================================
 //  GLÜCKS-STERNE  (antippen → wird vielleicht seltener → Belohnung!)
@@ -2435,9 +2559,9 @@ const DROP_INHALT = [
   [['muenzen', 50], ['pp', 25], ['credits', 20]],
   [['muenzen', 120], ['pp', 60], ['credits', 50], ['passxp', 100]],
   [['muenzen', 300], ['pp', 150], ['credits', 120], ['smaragde', 5]],
-  [['muenzen', 700], ['credits', 300], ['smaragde', 10], ['held', 400]],
-  [['held', 99999]],
-  [['held', 99999], ['smaragde', 25], ['credits', 1500]],      // ULTRA
+  [['muenzen', 700], ['credits', 300], ['smaragde', 10], ['held', 400], ['skin', 1]],
+  [['held', 99999], ['skin', 1]],
+  [['held', 99999], ['smaragde', 25], ['credits', 1500], ['skin', 1]],      // ULTRA
 ];
 let DROP = null;     // der Stern, der gerade geöffnet wird
 function seltenheitWuerfeln() {
@@ -2492,6 +2616,13 @@ function dropBelohnung(selt) {
     const zu = HELD_IDS.filter(id => !SAVE.helden.includes(id) && !HEROES[id].nurPass && HEROES[id].preis <= menge);
     if (zu.length) { const id = pick(zu); SAVE.helden.push(id); return '🦸 ' + HEROES[id].name + ' gehört jetzt dir!'; }
     [art, menge] = selt >= 4 ? ['credits', 1000] : ['credits', 300];
+  }
+  if (art === 'skin') {
+    // zufälliger Skin für einen Kämpfer, den du hast
+    const moeglich = [];
+    for (const id of SAVE.helden) for (const sk of SKIN_IDS) if (!hatSkin(id, sk)) moeglich.push([id, sk]);
+    if (moeglich.length) { const [id, sk] = pick(moeglich); (SAVE.skins[id] = SAVE.skins[id] || []).push(sk); return '👕 Skin: ' + SKINS[sk].name + ' für ' + HEROES[id].name + '!'; }
+    [art, menge] = ['credits', 300];
   }
   if (art === 'passxp') { SAVE.pass.xp += menge; return '+' + menge + ' 🎟️ Pass-Punkte'; }
   SAVE[art] += menge;
@@ -2749,7 +2880,7 @@ function baueMenu() {
   const h = HEROES[SAVE.held];
   document.getElementById('pokale').textContent = SAVE.pokale;
   document.getElementById('pokale3').textContent = SAVE.pokale;
-  for (const k of ['credits', 'muenzen', 'pp', 'smaragde']) for (const n of ['', '2', '3', '4']) { const e = document.getElementById(k + n); if (e) e.textContent = SAVE[k]; }
+  for (const k of ['credits', 'muenzen', 'pp', 'smaragde']) for (const n of ['', '2', '3', '4', '5']) { const e = document.getElementById(k + n); if (e) e.textContent = SAVE[k]; }
   document.getElementById('lobbyName').textContent = h.name;
   document.getElementById('lobbyTitel').textContent = h.titel + ' · Stufe ' + levelVon(SAVE.held);
   document.getElementById('btnLevel').textContent = levelKnopfText(SAVE.held);
@@ -2758,6 +2889,7 @@ function baueMenu() {
   if (!STUFEN[SAVE.stufe]) SAVE.stufe = 'normal';
   document.getElementById('btnStufe').textContent = 'Gegner: ' + STUFEN[SAVE.stufe].name;
   baueAufgabenUndPass();
+  baueSkins();
   // Pokal-Weg: nächste Belohnung
   const weg = document.getElementById('weg'), offen = offeneBelohnungen();
   weg.classList.toggle('gift', offen.length > 0);
@@ -2791,7 +2923,7 @@ function baueMenu() {
     const d = document.createElement('div');
     d.className = 'karte' + (SAVE.held === id ? ' aktiv' : '') + (gesperrt ? ' zu' : '');
     const cvs = document.createElement('canvas'); cvs.width = 90; cvs.height = 90;
-    const cc = cvs.getContext('2d'); hd.draw(cc, 45, 52, 24, Math.PI / 2, 0);
+    const cc = cvs.getContext('2d'); zeichneHeld(cc, hd, SAVE.skinWahl[id], 45, 52, 24, Math.PI / 2, 0);
     d.appendChild(cvs);
     d.insertAdjacentHTML('beforeend', '<b>' + hd.name + '</b><small>' + hd.titel + '<br>' + hd.desc + '</small>' +
       wertBalken('❤️ Leben', hd.hp / 5400) + wertBalken('👟 Tempo', (hd.speed - 120) / 80) + wertBalken('🎯 Reichw.', hd.range / 540) +
@@ -2835,7 +2967,7 @@ function zeichneVorschau(t) {
   const hx = w / 2, hy = h - 100 - bob;
   const a = Math.atan2(mausY - (r.top + hy), mausX - (r.left + hx));
   c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(w / 2, h - 50, 50 - bob, 14, 0, 0, 7); c.fill();
-  c.save(); c.translate(hx, hy); c.scale(2.4, 2.4); h0.draw(c, 0, 0, 24, a, t); c.restore();
+  c.save(); c.translate(hx, hy); c.scale(2.4, 2.4); zeichneHeld(c, h0, SAVE.skinWahl[SAVE.held], 0, 0, 24, a, t); c.restore();
 }
 
 // Fliegende Funken im Hintergrund
@@ -2883,6 +3015,10 @@ document.getElementById('tabChaos').onclick = () => {
   dropModusSetzen('chaos');
 };
 document.getElementById('dropZurueck').onclick = oeffne('start');
+document.getElementById('btnSkins').onclick = oeffne('skinSchirm');
+document.getElementById('skinZurueck').onclick = oeffne('start');
+document.getElementById('skinLinks').onclick = () => skinHeldWechseln(-1);
+document.getElementById('skinRechts').onclick = () => skinHeldWechseln(1);
 document.getElementById('btnAufgaben').onclick = oeffne('aufgabenSchirm');
 document.getElementById('btnPass').onclick = oeffne('passSchirm');
 document.getElementById('aufgabenZumPass').onclick = oeffne('passSchirm');
