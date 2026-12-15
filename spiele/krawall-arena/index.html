@@ -28,29 +28,83 @@
   .hilfe{font-size:.85rem;color:#cfc6ff;text-align:center;max-width:42rem;line-height:1.5}
   #raus{position:fixed;top:8px;left:8px;background:rgba(0,0,0,.45);color:#fff;border:2px solid #fff6;border-radius:10px;padding:.3rem .7rem;font-size:1rem;cursor:pointer;display:none}
   #zurueck{color:#cfc6ff;font-size:.9rem;margin-top:.5rem}
+  button.mini{font-size:.95rem;padding:.3rem 1rem;background:#4b3c9a;box-shadow:0 4px 0 #2b2160;color:#fff}
+  button.gross{font-size:2.4rem;padding:.6rem 3.5rem;animation:puls 1.2s ease-in-out infinite}
+  @keyframes puls{50%{transform:scale(1.06)}}
+  #start{justify-content:flex-start}
+  #start h1{margin-top:.2em}
+  .lobby{position:relative;display:flex;flex-direction:column;align-items:center}
+  #vorschau{width:260px;height:240px;cursor:pointer}
+  .heldName{font-size:2rem;font-weight:bold;color:#fff;text-shadow:0 3px 0 #000;margin-top:-.4rem}
+  .heldTitel{color:#cfc6ff;margin-bottom:.3rem}
+  .weg{background:#2b2160;border:3px solid #4b3c9a;border-radius:12px;padding:.35rem .9rem;font-size:.95rem;text-align:center;min-width:240px}
+  .balken{height:10px;background:#140d33;border-radius:6px;overflow:hidden;margin-top:4px}
+  .balken i{display:block;height:100%;background:linear-gradient(90deg,#ffd23f,#ff9d2b)}
+  .karte .wert{display:flex;align-items:center;gap:4px;font-size:.7rem;color:#cfc6ff;text-align:left}
+  .karte .wert span{width:58px}
+  .karte .wert .balken{flex:1;height:7px;margin:0}
+  .karte .wert .balken i{background:#7dff8a}
+  .sterne{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+  .sterne i{position:absolute;width:6px;height:6px;border-radius:50%;background:#ffd23f;opacity:.5;animation:fliegen linear infinite}
+  @keyframes fliegen{from{transform:translateY(105vh)}to{transform:translateY(-10vh)}}
+  .schirm > *{position:relative}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <button id="raus">✖ Aufgeben</button>
 
-<div id="menu" class="schirm">
+<!-- ===== STARTMENÜ (Lobby) ===== -->
+<div id="start" class="schirm">
+  <div class="sterne" id="sterne"></div>
   <h1>KRAWALL-ARENA</h1>
   <div class="pokale">🏆 <span id="pokale">0</span> Pokale</div>
+  <div class="weg" id="weg"></div>
+  <div class="lobby">
+    <canvas id="vorschau" title="Kämpfer wechseln"></canvas>
+    <div class="heldName" id="lobbyName"></div>
+    <div class="heldTitel" id="lobbyTitel"></div>
+  </div>
+  <div class="reihe">
+    <button class="los klein" id="btnHelden">🦸 Kämpfer</button>
+    <button class="los klein" id="btnModus">🎮 <span id="modusName"></span></button>
+  </div>
+  <button class="los gross" id="los">SPIELEN!</button>
+  <div class="reihe"><button class="los mini" id="btnHilfe">❓ So geht's</button></div>
+  <a id="zurueck" href="../../">⬅ Zur Spiele-Übersicht</a>
+</div>
+
+<!-- ===== KÄMPFER-AUSWAHL ===== -->
+<div id="heldenSchirm" class="schirm" style="display:none">
   <h2>Wähle deinen Kämpfer</h2>
+  <div class="pokale">🏆 <span id="pokale2">0</span> Pokale</div>
   <div class="reihe" id="helden"></div>
+  <button class="los" id="heldenFertig">✔ Fertig</button>
+</div>
+
+<!-- ===== MODUS-AUSWAHL ===== -->
+<div id="modusSchirm" class="schirm" style="display:none">
   <h2>Spielmodus</h2>
   <div class="reihe">
     <div class="modus" data-m="gem"><b>💎 Kristall-Jagd</b><small>3 gegen 3: Sammelt 10 Kristalle und haltet sie 15 Sekunden!</small></div>
     <div class="modus" data-m="sd"><b>☠️ Letzter Überlebender</b><small>Jeder gegen jeden. Giftwolken kommen näher!</small></div>
   </div>
-  <button class="los" id="los">LOS!</button>
-  <div class="hilfe">
-    🎮 <b>PC:</b> WASD laufen · Maus zielen · Linksklick schießen · <b>E</b>, Leertaste oder Rechtsklick = SUPER<br>
-    📱 <b>Handy/Tablet:</b> links ziehen = laufen · rechts ziehen + loslassen = schießen (nur tippen = automatisch zielen) · gelber Knopf = SUPER<br>
-    Im Busch bist du unsichtbar! Treffer laden deinen Super auf. Wer nicht kämpft, heilt sich.
+  <button class="los klein" id="modusZurueck">⬅ Zurück</button>
+</div>
+
+<!-- ===== ANLEITUNG ===== -->
+<div id="hilfeSchirm" class="schirm" style="display:none">
+  <h2>So geht's</h2>
+  <div class="hilfe" style="font-size:1rem">
+    🎮 <b>PC:</b> WASD laufen · Maus zielen · Linksklick schießen · <b>E</b>, Leertaste oder Rechtsklick = SUPER<br><br>
+    📱 <b>Handy/Tablet:</b> links ziehen = laufen · rechts ziehen + loslassen = schießen (nur tippen = automatisch zielen) · gelber Knopf = SUPER<br><br>
+    🌿 Im Busch bist du unsichtbar!<br>
+    ⭐ Treffer laden deinen Super auf.<br>
+    ❤️ Wer 3 Sekunden nicht kämpft, heilt sich.<br>
+    🏆 Gewinne Pokale, um neue Kämpfer freizuschalten!<br><br>
+    ⌨️ Im Startmenü: <b>Enter</b> = Spielen
   </div>
-  <a id="zurueck" href="../../">⬅ Zur Spiele-Übersicht</a>
+  <button class="los klein" id="hilfeZurueck">⬅ Zurück</button>
 </div>
 
 <div id="ende" class="schirm" style="display:none">
@@ -235,7 +289,7 @@ const HEROES = {
   funki: {
     name: 'Funki', titel: 'Blitz-Roboter', need: 0, color: '#ffcc33',
     desc: 'Funken-Schrot aus der Nähe. Super: Turbo-Sprung!',
-    hp: 3800, speed: 175, reload: 1.35, range: 280, aiRange: 240, superRange: 330, shotSpeed: 760,
+    hp: 3800, speed: 175, reload: 1.35, range: 280, zielBreite: 0.25, aiRange: 240, superRange: 330, shotSpeed: 760,
     attack(b, a) {
       for (let i = 0; i < 5; i++) shoot(b, a + (i - 2) * 0.11, { speed: 760, range: 280, dmg: 300, r: 6, color: '#fff27a', gain: 0.05 });
       sndNah(b.x, b.y, 900, 0.08, 'square', 0.05, 300);
@@ -317,7 +371,7 @@ const HEROES = {
   lumi: {
     name: 'Lumi', titel: 'Glühwürmchen', need: 40, color: '#9a6bff',
     desc: 'Licht-Kugel, die von Wänden abprallt. Super: Heil-Licht fürs Team!',
-    hp: 3100, speed: 172, reload: 1.4, range: 480, aiRange: 430, superRange: 99999, shotSpeed: 640,
+    hp: 3100, speed: 172, reload: 1.4, range: 480, superFrei: true, aiRange: 430, superRange: 99999, shotSpeed: 640,
     attack(b, a) {
       shoot(b, a, { speed: 640, range: 480, dmg: 780, r: 10, color: '#9ffcff', bounce: 2, gain: 0.22, kind: 'ball' });
       sndNah(b.x, b.y, 700, 0.15, 'sine', 0.07, 1400);
@@ -348,7 +402,7 @@ const HEROES = {
   zack: {
     name: 'Zack', titel: 'Feuer-Echse', need: 70, color: '#ff6a2b',
     desc: 'Flammenwerfer, trifft mehrere auf einmal. Super: Riesen-Feuerball!',
-    hp: 4300, speed: 165, reload: 0.95, range: 230, aiRange: 200, superRange: 480, shotSpeed: 560,
+    hp: 4300, speed: 165, reload: 0.95, range: 230, zielBreite: 0.2, aiRange: 200, superRange: 480, shotSpeed: 560,
     attack(b, a) {
       for (let i = -1; i <= 1; i++) shoot(b, a + i * 0.17, { speed: 560, range: 230, dmg: 360, r: 11, color: '#ffa020', pierce: true, gain: 0.035, kind: 'flame' });
       sndNah(b.x, b.y, 150, 0.15, 'sawtooth', 0.05, 80);
@@ -369,6 +423,162 @@ const HEROES = {
       c.fillStyle = '#ffd08a'; c.beginPath(); c.ellipse(x, y + r * 0.35, r * 0.6, r * 0.4, 0, 0, 7); c.fill();
       c.fillStyle = '#fff4d0'; for (const s of [-1, 1]) { c.beginPath(); c.moveTo(x + s * r * 0.35, y - r * 0.8); c.lineTo(x + s * r * 0.6, y - r * 1.35); c.lineTo(x + s * r * 0.7, y - r * 0.7); c.fill(); }
       augen(c, x, y, r, a, 0.24);
+    },
+  },
+
+  // ---------------- NEUE KÄMPFER ----------------
+  kralle: {
+    name: 'Kralle', titel: 'Ninja-Katze', need: 100, color: '#8a8cab',
+    desc: 'Super schnell, Krallen-Hieb aus der Nähe. Super: wird unsichtbar!',
+    hp: 3600, speed: 200, reload: 0.9, range: 150, aiRange: 130, superRange: 650, shotSpeed: 900, zielBreite: 0.3, superFrei: true,
+    attack(b, a) {
+      for (let i = -1; i <= 1; i++) shoot(b, a + i * 0.22, { speed: 900, range: 150, dmg: 450, r: 10, color: '#ffffff', gain: 0.07, kind: 'kralle' });
+      sndNah(b.x, b.y, 1600, 0.07, 'sawtooth', 0.04, 500);
+    },
+    // Super: 4 Sekunden unsichtbar + schneller. Der nächste Angriff macht extra Schaden!
+    superAtk(b) {
+      b.tarnT = 4;
+      for (let i = 0; i < 18; i++) G.parts.push({ x: b.x, y: b.y, vx: rand(-150, 150), vy: rand(-150, 150), t: 0, max: .6, col: '#3a3050', size: rand(6, 12) });
+      sndNah(b.x, b.y, 900, 0.4, 'sine', 0.07, 200);
+    },
+    aiSuper(b, t, d) { return t && d < 650 && d > 160; },
+    draw(c, x, y, r, a, t) {
+      // Schwanz
+      const k = a + Math.PI; c.strokeStyle = '#5d5f7a'; c.lineWidth = 6; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(x + Math.cos(k) * r * 0.8, y + Math.sin(k) * r * 0.8);
+      c.quadraticCurveTo(x + Math.cos(k + 0.5) * r * 1.5, y + Math.sin(k + 0.5) * r * 1.5 + Math.sin(t * 5) * 4, x + Math.cos(k - 0.3) * r * 1.7, y + Math.sin(k - 0.3) * r * 1.7); c.stroke();
+      // Ohren
+      c.fillStyle = this.color; c.strokeStyle = 'rgba(0,0,0,.55)'; c.lineWidth = 3;
+      for (const s of [-1, 1]) { c.beginPath(); c.moveTo(x + s * r * 0.2, y - r * 0.75); c.lineTo(x + s * r * 0.75, y - r * 1.35); c.lineTo(x + s * r * 0.9, y - r * 0.35); c.closePath(); c.fill(); c.stroke(); }
+      koerper(c, x, y, r, this.color);
+      // Ninja-Maske + rotes Stirnband
+      c.fillStyle = '#2a2340'; c.beginPath(); c.roundRect(x - r * 0.95, y - r * 0.5, r * 1.9, r * 0.5, r * 0.2); c.fill();
+      c.strokeStyle = '#e03050'; c.lineWidth = 3;
+      for (const s of [0, 1]) { c.beginPath(); c.moveTo(x + r * 0.9, y - r * 0.3); c.lineTo(x + r * 1.45, y - r * 0.4 + s * 8 + Math.sin(t * 8 + s) * 3); c.stroke(); }
+      augen(c, x, y, r, a, 0.2);
+      // Schnurrhaare
+      c.strokeStyle = '#ddd'; c.lineWidth = 1.5;
+      for (const s of [-1, 1]) for (const v of [-3, 3]) { c.beginPath(); c.moveTo(x + s * r * 0.3, y + r * 0.3); c.lineTo(x + s * r * 1.1, y + r * 0.3 + v); c.stroke(); }
+      c.fillStyle = '#ff8fb0'; circ(c, x, y + r * 0.25, 3);
+    },
+  },
+  eisi: {
+    name: 'Eisi', titel: 'Eis-Pinguin', need: 130, color: '#26324d',
+    desc: 'Eis-Zapfen machen Gegner langsam. Super: Bauch-Rutscher!',
+    hp: 3400, speed: 170, reload: 1.3, range: 420, aiRange: 380, superRange: 360, shotSpeed: 820,
+    attack(b, a) {
+      shoot(b, a, { speed: 820, range: 420, dmg: 750, r: 7, color: '#bff4ff', gain: 0.2, kind: 'eis', slow: 1.0 });
+      sndNah(b.x, b.y, 1800, 0.1, 'triangle', 0.05, 900);
+    },
+    // Super: rutscht auf dem Bauch nach vorne und schubst alle weg
+    superAtk(b, a) {
+      b.dash = { vx: Math.cos(a) * 800, vy: Math.sin(a) * 800, t: 0, dur: 0.45, hit: new Set() };
+      sndNah(b.x, b.y, 300, 0.45, 'sawtooth', 0.06, 900);
+    },
+    draw(c, x, y, r, a, t) {
+      // Flossen
+      c.fillStyle = '#1a2238';
+      for (const s of [-1, 1]) { c.beginPath(); c.ellipse(x + s * r * 0.95, y + r * 0.15, r * 0.25, r * 0.55, s * (0.4 + Math.sin(t * 6) * 0.15), 0, 7); c.fill(); }
+      koerper(c, x, y, r, this.color);
+      // weißer Bauch
+      c.fillStyle = '#f4f8ff'; c.beginPath(); c.ellipse(x, y + r * 0.15, r * 0.65, r * 0.75, 0, 0, 7); c.fill();
+      // Schal
+      c.fillStyle = '#3fb4ff'; c.fillRect(x - r * 0.8, y + r * 0.05, r * 1.6, r * 0.25);
+      c.fillRect(x + r * 0.35, y + r * 0.2, r * 0.25, r * 0.5);
+      augen(c, x, y - r * 0.05, r, a, 0.2);
+      // Schnabel (zeigt in Blickrichtung)
+      const ex = Math.cos(a), ey = Math.sin(a);
+      c.fillStyle = '#ff9d2b'; c.beginPath();
+      c.moveTo(x + ex * r * 0.25 - r * 0.18, y - r * 0.12); c.lineTo(x + ex * r * 0.25 + r * 0.18, y - r * 0.12); c.lineTo(x + ex * r * 0.55, y - r * 0.12 + Math.max(0, ey) * r * 0.35 + r * 0.12); c.closePath(); c.fill();
+    },
+  },
+  okti: {
+    name: 'Okti', titel: 'Tinten-Krake', need: 160, color: '#e0508a',
+    desc: 'Spritzt 4 Tinten-Kleckse. Super: Tinten-Strudel zieht Gegner rein!',
+    hp: 3300, speed: 168, reload: 1.2, range: 400, aiRange: 360, superRange: 420, shotSpeed: 600, zielBreite: 0.18, superFrei: true,
+    attack(b, a) {
+      for (let i = 0; i < 4; i++) shoot(b, a + (i - 1.5) * 0.09, { speed: 600 - i % 2 * 60, range: 400, dmg: 330, r: 8, color: '#5a2a8a', gain: 0.05, kind: 'tinte' });
+      sndNah(b.x, b.y, 250, 0.12, 'sine', 0.07, 120);
+    },
+    superAtk(b, a, d) {
+      const dd = clamp(d == null ? 300 : d, 80, 420);
+      lob(b, b.x + Math.cos(a) * dd, b.y + Math.sin(a) * dd, { dur: 0.6, color: '#5a2a8a', size: 16,
+        onLand: (x, y) => { G.areas.push({ x, y, rad: 150, t: 0, dur: 3, tick: 0, team: b.team, owner: b, type: 'strudel', dps: 450, pull: 120 }); sndNah(x, y, 200, 0.6, 'sine', 0.09, 60); } });
+    },
+    draw(c, x, y, r, a, t) {
+      // Tentakel
+      c.strokeStyle = '#c03a72'; c.lineWidth = 6; c.lineCap = 'round';
+      for (let i = 0; i < 6; i++) {
+        const k = Math.PI * 0.15 + i / 5 * Math.PI * 0.7, w = Math.sin(t * 6 + i) * 0.25;
+        c.beginPath(); c.moveTo(x + Math.cos(k) * r * 0.6, y + Math.sin(k) * r * 0.6);
+        c.quadraticCurveTo(x + Math.cos(k + w) * r * 1.2, y + Math.sin(k + w) * r * 1.2, x + Math.cos(k - w) * r * 1.5, y + Math.sin(k - w) * r * 1.5); c.stroke();
+      }
+      koerper(c, x, y - r * 0.1, r, this.color);
+      c.fillStyle = '#ff9ac0'; for (const [dx, dy] of [[-0.5, -0.6], [0.45, -0.7], [0.1, -0.85]]) circ(c, x + dx * r, y + dy * r, r * 0.12);
+      augen(c, x, y - r * 0.05, r, a, 0.28);
+    },
+  },
+  hacki: {
+    name: 'Hacki', titel: 'Biber-Baumeister', need: 200, color: '#9a6232',
+    desc: 'Wirft Holzspäne. Super: baut einen Holz-Turm, der von allein schießt!',
+    hp: 4200, speed: 160, reload: 1.2, range: 380, aiRange: 340, superRange: 450, shotSpeed: 800, zielBreite: 0.06, superFrei: true,
+    attack(b, a) {
+      for (const k of [-0.04, 0.04]) shoot(b, a + k, { speed: 800, range: 380, dmg: 450, r: 7, color: '#e0b070', gain: 0.11, kind: 'holz' });
+      sndNah(b.x, b.y, 500, 0.06, 'square', 0.05, 250);
+    },
+    superAtk(b, a) {
+      const tu = { x: b.x + Math.cos(a) * 45, y: b.y + Math.sin(a) * 45, r: 18, team: b.team, owner: b, name: b.name + 's Turm',
+        hp: 3000, maxHp: 3000, life: 12, cd: 0.6, dmgMul: b.dmgMul, ang: a };
+      befreien(tu); G.tuerme.push(tu);
+      sndNah(b.x, b.y, 220, 0.3, 'square', 0.07, 440);
+    },
+    aiSuper(b, t, d) { return t && d < 450; },
+    draw(c, x, y, r, a) {
+      // platter Schwanz
+      const k = a + Math.PI;
+      c.save(); c.translate(x + Math.cos(k) * r * 1.05, y + Math.sin(k) * r * 1.05); c.rotate(k);
+      c.fillStyle = '#5a3a1a'; c.beginPath(); c.ellipse(0, 0, r * 0.6, r * 0.4, 0, 0, 7); c.fill();
+      c.strokeStyle = '#3a2410'; c.lineWidth = 1.5; for (const v of [-4, 0, 4]) { c.beginPath(); c.moveTo(-r * 0.4, v); c.lineTo(r * 0.4, v); c.stroke(); }
+      c.restore();
+      c.fillStyle = this.color; for (const s of [-1, 1]) circ(c, x + s * r * 0.65, y - r * 0.75, r * 0.25);
+      koerper(c, x, y, r, this.color);
+      c.fillStyle = '#d9a873'; c.beginPath(); c.ellipse(x, y + r * 0.3, r * 0.5, r * 0.38, 0, 0, 7); c.fill();
+      c.fillStyle = '#2a1a10'; circ(c, x, y + r * 0.12, r * 0.13);
+      c.fillStyle = '#fff'; c.strokeStyle = '#999'; c.lineWidth = 1;
+      for (const s of [-1, 1]) { c.fillRect(x + (s < 0 ? -r * 0.2 : 0), y + r * 0.35, r * 0.2, r * 0.3); c.strokeRect(x + (s < 0 ? -r * 0.2 : 0), y + r * 0.35, r * 0.2, r * 0.3); }
+      augen(c, x, y - r * 0.1, r * 0.9, a);
+    },
+  },
+  rumms: {
+    name: 'Rumms', titel: 'Maulwurf-Sprengmeister', need: 250, color: '#8a7766',
+    desc: 'Wirft 3 Bomben über Wände. Super: Mega-Bombe sprengt sogar Wände weg!',
+    hp: 3000, speed: 165, reload: 1.6, range: 380, aiRange: 360, superRange: 400, lob: true, lobRad: 50, superFrei: true,
+    lobZiele(d) { const dd = clamp(d == null ? 300 : d, 130, 340); return [dd - 65, dd, dd + 65]; },
+    attack(b, a, d) {
+      for (const dd of this.lobZiele(d))
+        lob(b, b.x + Math.cos(a) * dd, b.y + Math.sin(a) * dd, { dur: 0.45 + dd / 2000, color: '#e03a2a', size: 7,
+          onLand: (x, y) => explode(x, y, 50, 500, b, 0.09, '#ff8a30') });
+      sndNah(b.x, b.y, 350, 0.1, 'square', 0.05, 200);
+    },
+    superAtk(b, a, d) {
+      const dd = clamp(d == null ? 300 : d, 60, 400);
+      lob(b, b.x + Math.cos(a) * dd, b.y + Math.sin(a) * dd, { dur: 0.8, color: '#333', size: 20,
+        onLand: (x, y) => { explode(x, y, 140, 1800, b, 0, '#ff6a20'); sprengen(x, y, 130); G.shake = Math.max(G.shake, 10); } });
+    },
+    draw(c, x, y, r, a, t) {
+      // Grabe-Krallen
+      c.fillStyle = '#f0d0c0';
+      for (const s of [-1, 1]) circ(c, x + s * r * 0.95, y + r * 0.4, r * 0.28);
+      koerper(c, x, y, r, this.color);
+      // Bauhelm mit Lampe
+      c.fillStyle = '#ffcc22'; c.strokeStyle = 'rgba(0,0,0,.55)'; c.lineWidth = 3;
+      c.beginPath(); c.arc(x, y - r * 0.3, r * 0.85, Math.PI, 0); c.closePath(); c.fill(); c.stroke();
+      c.fillStyle = (Math.sin(t * 4) > 0) ? '#fffbe0' : '#fff38a'; circ(c, x, y - r * 0.85, r * 0.2);
+      // Rosa Sternnase in Blickrichtung
+      const ex = Math.cos(a), ey = Math.sin(a);
+      c.fillStyle = '#ff7aa8'; circ(c, x + ex * r * 0.4, y + r * 0.25 + ey * r * 0.2, r * 0.2);
+      // kleine Augen
+      c.fillStyle = '#1a1a2a'; for (const s of [-1, 1]) circ(c, x + s * r * 0.3 + ex * r * 0.15, y - r * 0.05, r * 0.09);
     },
   },
 };
