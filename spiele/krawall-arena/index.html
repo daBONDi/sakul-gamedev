@@ -41,6 +41,19 @@
   #aufgabenListe{display:flex;flex-direction:column;gap:.6rem;align-items:center}
   .passKopf{background:#2b2160;border:3px solid #ffd23f;border-radius:14px;padding:.5rem 1rem;width:min(420px,92vw);box-sizing:border-box;text-align:center;font-size:1.1rem}
   #passListe{display:flex;flex-direction:column;gap:.4rem;width:min(420px,92vw);max-height:52vh;overflow-y:auto;padding:.3rem;margin-top:.5rem}
+  .passReihe{display:grid;grid-template-columns:44px 1fr 1fr;gap:.35rem;align-items:stretch}
+  .passReihe.titel{font-weight:bold;color:#cfc6ff;text-align:center;font-size:.85rem;position:sticky;top:0;background:#2a1d66;z-index:1;padding:.2rem 0;border-radius:8px}
+  .passReihe .p{display:flex;align-items:center;justify-content:center;font-weight:bold;background:#4b3c9a;border-radius:10px}
+  .passReihe .feld{display:flex;align-items:center;justify-content:space-between;gap:.3rem;border-radius:10px;padding:.35rem .5rem;font-size:.95rem;border:3px solid #4b3c9a;background:#2b2160}
+  .passReihe .feld.gold{border-color:#1a8a4a;background:#173d2a}
+  .passReihe.gross .feld span:first-child{color:#ffd23f;font-weight:bold}
+  .passReihe .feld.fertig{opacity:.45}
+  .passReihe .feld.offen{border-color:#7dff8a;background:#1f5a3a}
+  .passReihe .feld button{font-weight:bold;border:none;border-radius:8px;padding:.2rem .5rem;background:#7dff8a;color:#063;box-shadow:0 3px 0 #2a8a4a;cursor:pointer;font-size:.8rem}
+  .goldKaufen{display:block;margin:.5rem auto 0;font-size:1.05rem;font-weight:bold;padding:.45rem 1rem;border:none;border-radius:12px;background:linear-gradient(#5fffa0,#1aa85a);color:#063;box-shadow:0 4px 0 #0a5a2a;cursor:pointer;animation:puls 1.2s ease-in-out infinite}
+  .goldKaufen.arm{filter:grayscale(.6);animation:none}
+  .goldKaufen small{font-weight:normal}
+  .goldAktiv{margin-top:.4rem;color:#7dff8a;font-weight:bold}
   .stufe.held .b{color:#7dff8a;font-weight:bold}
   button.mini{font-size:.95rem;padding:.3rem 1rem;background:#4b3c9a;box-shadow:0 4px 0 #2b2160;color:#fff}
   button.gross{font-size:2.4rem;padding:.6rem 3.5rem;animation:puls 1.2s ease-in-out infinite}
@@ -92,7 +105,7 @@
 <div id="start" class="schirm">
   <div class="sterne" id="sterne"></div>
   <h1>KRAWALL-ARENA</h1>
-  <div class="geld"><span title="Pokale">🏆 <span id="pokale">0</span></span><span title="Credits">💠 <span id="credits">0</span></span><span title="Münzen">🪙 <span id="muenzen">0</span></span><span title="Power-Punkte">🔋 <span id="pp">0</span></span></div>
+  <div class="geld"><span title="Pokale">🏆 <span id="pokale">0</span></span><span title="Credits">💠 <span id="credits">0</span></span><span title="Münzen">🪙 <span id="muenzen">0</span></span><span title="Power-Punkte">🔋 <span id="pp">0</span></span><span title="Smaragde">💚 <span id="smaragde">0</span></span></div>
   <div class="weg" id="weg" title="Pokal-Weg öffnen"></div>
   <div class="lobby">
     <canvas id="vorschau" title="Kämpfer wechseln"></canvas>
@@ -117,7 +130,7 @@
 <!-- ===== KÄMPFER-AUSWAHL ===== -->
 <div id="heldenSchirm" class="schirm" style="display:none">
   <h2>Wähle deinen Kämpfer</h2>
-  <div class="geld"><span>💠 <span id="credits2">0</span></span><span>🪙 <span id="muenzen2">0</span></span><span>🔋 <span id="pp2">0</span></span></div>
+  <div class="geld"><span>💠 <span id="credits2">0</span></span><span>🪙 <span id="muenzen2">0</span></span><span>🔋 <span id="pp2">0</span></span><span>💚 <span id="smaragde2">0</span></span></div>
   <div class="reihe" id="helden"></div>
   <button class="los" id="heldenFertig">✔ Fertig</button>
 </div>
@@ -136,6 +149,7 @@
 <!-- ===== PASS ===== -->
 <div id="passSchirm" class="schirm" style="display:none">
   <h2>🎟️ Krawall-Pass</h2>
+  <div class="geld"><span>💚 <span id="smaragde4">0</span> Smaragde</span></div>
   <div class="passKopf" id="passKopf"></div>
   <div id="passListe"></div>
   <div class="reihe">
@@ -147,7 +161,7 @@
 <!-- ===== POKAL-WEG ===== -->
 <div id="wegSchirm" class="schirm" style="display:none">
   <h2>🏆 Pokal-Weg</h2>
-  <div class="geld"><span>🏆 <span id="pokale3">0</span></span><span>💠 <span id="credits3">0</span></span><span>🪙 <span id="muenzen3">0</span></span><span>🔋 <span id="pp3">0</span></span></div>
+  <div class="geld"><span>🏆 <span id="pokale3">0</span></span><span>💠 <span id="credits3">0</span></span><span>🪙 <span id="muenzen3">0</span></span><span>🔋 <span id="pp3">0</span></span><span>💚 <span id="smaragde3">0</span></span></div>
   <div id="wegListe"></div>
   <button class="los klein" id="wegZurueck">⬅ Zurück</button>
 </div>
@@ -176,6 +190,7 @@
     ❤️ Wer 3 Sekunden nicht kämpft, heilt sich.<br>
     🏆 Gewinne Pokale! Auf dem Pokal-Weg gibt es dafür 💠 Credits.<br>
     💠 Mit Credits kaufst du neue Kämpfer. Jedes Spiel gibt auch ein paar Credits.<br>
+    💚 Smaragde gibt es für Aufgaben (+2) und im Pass. Für 20 💚 kaufst du den Smaragd-Pass mit Extra-Belohnungen!<br>
     📋 Aufgaben geben 🎟️ Pass-Punkte. Im Pass gibt es Belohnungen und sogar Gratis-Kämpfer!<br>
     🪙 Münzen + 🔋 Power-Punkte machen deine Kämpfer stärker (bis Stufe 9)! Jede Stufe: +7 % Leben und Schaden.<br><br>
     ⌨️ Im Startmenü: <b>Enter</b> = Spielen
@@ -222,6 +237,7 @@ if (!SAVE.helden) {
 if (SAVE.credits == null) SAVE.credits = 0;
 if (SAVE.muenzen == null) SAVE.muenzen = 0;
 if (SAVE.pp == null) SAVE.pp = 0;
+if (SAVE.smaragde == null) SAVE.smaragde = 10;   // Start-Geschenk: 10 Smaragde
 if (!SAVE.level) SAVE.level = {};
 // ---------- AUFGABEN ----------
 const AUFGABEN_ARTEN = {
@@ -248,14 +264,27 @@ if (!SAVE.aufgaben) { SAVE.aufgaben = []; for (let i = 0; i < 3; i++) SAVE.aufga
 // ---------- PASS ----------
 const PASS_XP = 200, PASS_STUFEN = 30;
 if (!SAVE.pass) SAVE.pass = { xp: 0, abgeholt: [], saison: 1 };
+if (!SAVE.pass.gold) SAVE.pass.gold = [];        // abgeholte Smaragd-Pass-Stufen
+const SMARAGD_PASS_PREIS = 20;
 const PASS = [];
 for (let i = 1; i <= PASS_STUFEN; i++) {
   if (i === 15 || i === 30) PASS.push({ i, art: 'held', menge: 1, gross: true });
+  else if (i === 10 || i === 20) PASS.push({ i, art: 'smaragde', menge: 10, gross: true });
   else if (i % 5 === 0) PASS.push({ i, art: 'credits', menge: 150 + i * 5, gross: true });
   else { const art = ['muenzen', 'pp', 'muenzen', 'credits'][i % 4]; PASS.push({ i, art, menge: art === 'muenzen' ? 60 + i * 6 : art === 'pp' ? 40 + i * 4 : 40 + i * 2 }); }
 }
+// Smaragd-Pass: zu jeder Stufe gibt es eine EXTRA-Belohnung (größer!)
+for (const w of PASS) {
+  const i = w.i;
+  w.gold = i === 1 ? { art: 'jade' }
+    : i === 12 || i === 24 ? { art: 'smaragde', menge: 5 }
+    : i === 30 ? { art: 'smaragde', menge: 10 }
+    : i % 5 === 0 ? { art: 'credits', menge: 200 + i * 8 }
+    : { art: ['muenzen', 'pp', 'muenzen', 'credits'][i % 4], menge: 0 };
+  if (!w.gold.menge && w.gold.art !== 'jade') w.gold.menge = w.gold.art === 'muenzen' ? 100 + i * 10 : w.gold.art === 'pp' ? 60 + i * 6 : 60 + i * 4;
+}
 function passStufe() { return Math.min(PASS_STUFEN, Math.floor(SAVE.pass.xp / PASS_XP)); }
-function offenePass() { return PASS.filter(w => w.i <= passStufe() && !SAVE.pass.abgeholt.includes(w.i)); }
+function offenePass() { return PASS.filter(w => w.i <= passStufe() && (!SAVE.pass.abgeholt.includes(w.i) || (SAVE.pass.premium && !SAVE.pass.gold.includes(w.i)))); }
 function fertigeAufgaben() { return SAVE.aufgaben.filter(a => a.stand >= a.ziel); }
 
 // ---------- Aufleveln: was kostet die nächste Stufe? ----------
@@ -267,7 +296,7 @@ if (!SAVE.abgeholt) SAVE.abgeholt = [];
 // Pokal-Weg: alle 10 Pokale eine Belohnung, alle 50 eine große
 const WEG = [];
 // Abwechselnd Credits 💠, Münzen 🪙 und Power-Punkte 🔋
-const GELD = { credits: '💠', muenzen: '🪙', pp: '🔋' };
+const GELD = { credits: '💠', muenzen: '🪙', pp: '🔋', smaragde: '💚' };
 for (let i = 1; i <= 100; i++) {
   const art = i % 5 === 0 ? 'credits' : ['credits', 'muenzen', 'pp', 'muenzen'][(i - 1) % 5];
   const menge = i % 5 === 0 ? 100 + i * 4 : art === 'credits' ? 20 + Math.min(i, 30) * 2 : art === 'muenzen' ? 40 + Math.min(i, 40) * 5 : 25 + Math.min(i, 40) * 3;
@@ -956,6 +985,49 @@ const HEROES = {
       c.beginPath(); c.moveTo(x + 2, y - r * 1.25); c.lineTo(x - 5, y - r * 0.85); c.lineTo(x + 1, y - r * 0.88); c.lineTo(x - 3, y - r * 0.55); c.lineTo(x + 6, y - r * 0.98); c.lineTo(x, y - r * 0.95); c.closePath(); c.fill();
     },
   },
+
+  // ---------------- PASS-KÄMPFER (nur im Smaragd-Pass!) ----------------
+  jade: {
+    name: 'Jade', titel: 'Smaragd-Drache', preis: 0, nurPass: true, color: '#2ecc71',
+    desc: 'Smaragd-Kristall zerplatzt in Splitter. Super: Smaragd-Schild für das ganze Team!',
+    hp: 4000, speed: 172, reload: 1.3, range: 420, aiRange: 380, superRange: 500, shotSpeed: 750, superFrei: true,
+    attack(b, a) {
+      shoot(b, a, { speed: 750, range: 420, dmg: 650, r: 10, color: '#2ecc71', gain: 0.2, kind: 'smaragd',
+        onEnd: (x, y) => {
+          // Kristall zerplatzt in 6 Splitter
+          for (let i = 0; i < 6; i++) {
+            shoot(b, i / 6 * Math.PI * 2, { speed: 600, range: 140, dmg: 250, r: 5, color: '#8affc0', gain: 0.03, kind: 'needle' });
+            const nb = G.bullets[G.bullets.length - 1]; nb.x = x; nb.y = y;
+          }
+        } });
+      sndNah(b.x, b.y, 1300, 0.12, 'triangle', 0.06, 2200);
+    },
+    // Super: alle Freunde in der Nähe bekommen 4 Sekunden einen Schild (nur 40 % Schaden) + etwas Heilung
+    superAtk(b) {
+      for (const o of G.brawlers) if (o.alive && o.team === b.team && dist(o, b) < 280) { o.schildT = 4; heal(o, 700); }
+      for (let i = 0; i < 24; i++) { const k = i / 24 * Math.PI * 2; G.parts.push({ x: b.x, y: b.y, vx: Math.cos(k) * 300, vy: Math.sin(k) * 300, t: 0, max: .6, col: '#2ecc71', size: 7 }); }
+      sndNah(b.x, b.y, 600, 0.5, 'sine', 0.08, 1600);
+    },
+    aiSuper(b, t, d) { return (t && d < 500 && b.hp < b.maxHp * 0.7) || G.brawlers.some(o => o.alive && o.team === b.team && o !== b && o.hp < o.maxHp * 0.5 && dist(o, b) < 250); },
+    draw(c, x, y, r, a, t) {
+      // Flügel
+      const flap = Math.sin(t * 6) * 0.15;
+      c.fillStyle = '#1a8a4a'; c.strokeStyle = 'rgba(0,0,0,.5)'; c.lineWidth = 2;
+      for (const s of [-1, 1]) {
+        c.beginPath(); c.moveTo(x + s * r * 0.5, y - r * 0.2);
+        c.lineTo(x + s * r * 1.7, y - r * (0.9 + flap)); c.lineTo(x + s * r * 1.45, y - r * 0.1); c.lineTo(x + s * r * 1.6, y + r * 0.4); c.closePath(); c.fill(); c.stroke();
+      }
+      koerper(c, x, y, r, this.color);
+      // heller Bauch
+      c.fillStyle = '#b8f5c8'; c.beginPath(); c.ellipse(x, y + r * 0.4, r * 0.5, r * 0.35, 0, 0, 7); c.fill();
+      // Hörner
+      c.fillStyle = '#fff4d0'; for (const s of [-1, 1]) { c.beginPath(); c.moveTo(x + s * r * 0.3, y - r * 0.75); c.lineTo(x + s * r * 0.55, y - r * 1.4); c.lineTo(x + s * r * 0.65, y - r * 0.6); c.closePath(); c.fill(); }
+      // Smaragd auf der Stirn
+      c.fillStyle = Math.sin(t * 3) > 0 ? '#7dffb0' : '#00e070'; c.strokeStyle = '#0a5a2a'; c.lineWidth = 1.5;
+      c.beginPath(); c.moveTo(x, y - r * 0.9); c.lineTo(x + 5, y - r * 0.65); c.lineTo(x, y - r * 0.4); c.lineTo(x - 5, y - r * 0.65); c.closePath(); c.fill(); c.stroke();
+      augen(c, x, y + r * 0.05, r, a, 0.22);
+    },
+  },
 };
 const HELD_IDS = Object.keys(HEROES);
 const BOT_NAMEN = ['Bolzi', 'Kiki', 'Mampf', 'Zappi', 'Wusel', 'Pixel', 'Krümel', 'Flitzi', 'Rudi', 'Lotta', 'Knolle', 'Tschüssi', 'Bommel', 'Fips'];
@@ -1092,7 +1164,7 @@ function tor(team) {
   else snd(200, 0.4, 'triangle', 0.08, 100);
   if (G.tore[team] >= 2) { finish(team === 'blau' ? 'sieg' : 'niederlage'); return; }
   // Anstoß: alle zurück an den Start
-  for (const b of G.brawlers) Object.assign(b, { alive: true, hp: b.maxHp, x: b.spawnX, y: b.spawnY, ammo: 3, revealT: 0, slowT: 0, tarnT: 0, dash: null, jump: null, z: 0, stunT: 0, pumpT: 0, r: 21 });
+  for (const b of G.brawlers) Object.assign(b, { alive: true, hp: b.maxHp, x: b.spawnX, y: b.spawnY, ammo: 3, revealT: 0, slowT: 0, tarnT: 0, dash: null, jump: null, z: 0, stunT: 0, pumpT: 0, schildT: 0, r: 21 });
   G.bullets = []; G.lobs = []; G.areas = []; G.tuerme = []; G.minen = [];
   Object.assign(G.ball, { x: 12.5 * T, y: 16.5 * T, vx: 0, vy: 0, traeger: null, cd: null, cdT: 0 });
   G.startT = 3;
@@ -1140,6 +1212,7 @@ function useSuper(b, a, d) {
 function damage(t, amt, src) {
   if (!t.alive) return;
   if (t.pumpT > 0) amt *= 0.5;          // aufgeblasener Pumpi hält mehr aus
+  if (t.schildT > 0) amt *= 0.4;        // Smaragd-Schild von Jade
   amt = Math.round(amt);
   if (src && (src === G.player || src.owner === G.player) && t.team !== G.player.team) G.stats.schaden += amt;
   t.hp -= amt; t.lastHurt = G.time; t.revealT = Math.max(t.revealT, 0.6); t.hitFlash = 0.12;
@@ -1156,7 +1229,7 @@ function heal(b, amt) {
 function kill(t, src) {
   const killer = src && src.owner ? src.owner : src;
   if (killer === G.player && t !== G.player) G.stats.kills++;
-  t.alive = false; t.hp = 0; t.jump = null; t.dash = null; t.tarnT = 0; t.stunT = 0; t.pumpT = 0; t.r = 21; t.z = 0;
+  t.alive = false; t.hp = 0; t.jump = null; t.dash = null; t.tarnT = 0; t.stunT = 0; t.pumpT = 0; t.schildT = 0; t.r = 21; t.z = 0;
   for (let i = 0; i < 26; i++) { const k = rand(0, 6.28), v = rand(80, 300); G.parts.push({ x: t.x, y: t.y, vx: Math.cos(k) * v, vy: Math.sin(k) * v, t: 0, max: rand(.4, .8), col: t.hero.color, size: rand(4, 10) }); }
   G.feed.push({ txt: (src ? src.name : 'Giftwolke') + '  ➜  ' + t.name, t: 4, gut: src === G.player || (src && src.team === G.player.team), schlecht: t === G.player || t.team === G.player.team });
   sndNah(t.x, t.y, 300, 0.4, 'triangle', 0.1, 60);
@@ -1474,10 +1547,10 @@ function update(dt) {
   // ---- Alle Kämpfer ----
   for (const b of G.brawlers) {
     if (!b.alive) {
-      if (G.mode !== 'sd' && !G.over) { b.respawnT -= dt; if (b.respawnT <= 0) { Object.assign(b, { alive: true, hp: b.maxHp, x: b.spawnX, y: b.spawnY, ammo: 3, revealT: 0, slowT: 0, tarnT: 0, dash: null, stunT: 0, pumpT: 0, r: 21 }); } }
+      if (G.mode !== 'sd' && !G.over) { b.respawnT -= dt; if (b.respawnT <= 0) { Object.assign(b, { alive: true, hp: b.maxHp, x: b.spawnX, y: b.spawnY, ammo: 3, revealT: 0, slowT: 0, tarnT: 0, dash: null, stunT: 0, pumpT: 0, schildT: 0, r: 21 }); } }
       continue;
     }
-    b.atkCd -= dt; b.revealT -= dt; b.slowT -= dt; b.hitFlash -= dt; b.tarnT -= dt; b.stunT = (b.stunT || 0) - dt;
+    b.atkCd -= dt; b.revealT -= dt; b.slowT -= dt; b.hitFlash -= dt; b.tarnT -= dt; b.stunT = (b.stunT || 0) - dt; b.schildT = (b.schildT || 0) - dt;
     // Pumpi aufgeblasen: groß + Stachel-Schaden bei Berührung
     if (b.pumpT > 0) {
       b.pumpT -= dt; b.pumpTick -= dt;
@@ -1747,6 +1820,7 @@ function drawBrawler(c, b, t, ringFarbe) {
   if (b.superC >= 1) { c.strokeStyle = 'rgba(255,210,63,' + (0.5 + Math.sin(t * 8) * 0.3) + ')'; c.lineWidth = 3; c.beginPath(); c.arc(x, y - bob, b.r + 8, 0, 7); c.stroke(); }
   b.hero.draw(c, x, y - bob, b.r, b.ang, t);
   if (b.hitFlash > 0) { c.fillStyle = 'rgba(255,255,255,.6)'; circ(c, x, y - bob, b.r); }
+  if (b.schildT > 0) { c.strokeStyle = 'rgba(46,204,113,' + (0.5 + Math.sin(t * 8) * 0.25) + ')'; c.lineWidth = 4; c.beginPath(); c.arc(x, y - bob, b.r + 12, 0, 7); c.stroke(); c.fillStyle = 'rgba(46,204,113,.15)'; circ(c, x, y - bob, b.r + 12); }
   if (b.stunT > 0) { c.font = '14px system-ui'; c.textAlign = 'center'; for (let i = 0; i < 3; i++) { const k = t * 5 + i * 2.1; c.fillText('⭐', x + Math.cos(k) * 18, y - b.r - 6 + Math.sin(k) * 5); } }
 }
 function drawHUDBar(c, b, freund) {
@@ -1942,6 +2016,12 @@ function render(t) {
     if (s.kind === 'needle') {
       c.strokeStyle = s.color; c.lineWidth = 4; c.lineCap = 'round';
       const a = Math.atan2(s.vy, s.vx); c.beginPath(); c.moveTo(s.x - Math.cos(a) * 14, s.y - Math.sin(a) * 14); c.lineTo(s.x + Math.cos(a) * 6, s.y + Math.sin(a) * 6); c.stroke();
+    } else if (s.kind === 'smaragd') {
+      c.save(); c.translate(s.x, s.y); c.rotate(s.left / 40);
+      c.fillStyle = '#2ecc71'; c.strokeStyle = '#0a5a2a'; c.lineWidth = 2;
+      c.beginPath(); c.moveTo(0, -12); c.lineTo(8, 0); c.lineTo(0, 12); c.lineTo(-8, 0); c.closePath(); c.fill(); c.stroke();
+      c.fillStyle = '#c8ffe0'; c.beginPath(); c.moveTo(-2, -7); c.lineTo(3, -1); c.lineTo(-3, 0); c.fill();
+      c.restore();
     } else if (s.kind === 'rakete') {
       const a = Math.atan2(s.vy, s.vx), ca = Math.cos(a), sa = Math.sin(a);
       c.fillStyle = '#ffe14d'; circ(c, s.x - ca * 14 + rand(-3, 3), s.y - sa * 14 + rand(-3, 3), 5);
@@ -2123,6 +2203,7 @@ function toast(txt) {
 }
 function kaufen(id) {
   const hd = HEROES[id];
+  if (hd.nurPass) { toast('🐉 ' + hd.name + ' gibt es nur im 💚 Smaragd-Pass!'); zeigeSchirm('passSchirm'); baueMenu(); return; }
   if (SAVE.credits < hd.preis) { toast('Dir fehlen noch ' + (hd.preis - SAVE.credits) + ' 💠 für ' + hd.name + '. Spiel weiter und hol dir Belohnungen!'); snd(200, 0.2, 'triangle', 0.06); return; }
   if (!confirm(hd.name + ' für ' + hd.preis + ' Credits kaufen?')) return;
   SAVE.credits -= hd.preis; SAVE.helden.push(id); SAVE.held = id; speichern(); baueMenu();
@@ -2150,8 +2231,8 @@ function levelKnopfText(id) {
 function aufgabeAbholen(i) {
   const a = SAVE.aufgaben[i]; if (!a || a.stand < a.ziel) return;
   const vorher = passStufe();
-  SAVE.pass.xp += a.xp; SAVE.aufgaben[i] = neueAufgabe(); speichern(); baueMenu();
-  toast('📋 +' + a.xp + ' 🎟️ Pass-Punkte!' + (passStufe() > vorher ? '  🎟️ Neue Pass-Stufe!' : ''));
+  SAVE.pass.xp += a.xp; SAVE.smaragde += 2; SAVE.aufgaben[i] = neueAufgabe(); speichern(); baueMenu();
+  toast('📋 +' + a.xp + ' 🎟️  +2 💚!' + (passStufe() > vorher ? '  🎟️ Neue Pass-Stufe!' : ''));
   [659, 880, 1175].forEach((f, k) => setTimeout(() => snd(f, 0.12, 'sine', 0.07), k * 90));
 }
 function aufgabeTauschen(i) {
@@ -2164,16 +2245,34 @@ function passAbholen(w) {
   SAVE.pass.abgeholt.push(w.i);
   if (w.art === 'held') {
     // Gratis-Kämpfer: der günstigste, den du noch nicht hast
-    const zu = HELD_IDS.filter(id => !SAVE.helden.includes(id)).sort((a, b) => HEROES[a].preis - HEROES[b].preis);
+    const zu = HELD_IDS.filter(id => !SAVE.helden.includes(id) && !HEROES[id].nurPass).sort((a, b) => HEROES[a].preis - HEROES[b].preis);
     if (zu.length) { SAVE.helden.push(zu[0]); SAVE.held = zu[0]; toast('🦸 ' + HEROES[zu[0]].name + ' gehört jetzt dir – gratis!'); }
     else { SAVE.credits += 1000; toast('Du hast schon alle Kämpfer – dafür +1000 💠!'); }
   } else { SAVE[w.art] += w.menge; toast('🎟️ +' + w.menge + ' ' + GELD[w.art] + '!'); }
   speichern(); baueMenu();
   [523, 784, 1046, 1318].forEach((f, k) => setTimeout(() => snd(f, 0.12, 'square', 0.06), k * 90));
 }
+function smaragdPassKaufen() {
+  if (SAVE.pass.premium) return;
+  if (SAVE.smaragde < SMARAGD_PASS_PREIS) { toast('Der Smaragd-Pass kostet 💚 ' + SMARAGD_PASS_PREIS + '. Dir fehlen noch ' + (SMARAGD_PASS_PREIS - SAVE.smaragde) + ' 💚 – mach Aufgaben!'); snd(200, 0.2, 'triangle', 0.06); return; }
+  if (!confirm('Smaragd-Pass für ' + SMARAGD_PASS_PREIS + ' Smaragde kaufen?')) return;
+  SAVE.smaragde -= SMARAGD_PASS_PREIS; SAVE.pass.premium = true; speichern(); baueMenu();
+  toast('💚 Smaragd-Pass freigeschaltet! Hol dir deine Extra-Belohnungen!');
+  [523, 659, 784, 1046, 1318].forEach((f, k) => setTimeout(() => snd(f, 0.15, 'square', 0.06), k * 100));
+}
+function goldAbholen(w) {
+  if (!SAVE.pass.premium || SAVE.pass.gold.includes(w.i) || w.i > passStufe()) return;
+  SAVE.pass.gold.push(w.i);
+  if (w.gold.art === 'jade') {
+    if (!SAVE.helden.includes('jade')) { SAVE.helden.push('jade'); SAVE.held = 'jade'; toast('🐉 Jade, der Smaragd-Drache, gehört jetzt dir!'); }
+    else { SAVE.credits += 500; toast('Jade hast du schon – dafür +500 💠!'); }
+  } else { SAVE[w.gold.art] += w.gold.menge; toast('💚 +' + w.gold.menge + ' ' + GELD[w.gold.art] + '!'); }
+  speichern(); baueMenu();
+  [659, 880, 1175, 1568].forEach((f, k) => setTimeout(() => snd(f, 0.12, 'sine', 0.07), k * 90));
+}
 function neueSaison() {
   if (!confirm('Neue Pass-Saison starten? Alles beginnt wieder bei Stufe 0 – mit neuen Belohnungen!')) return;
-  SAVE.pass = { xp: Math.max(0, SAVE.pass.xp - PASS_XP * PASS_STUFEN), abgeholt: [], saison: SAVE.pass.saison + 1 }; speichern(); baueMenu();
+  SAVE.pass = { xp: Math.max(0, SAVE.pass.xp - PASS_XP * PASS_STUFEN), abgeholt: [], gold: [], premium: false, saison: SAVE.pass.saison + 1 }; speichern(); baueMenu();
 }
 function baueAufgabenUndPass() {
   // Knöpfe in der Lobby leuchten, wenn es was abzuholen gibt
@@ -2187,7 +2286,7 @@ function baueAufgabenUndPass() {
     const fertig = a.stand >= a.ziel, d = document.createElement('div');
     d.className = 'aufgabe' + (fertig ? ' fertig' : '');
     const zahl = v => v.toLocaleString('de-DE');
-    d.innerHTML = '<div class="kopf"><span>' + AUFGABEN_ARTEN[a.typ].text(a) + '</span><span class="xp">+' + a.xp + ' 🎟️</span></div>' +
+    d.innerHTML = '<div class="kopf"><span>' + AUFGABEN_ARTEN[a.typ].text(a) + '</span><span class="xp">+' + a.xp + ' 🎟️ +2 💚</span></div>' +
       '<div class="unten"><div class="balken"><i style="width:' + Math.round(a.stand / a.ziel * 100) + '%"></i></div><span>' + zahl(a.stand) + ' / ' + zahl(a.ziel) + '</span></div>';
     const btn = document.createElement('button');
     if (fertig) { btn.className = 'hol'; btn.textContent = 'Abholen!'; btn.onclick = () => aufgabeAbholen(i); }
@@ -2200,16 +2299,35 @@ function baueAufgabenUndPass() {
   document.getElementById('passKopf').innerHTML = 'Saison ' + SAVE.pass.saison + ' · <b>Stufe ' + stufe + ' / ' + PASS_STUFEN + '</b>' +
     (stufe < PASS_STUFEN ? '<div class="balken"><i style="width:' + Math.round(rest / PASS_XP * 100) + '%"></i></div><small>' + rest + ' / ' + PASS_XP + ' 🎟️ bis zur nächsten Stufe</small>'
       : '<br>🎉 Pass geschafft!');
+  const kopf = document.getElementById('passKopf');
+  if (SAVE.pass.premium) kopf.insertAdjacentHTML('beforeend', '<div class="goldAktiv">💚 Smaragd-Pass aktiv!</div>');
+  else {
+    const kb = document.createElement('button'); kb.className = 'goldKaufen' + (SAVE.smaragde < SMARAGD_PASS_PREIS ? ' arm' : '');
+    kb.innerHTML = '💚 Smaragd-Pass kaufen – ' + SMARAGD_PASS_PREIS + ' Smaragde<br><small>Extra-Belohnungen + Kämpfer 🐉 Jade!</small>';
+    kb.onclick = smaragdPassKaufen; kopf.appendChild(kb);
+  }
   const pl = document.getElementById('passListe'); pl.innerHTML = '';
+  pl.insertAdjacentHTML('beforeend', '<div class="passReihe titel"><span>Stufe</span><span>🎟️ Gratis</span><span>💚 Smaragd-Pass</span></div>');
   let erste = null;
+  const feld = (inhalt, fertig, kann, zu, klick, extraKlasse) => {
+    const f = document.createElement('div');
+    f.className = 'feld ' + extraKlasse + (fertig ? ' fertig' : '') + (kann ? ' offen' : '');
+    f.innerHTML = '<span>' + inhalt + '</span>';
+    if (fertig) f.insertAdjacentHTML('beforeend', '<span>✔</span>');
+    else if (kann) { const b = document.createElement('button'); b.textContent = 'Abholen!'; b.onclick = klick; f.appendChild(b); }
+    else f.insertAdjacentHTML('beforeend', '<span>' + (zu ? '🔒' : '') + '</span>');
+    return f;
+  };
   for (const w of PASS) {
+    const z = document.createElement('div'); z.className = 'passReihe' + (w.gross ? ' gross' : '');
+    z.insertAdjacentHTML('beforeend', '<span class="p">' + w.i + '</span>');
+    // Gratis-Spur
     const fertig = SAVE.pass.abgeholt.includes(w.i), kann = !fertig && w.i <= stufe;
-    const z = document.createElement('div');
-    z.className = 'stufe' + (fertig ? ' fertig' : '') + (kann ? ' offen' : '') + (w.gross ? ' gross' : '') + (w.art === 'held' ? ' held' : '');
-    z.innerHTML = '<span class="p">Stufe ' + w.i + '</span><span class="b">' + (w.art === 'held' ? '🦸 Gratis-Kämpfer!' : (w.gross ? '🎁 ' : '') + GELD[w.art] + ' ' + w.menge) + '</span>';
-    if (fertig) z.insertAdjacentHTML('beforeend', '<span>✔</span>');
-    else if (kann) { const b = document.createElement('button'); b.textContent = 'Abholen!'; b.onclick = () => passAbholen(w); z.appendChild(b); if (!erste) erste = z; }
-    else { z.insertAdjacentHTML('beforeend', '<span>🔒</span>'); if (!erste) erste = z; }
+    z.appendChild(feld(w.art === 'held' ? '🦸 Gratis-Kämpfer!' : (w.gross ? '🎁 ' : '') + GELD[w.art] + ' ' + w.menge, fertig, kann, true, () => passAbholen(w), 'frei'));
+    // Smaragd-Spur
+    const gf = SAVE.pass.gold.includes(w.i), gk = SAVE.pass.premium && !gf && w.i <= stufe;
+    z.appendChild(feld(w.gold.art === 'jade' ? '🐉 Jade!' : GELD[w.gold.art] + ' ' + w.gold.menge, gf, gk, true, () => goldAbholen(w), 'gold'));
+    if (!erste && (kann || gk || w.i > stufe)) erste = z;
     pl.appendChild(z);
   }
   if (SAVE.pass.abgeholt.length >= PASS_STUFEN) {
@@ -2235,7 +2353,7 @@ function baueMenu() {
   const h = HEROES[SAVE.held];
   document.getElementById('pokale').textContent = SAVE.pokale;
   document.getElementById('pokale3').textContent = SAVE.pokale;
-  for (const k of ['credits', 'muenzen', 'pp']) for (const n of ['', '2', '3']) { const e = document.getElementById(k + n); if (e) e.textContent = SAVE[k]; }
+  for (const k of ['credits', 'muenzen', 'pp', 'smaragde']) for (const n of ['', '2', '3', '4']) { const e = document.getElementById(k + n); if (e) e.textContent = SAVE[k]; }
   document.getElementById('lobbyName').textContent = h.name;
   document.getElementById('lobbyTitel').textContent = h.titel + ' · Stufe ' + levelVon(SAVE.held);
   document.getElementById('btnLevel').textContent = levelKnopfText(SAVE.held);
@@ -2281,7 +2399,8 @@ function baueMenu() {
     d.appendChild(cvs);
     d.insertAdjacentHTML('beforeend', '<b>' + hd.name + '</b><small>' + hd.titel + '<br>' + hd.desc + '</small>' +
       wertBalken('❤️ Leben', hd.hp / 5400) + wertBalken('👟 Tempo', (hd.speed - 120) / 80) + wertBalken('🎯 Reichw.', hd.range / 540) +
-      (gesperrt ? '<button class="kaufen' + (SAVE.credits < hd.preis ? ' arm' : '') + '">💠 ' + hd.preis + ' kaufen</button>'
+      (gesperrt && hd.nurPass ? '<button class="kaufen arm">💚 Nur im Smaragd-Pass</button>'
+      : gesperrt ? '<button class="kaufen' + (SAVE.credits < hd.preis ? ' arm' : '') + '">💠 ' + hd.preis + ' kaufen</button>'
                 : '<button class="kaufen level">' + levelKnopfText(id) + '</button>'));
     if (!gesperrt) { d.querySelector('b').insertAdjacentHTML('beforeend', '<span class="stufeTxt">' + levelVon(id) + '</span>');
       d.querySelector('.kaufen').onclick = e => { e.stopPropagation(); aufleveln(id); }; }
