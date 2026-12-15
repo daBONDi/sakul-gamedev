@@ -989,6 +989,63 @@ const HEROES = {
     },
   },
 
+  fiete: {
+    name: 'Fiete', titel: 'Angel-Otter', preis: 800, color: '#8a5a3a',
+    desc: 'Nah: Flossen-Hieb. Weit: Angel auswerfen und hinziehen! Treffer fangen 🐟. Super: Tauch-Angriff – je mehr Fische, desto stärker!',
+    hp: 4200, speed: 175, reload: 1.1, range: 400, aiRange: 360, superRange: 400, shotSpeed: 950, superFrei: true,
+    attack(b, a, d) {
+      if (d != null && d < 150) {
+        // Kurz zielen = schneller Hieb
+        for (let i = -1; i <= 1; i++) shoot(b, a + i * 0.25, { speed: 900, range: 150, dmg: 480, r: 10, color: '#bfefff', gain: 0.07, kind: 'kralle', onHit: () => fischFangen(b) });
+        sndNah(b.x, b.y, 1200, 0.07, 'sawtooth', 0.04, 400);
+      } else {
+        // Weit zielen = Angel auswerfen: trifft sie, zieht sich Fiete zum Gegner hin
+        shoot(b, a, { speed: 950, range: 400, dmg: 550, r: 8, color: '#ff4040', gain: 0.15, kind: 'angel',
+          onHit: o => {
+            fischFangen(b);
+            if (b.jump || !b.alive) return;
+            const k = Math.atan2(o.y - b.y, o.x - b.x), weg = Math.max(0, dist(b, o) - b.r - o.r - 6);
+            b.dash = { vx: Math.cos(k) * 900, vy: Math.sin(k) * 900, t: 0, dur: weg / 900, hit: new Set(G.brawlers) };   // hinziehen, ohne Schubs-Schaden
+          } });
+        sndNah(b.x, b.y, 700, 0.15, 'sine', 0.05, 1500);
+      }
+    },
+    // Super: abtauchen, unter Wasser hinschwimmen und mit einem großen Platsch auftauchen
+    superAtk(b, a, d) {
+      const dd = clamp(d == null ? 300 : d, 0, 400), f = b.fische || 0;
+      b.jump = { sx: b.x, sy: b.y, tx: b.x + Math.cos(a) * dd, ty: b.y + Math.sin(a) * dd, t: 0, dur: 0.8, tauch: true };
+      b.jump.land = () => {
+        explode(b.x, b.y, 110 * (1 + f * 0.05), 2000 + f * 120, b, 0, '#3fa7e0');
+        for (let i = 0; i < 30; i++) { const k = rand(0, 6.28), v = rand(100, 350); G.parts.push({ x: b.x, y: b.y, vx: Math.cos(k) * v, vy: Math.sin(k) * v, t: 0, max: .7, col: i % 2 ? '#bfefff' : '#3fa7e0', size: rand(4, 9) }); }
+        if (f) addText(b.x, b.y - 60, f + ' 🐟 PLATSCH!', '#7fd8ff', 22);
+        b.fische = 0;
+      };
+      sndNah(b.x, b.y, 300, 0.5, 'sine', 0.08, 80);
+    },
+    draw(c, x, y, r, a, t) {
+      const ex = Math.cos(a), ey = Math.sin(a);
+      // Angelrute in Blickrichtung mit Schwimmer
+      c.strokeStyle = '#5a3a1a'; c.lineWidth = 3;
+      const rx = x + ex * r * 1.9 - ey * r * 0.5, ry = y + ey * r * 1.9 + ex * r * 0.5 - r * 0.4;
+      c.beginPath(); c.moveTo(x - ey * r * 0.6, y + ex * r * 0.6); c.lineTo(rx, ry); c.stroke();
+      c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = 1; c.beginPath(); c.moveTo(rx, ry); c.lineTo(rx, ry + r * 0.7 + Math.sin(t * 4) * 2); c.stroke();
+      c.fillStyle = '#ff4040'; circ(c, rx, ry + r * 0.75 + Math.sin(t * 4) * 2, 3.5);
+      // Schwanz
+      const k = a + Math.PI; c.strokeStyle = '#6a4228'; c.lineWidth = 7; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(x + Math.cos(k) * r * 0.8, y + Math.sin(k) * r * 0.8); c.lineTo(x + Math.cos(k + 0.3) * r * 1.5, y + Math.sin(k + 0.3) * r * 1.5 + Math.sin(t * 5) * 3); c.stroke();
+      koerper(c, x, y, r, this.color);
+      // helles Gesicht + Schnauze
+      c.fillStyle = '#f0dcc0'; c.beginPath(); c.ellipse(x + ex * r * 0.2, y + r * 0.2, r * 0.6, r * 0.5, 0, 0, 7); c.fill();
+      c.fillStyle = '#2a1a10'; circ(c, x + ex * r * 0.35, y + r * 0.12, r * 0.12);
+      c.strokeStyle = '#ddd'; c.lineWidth = 1.2; for (const s of [-1, 1]) { c.beginPath(); c.moveTo(x + s * r * 0.25, y + r * 0.25); c.lineTo(x + s * r * 0.85, y + r * 0.2); c.stroke(); }
+      augen(c, x, y - r * 0.1, r * 0.9, a, 0.2);
+      // gelber Fischer-Hut
+      c.fillStyle = '#ffd23f'; c.strokeStyle = 'rgba(0,0,0,.5)'; c.lineWidth = 2.5;
+      c.beginPath(); c.ellipse(x, y - r * 0.7, r * 1.0, r * 0.3, 0, 0, 7); c.fill(); c.stroke();
+      c.beginPath(); c.arc(x, y - r * 0.75, r * 0.6, Math.PI, 0); c.closePath(); c.fill(); c.stroke();
+    },
+  },
+
   // ---------------- PASS-KÄMPFER (nur im Smaragd-Pass!) ----------------
   jade: {
     name: 'Jade', titel: 'Smaragd-Drache', preis: 0, nurPass: true, color: '#2ecc71',
@@ -1174,6 +1231,12 @@ function tor(team) {
 }
 
 // Mega-Bombe: Wände und Büsche im Umkreis verschwinden (nicht der Rand)
+// Fiete fängt einen Fisch (max. 10)
+function fischFangen(b) {
+  b.fische = Math.min(10, (b.fische || 0) + 1);
+  addText(b.x, b.y - 55, '+🐟', '#7fd8ff', 18);
+  if (b === G.player) snd(1500, 0.08, 'sine', 0.05, 2200);
+}
 function sprengen(x, y, rad) {
   const cx = Math.floor(x / T), cy = Math.floor(y / T), r2 = Math.ceil(rad / T);
   for (let ty = cy - r2; ty <= cy + r2; ty++) for (let tx = cx - r2; tx <= cx + r2; tx++) {
@@ -1232,7 +1295,7 @@ function heal(b, amt) {
 function kill(t, src) {
   const killer = src && src.owner ? src.owner : src;
   if (killer === G.player && t !== G.player) G.stats.kills++;
-  t.alive = false; t.hp = 0; t.jump = null; t.dash = null; t.tarnT = 0; t.stunT = 0; t.pumpT = 0; t.schildT = 0; t.r = 21; t.z = 0;
+  t.alive = false; t.hp = 0; t.jump = null; t.dash = null; t.tarnT = 0; t.stunT = 0; t.pumpT = 0; t.schildT = 0; t.fische = 0; t.r = 21; t.z = 0;
   for (let i = 0; i < 26; i++) { const k = rand(0, 6.28), v = rand(80, 300); G.parts.push({ x: t.x, y: t.y, vx: Math.cos(k) * v, vy: Math.sin(k) * v, t: 0, max: rand(.4, .8), col: t.hero.color, size: rand(4, 10) }); }
   G.feed.push({ txt: (src ? src.name : 'Giftwolke') + '  ➜  ' + t.name, t: 4, gut: src === G.player || (src && src.team === G.player.team), schlecht: t === G.player || t.team === G.player.team });
   sndNah(t.x, t.y, 300, 0.4, 'triangle', 0.1, 60);
@@ -1816,6 +1879,13 @@ function zeigeEnde() {
 //  ZEICHNEN
 // =====================================================================
 function drawBrawler(c, b, t, ringFarbe) {
+  // Fiete taucht: nur Wellen und eine Rückenflosse sind zu sehen
+  if (b.jump && b.jump.tauch) {
+    c.strokeStyle = 'rgba(191,239,255,.8)'; c.lineWidth = 3;
+    for (let i = 0; i < 3; i++) { c.beginPath(); c.ellipse(b.x, b.y, 12 + i * 10 + Math.sin(t * 8 + i) * 3, (12 + i * 10) * 0.45, 0, 0, 7); c.stroke(); }
+    c.fillStyle = '#6a4228'; c.beginPath(); c.moveTo(b.x - 8, b.y); c.lineTo(b.x + 2, b.y - 16); c.lineTo(b.x + 8, b.y); c.closePath(); c.fill();
+    return;
+  }
   const x = b.x, y = b.y - b.z;
   const bob = b.moving ? Math.abs(Math.sin(t * 12)) * 3 : 0;
   c.fillStyle = 'rgba(0,0,0,.28)'; c.beginPath(); c.ellipse(b.x, b.y + b.r * 0.75, b.r * (1 - b.z / 200), b.r * 0.38 * (1 - b.z / 200), 0, 0, 7); c.fill();
@@ -1841,6 +1911,7 @@ function drawHUDBar(c, b, freund) {
   }
   if (G.mode === 'kopf') { c.font = 'bold 13px system-ui'; c.fillStyle = '#ffd23f'; const st = '⭐' + b.sterne; c.strokeText(st, x - 40, y + 7); c.fillText(st, x - 40, y + 7); }
   if (b.gems > 0) { c.font = 'bold 14px system-ui'; c.fillStyle = '#e8a8ff'; c.strokeText('💎' + b.gems, x, y - 20); c.fillText('💎' + b.gems, x, y - 20); }
+  if (b.fische > 0) { c.font = 'bold 13px system-ui'; c.fillStyle = '#7fd8ff'; const fz = '🐟' + b.fische; c.strokeText(fz, x - 42, y - 8); c.fillText(fz, x - 42, y - 8); }
   if (b.cubes > 0) { c.font = 'bold 13px system-ui'; c.fillStyle = '#7dff8a'; c.strokeText('⚡' + b.cubes, x + 38, y + 7); c.fillText('⚡' + b.cubes, x + 38, y + 7); }
 }
 function drawTurm(c, tu, freund) {
@@ -2019,6 +2090,12 @@ function render(t) {
     if (s.kind === 'needle') {
       c.strokeStyle = s.color; c.lineWidth = 4; c.lineCap = 'round';
       const a = Math.atan2(s.vy, s.vx); c.beginPath(); c.moveTo(s.x - Math.cos(a) * 14, s.y - Math.sin(a) * 14); c.lineTo(s.x + Math.cos(a) * 6, s.y + Math.sin(a) * 6); c.stroke();
+    } else if (s.kind === 'angel') {
+      // Angelschnur vom Werfer zum Haken
+      c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 1.5;
+      c.beginPath(); c.moveTo(s.owner.x, s.owner.y); c.lineTo(s.x, s.y); c.stroke();
+      c.fillStyle = '#fff'; circ(c, s.x, s.y - 3, 5); c.fillStyle = '#ff4040'; circ(c, s.x, s.y + 2, 5);
+      c.strokeStyle = '#bbb'; c.lineWidth = 2; c.beginPath(); c.arc(s.x + 4, s.y + 9, 4, 0, Math.PI); c.stroke();
     } else if (s.kind === 'smaragd') {
       c.save(); c.translate(s.x, s.y); c.rotate(s.left / 40);
       c.fillStyle = '#2ecc71'; c.strokeStyle = '#0a5a2a'; c.lineWidth = 2;
