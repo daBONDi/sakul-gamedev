@@ -68,6 +68,11 @@
   #vorschau{width:260px;height:240px;cursor:pointer}
   .heldName{font-size:2rem;font-weight:bold;color:#fff;text-shadow:0 3px 0 #000;margin-top:-.4rem}
   .heldTitel{color:#cfc6ff;margin-bottom:.3rem}
+  .rang{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:26px;padding:0 4px;border-radius:50% 50% 45% 45%;font-weight:bold;font-size:.8rem;border:2px solid rgba(0,0,0,.35);box-shadow:0 2px 0 rgba(0,0,0,.4);vertical-align:middle}
+  .rangZeile{display:flex;align-items:center;gap:6px;justify-content:center;font-size:.85rem;color:#fff;margin:.15rem 0}
+  .rangBalken{width:110px;height:9px;background:#1a1440;border-radius:5px;overflow:hidden}
+  .rangBalken i{display:block;height:100%;background:linear-gradient(90deg,#ffd23f,#ff9b3f)}
+  @keyframes regenbogen{0%{filter:hue-rotate(0)}100%{filter:hue-rotate(360deg)}}
   .weg{background:#2b2160;border:3px solid #4b3c9a;border-radius:12px;padding:.35rem .9rem;font-size:.95rem;text-align:center;min-width:240px}
   .balken{height:10px;background:#140d33;border-radius:6px;overflow:hidden;margin-top:4px}
   .balken i{display:block;height:100%;background:linear-gradient(90deg,#ffd23f,#ff9d2b)}
@@ -118,6 +123,7 @@
     <canvas id="vorschau" title="Kämpfer wechseln"></canvas>
     <div class="heldName" id="lobbyName"></div>
     <div class="heldTitel" id="lobbyTitel"></div>
+    <div class="rangZeile" id="lobbyRang" title="Rang von diesem Kämpfer"></div>
     <button class="los mini" id="btnLevel"></button>
     <div class="reihe" style="margin:.2rem">
       <button class="los mini" id="btnGadget"></button>
@@ -245,6 +251,7 @@
     🎮 <b>PC:</b> WASD laufen · Maus zielen · Linksklick schießen · <b>E</b>, Leertaste oder Rechtsklick = SUPER · <b>Q</b> = Gadget 🧰 · <b>F</b> = Hyperladung 🔥<br><br>
     🧰 <b>Gadgets</b> (ab Stufe 4, 🪙 300): jeder Kämpfer hat einen eigenen Trick, 3× pro Spiel.<br>
     🔥 <b>Hyperladung</b> (ab Stufe 9, 🪙 1500): füllt sich durch Schaden – dann 6 Sek. schneller, stärker und robuster, Super sofort voll!<br>
+    🏅 <b>Ränge</b>: jeder Kämpfer sammelt eigene Pokale. Mehr Pokale = höherer Rang (bis Rang 25 = Meister). Jeder neue Rang gibt eine Belohnung!<br>
     ⚡ <b>Booster</b>: machen Gadget, Super und Hyperladung noch stärker (3 pro Kämpfer). Alle 3 = goldenes Leuchten ✨<br><br>
     📱 <b>Handy/Tablet:</b> links ziehen = laufen · rechts ziehen + loslassen = schießen (nur tippen = automatisch zielen) · gelber Knopf = SUPER<br><br>
     🌿 Im Busch bist du unsichtbar!<br>
@@ -397,6 +404,44 @@ for (let i = 1; i <= 100; i++) {
   const art = i % 5 === 0 ? 'credits' : ['credits', 'muenzen', 'pp', 'muenzen'][(i - 1) % 5];
   const menge = i % 5 === 0 ? 100 + i * 4 : art === 'credits' ? 20 + Math.min(i, 30) * 2 : art === 'muenzen' ? 40 + Math.min(i, 40) * 5 : 25 + Math.min(i, 40) * 3;
   WEG.push({ p: i * 10, art, menge, gross: i % 5 === 0 });
+}
+// =====================================================================
+//  RÄNGE  (jeder Kämpfer sammelt eigene Pokale → Rang 1 bis 25)
+// =====================================================================
+const RANG_GRENZEN = [0, 10, 20, 30, 40, 60, 80, 100, 125, 150, 175, 200, 250, 300, 350, 400, 450, 500, 600, 700, 800, 900, 1000, 1200, 1500];
+const RANG_MAX = RANG_GRENZEN.length;
+const RANG_STUFEN = [   // Farbe vom Abzeichen
+  { ab: 1,  name: 'Holz',    bg: '#9a6a3a', fg: '#fff' },
+  { ab: 5,  name: 'Bronze',  bg: '#d0803f', fg: '#fff' },
+  { ab: 10, name: 'Silber',  bg: '#cfd6e6', fg: '#223' },
+  { ab: 15, name: 'Gold',    bg: '#ffd23f', fg: '#3a2000' },
+  { ab: 20, name: 'Diamant', bg: '#4fe0ff', fg: '#023' },
+  { ab: 25, name: 'Meister', bg: 'linear-gradient(135deg,#ff4f6a,#ffd23f,#7dff8a,#4fe0ff,#c46bff)', fg: '#000' },
+];
+if (!SAVE.heldPokale) {   // alte Spielstände: Pokale gerecht auf die Kämpfer verteilen
+  SAVE.heldPokale = {};
+  const meine = SAVE.helden || [], je = meine.length ? Math.floor((SAVE.pokale || 0) / meine.length) : 0;
+  for (const id of meine) SAVE.heldPokale[id] = je;
+}
+if (!SAVE.rangBelohnt) SAVE.rangBelohnt = {};   // höchster Rang, für den es schon eine Belohnung gab
+function heldPokale(id) { return SAVE.heldPokale[id] || 0; }
+function rangVon(id) { const p = heldPokale(id); let r = 1; for (let i = 0; i < RANG_MAX; i++) if (p >= RANG_GRENZEN[i]) r = i + 1; return r; }
+function rangStufe(r) { let s = RANG_STUFEN[0]; for (const x of RANG_STUFEN) if (r >= x.ab) s = x; return s; }
+function rangAbzeichen(r) {
+  const st = rangStufe(r);
+  return '<span class="rang" title="Rang ' + r + ' (' + st.name + ')" style="background:' + st.bg + ';color:' + st.fg + (r >= RANG_MAX ? ';animation:regenbogen 2s linear infinite' : '') + '">' + r + '</span>';
+}
+// Belohnung, wenn ein Kämpfer einen neuen Rang erreicht
+function rangBelohnung(r) {
+  if (r % 5 === 0) return r === RANG_MAX ? [{ art: 'smaragde', menge: 20 }, { art: 'drops', menge: 3 }] : [{ art: 'credits', menge: r * 10 }, { art: 'drops', menge: 1 }];
+  return [r % 2 ? { art: 'muenzen', menge: 20 + r * 10 } : { art: 'pp', menge: 15 + r * 8 }];
+}
+const RANG_GELD = { credits: '💠', muenzen: '🪙', pp: '🔋', smaragde: '💚', drops: '🌟' };
+function rangZeileHtml(id) {
+  const r = rangVon(id), p = heldPokale(id);
+  if (r >= RANG_MAX) return rangAbzeichen(r) + ' <b>MEISTER!</b> 🏆 ' + p;
+  const von = RANG_GRENZEN[r - 1], bis = RANG_GRENZEN[r];
+  return rangAbzeichen(r) + '<div class="rangBalken"><i style="width:' + Math.round((p - von) / (bis - von) * 100) + '%"></i></div>🏆 ' + p + '/' + bis + ' ' + rangAbzeichen(r + 1);
 }
 function offeneBelohnungen() { return WEG.filter(w => w.p <= SAVE.pokale && !SAVE.abgeholt.includes(w.p)); }
 function speichern() { localStorage.setItem('krawall-arena', JSON.stringify(SAVE)); }
@@ -2227,6 +2272,14 @@ function finish(ergebnis) {
   const vorher = SAVE.pokale;
   SAVE.pokale = Math.max(0, SAVE.pokale + delta); speichern();
   G.titel = titel; G.delta = SAVE.pokale - vorher;
+  // Pokale + Rang für den gespielten Kämpfer
+  { const id = G.player.id, rVorher = rangVon(id), alt = heldPokale(id);
+    SAVE.heldPokale[id] = Math.max(0, alt + delta); G.heldDelta = SAVE.heldPokale[id] - alt;
+    const rNeu = rangVon(id), belohnt = SAVE.rangBelohnt[id] || 1;
+    G.rangAuf = rNeu > rVorher ? rNeu : 0; G.rangGeschenke = [];
+    for (let rr = belohnt + 1; rr <= rNeu; rr++) for (const g of rangBelohnung(rr)) { SAVE[g.art] += g.menge; G.rangGeschenke.push(RANG_GELD[g.art] + ' ' + g.menge); }
+    if (rNeu > belohnt) SAVE.rangBelohnt[id] = rNeu;
+  }
   // Credits fürs Mitspielen
   G.creditsPlus = G.mode !== 'sd' ? { sieg: 10, unentschieden: 4, niederlage: 2 }[ergebnis] : [10, 7, 5, 3, 2, 2][ergebnis - 1];
   G.muenzenPlus = G.mode !== 'sd' ? { sieg: 20, unentschieden: 10, niederlage: 6 }[ergebnis] : [20, 15, 10, 8, 6, 5][ergebnis - 1];
@@ -2252,6 +2305,7 @@ function finish(ergebnis) {
   G.passPlus = gewonnen ? 30 : 15; SAVE.pass.xp += G.passPlus;
   speichern();
   const gut = ergebnis === 'sieg' || ergebnis === 1 || ergebnis === 2;
+  if (G.rangAuf) setTimeout(() => [784, 988, 1175, 1568].forEach((f, i) => setTimeout(() => snd(f, 0.15, 'square', 0.06), i * 100)), 700);
   if (gut) [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => snd(f, 0.2, 'square', 0.06), i * 130));
   else [400, 300, 200].forEach((f, i) => setTimeout(() => snd(f, 0.25, 'triangle', 0.08), i * 180));
 }
@@ -2261,7 +2315,9 @@ function zeigeEnde() {
   document.getElementById('endeText').textContent = G.ergebnisText + '   🏆 ' + (G.delta >= 0 ? '+' : '') + G.delta + ' Pokale (jetzt ' + SAVE.pokale + ')';
   document.getElementById('endeNeu').textContent = '+' + G.creditsPlus + ' 💠   +' + G.muenzenPlus + ' 🪙   +' + G.ppPlus + ' 🔋' + '   +' + G.passPlus + ' 🎟️' + (G.dropPlus ? '   +1 🌟' : '') + (G.chaosPlus ? '\n🌀 5. Sieg: +1 Chaos-Kugel!' : '') +
     (G.aufgabenFertig ? '\n📋 ' + G.aufgabenFertig + (G.aufgabenFertig === 1 ? ' Aufgabe' : ' Aufgaben') + ' geschafft!' : '') +
-    (G.neu ? '\n🎁 Belohnung auf dem Pokal-Weg wartet!' : '');
+    (G.neu ? '\n🎁 Belohnung auf dem Pokal-Weg wartet!' : '') +
+    '\n🏅 ' + G.player.hero.name + ': ' + (G.heldDelta >= 0 ? '+' : '') + G.heldDelta + ' 🏆 (jetzt ' + heldPokale(G.player.id) + ', Rang ' + rangVon(G.player.id) + ')' +
+    (G.rangAuf ? '\n⬆️ RANG ' + G.rangAuf + ' erreicht!' + (G.rangGeschenke.length ? ' Belohnung: ' + G.rangGeschenke.join('  ') : '') : '');
   document.getElementById('endeNeu').style.whiteSpace = 'pre-line';
   document.getElementById('ende').style.display = 'flex';
   document.getElementById('raus').style.display = 'none';
@@ -3130,6 +3186,7 @@ function baueMenu() {
   document.getElementById('lobbyName').textContent = h.name;
   document.getElementById('lobbyTitel').textContent = h.titel + ' · Stufe ' + levelVon(SAVE.held);
   document.getElementById('btnLevel').textContent = levelKnopfText(SAVE.held);
+  document.getElementById('lobbyRang').innerHTML = rangZeileHtml(SAVE.held);
   const gd = GADGETS[SAVE.held], lv0 = levelVon(SAVE.held);
   document.getElementById('btnGadget').textContent = SAVE.gadgets[SAVE.held] ? '🧰 ' + gd.name + ' ✔'
     : lv0 < GADGET_STUFE ? '🧰 Gadget ab Stufe ' + GADGET_STUFE : '🧰 Gadget kaufen: 🪙' + GADGET_PREIS;
@@ -3184,6 +3241,7 @@ function baueMenu() {
       : gesperrt ? '<button class="kaufen' + (SAVE.credits < hd.preis ? ' arm' : '') + '">💠 ' + hd.preis + ' kaufen</button>'
                 : '<button class="kaufen level">' + levelKnopfText(id) + '</button>'));
     if (!gesperrt) { d.querySelector('b').insertAdjacentHTML('beforeend', '<span class="stufeTxt' + stufenKlasse(levelVon(id)) + '">' + levelVon(id) + '</span>');
+      d.querySelector('b').insertAdjacentHTML('afterend', '<div class="rangZeile" style="font-size:.75rem">' + rangAbzeichen(rangVon(id)) + ' 🏆 ' + heldPokale(id) + '</div>');
       d.querySelector('.kaufen').onclick = e => { e.stopPropagation(); aufleveln(id); }; }
     d.onclick = () => { if (gesperrt) { kaufen(id); return; } SAVE.held = id; speichern(); baueMenu(); snd(700, 0.08, 'square', 0.05, 1000); };
     box.appendChild(d);
