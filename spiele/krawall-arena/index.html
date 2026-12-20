@@ -123,6 +123,7 @@
       <button class="los mini" id="btnGadget"></button>
       <button class="los mini" id="btnHyper"></button>
     </div>
+    <button class="los mini" id="btnBooster" style="margin:.2rem"></button>
   </div>
   <div class="reihe">
     <button class="los klein" id="btnAufgaben">📋 Aufgaben</button>
@@ -159,6 +160,20 @@
   </div>
   <div class="reihe" id="skinListe"></div>
   <button class="los klein" id="skinZurueck">✔ Fertig</button>
+</div>
+
+<!-- ===== BOOSTER ===== -->
+<div id="boosterSchirm" class="schirm" style="display:none">
+  <h2>⚡ Booster</h2>
+  <div class="geld"><span>🪙 <span id="muenzen6">0</span></span><span>🔋 <span id="pp6">0</span></span></div>
+  <div class="reihe" style="align-items:center">
+    <button class="los mini" id="boostLinks">◀</button>
+    <div class="heldName" id="boostHeld" style="min-width:200px;text-align:center;margin:0"></div>
+    <button class="los mini" id="boostRechts">▶</button>
+  </div>
+  <p style="max-width:520px;text-align:center;margin:.3rem">Booster machen Gadget, Super und Hyperladung von deinem Kämpfer noch stärker.<br>Hast du alle 3, leuchtet er <b style="color:#ffd23f">golden</b>! ✨</p>
+  <div class="reihe" id="boostListe"></div>
+  <button class="los klein" id="boostZurueck">✔ Fertig</button>
 </div>
 
 <!-- ===== GLÜCKS-STERNE ===== -->
@@ -229,7 +244,8 @@
     🎣 <b>Fiete:</b> kurz klicken = Hieb · gedrückt halten = Angel aufladen · loslassen = werfen. VOLL geladen zieht er sich zu Gegnern hin – und trifft die Angel eine Wand, hüpft er drüber!<br><br>
     🎮 <b>PC:</b> WASD laufen · Maus zielen · Linksklick schießen · <b>E</b>, Leertaste oder Rechtsklick = SUPER · <b>Q</b> = Gadget 🧰 · <b>F</b> = Hyperladung 🔥<br><br>
     🧰 <b>Gadgets</b> (ab Stufe 4, 🪙 300): jeder Kämpfer hat einen eigenen Trick, 3× pro Spiel.<br>
-    🔥 <b>Hyperladung</b> (ab Stufe 9, 🪙 1500): füllt sich durch Schaden – dann 6 Sek. schneller, stärker und robuster, Super sofort voll!<br><br>
+    🔥 <b>Hyperladung</b> (ab Stufe 9, 🪙 1500): füllt sich durch Schaden – dann 6 Sek. schneller, stärker und robuster, Super sofort voll!<br>
+    ⚡ <b>Booster</b>: machen Gadget, Super und Hyperladung noch stärker (3 pro Kämpfer). Alle 3 = goldenes Leuchten ✨<br><br>
     📱 <b>Handy/Tablet:</b> links ziehen = laufen · rechts ziehen + loslassen = schießen (nur tippen = automatisch zielen) · gelber Knopf = SUPER<br><br>
     🌿 Im Busch bist du unsichtbar!<br>
     ⭐ Treffer laden deinen Super auf.<br>
@@ -295,6 +311,22 @@ if (SAVE.chaos == null) SAVE.chaos = 1;           // Start-Geschenk: 1 Chaos-Kug
 if (!SAVE.gadgets) SAVE.gadgets = {};             // gekaufte Gadgets { funki: true }
 if (!SAVE.hypers) SAVE.hypers = {};               // gekaufte Hyperladungen
 const GADGET_PREIS = 300, GADGET_STUFE = 4, HYPER_PREIS = 1500, HYPER_STUFE = 9;
+if (!SAVE.booster) SAVE.booster = {};             // gekaufte Booster { funki: { gadget: true, super: true, hyper: true } }
+// Booster (wie Buffies): jeder Kämpfer kann 3 haben
+const BOOSTER = {
+  gadget: { icon: '🧰', name: 'Gadget-Booster', preis: 800, pp: 300,
+            desc: '4× Gadget statt 3×, nur 3 Sek. warten – und jedes Gadget heilt dich und macht dich kurz schneller.',
+            braucht: id => SAVE.gadgets[id] ? null : 'Erst das Gadget kaufen!' },
+  super:  { icon: '⭐', name: 'Super-Booster', preis: 1000, pp: 400,
+            desc: 'Dein Super lädt sich 25 % schneller – und wenn du ihn benutzt, heilt er dich ein Stück.',
+            braucht: id => levelVon(id) >= 7 ? null : 'Erst ab Stufe 7!' },
+  hyper:  { icon: '🔥', name: 'Hyper-Booster', preis: 1500, pp: 500,
+            desc: 'Die Hyperladung füllt sich 30 % schneller und hält 8 statt 6 Sekunden.',
+            braucht: id => SAVE.hypers[id] ? null : 'Erst die Hyperladung kaufen!' },
+};
+const BOOSTER_IDS = Object.keys(BOOSTER);
+function hatBooster(id, art) { return !!(SAVE.booster[id] && SAVE.booster[id][art]); }
+function boosterZahl(id) { return BOOSTER_IDS.filter(a => hatBooster(id, a)).length; }
 if (!SAVE.skins) SAVE.skins = {};                 // gekaufte Skins: { fiete: ['gold', ...] }
 if (!SAVE.skinWahl) SAVE.skinWahl = {};           // angezogener Skin pro Kämpfer
 if (SAVE.siegZaehler == null) SAVE.siegZaehler = 0;
@@ -1334,7 +1366,12 @@ function startMatch() {
   for (const b of G.brawlers) {
     const st = b.isBot && b.team !== G.player.team ? STUFEN[SAVE.stufe] || STUFEN.normal : STUFEN.schwer;
     b.staerke = st.dmg; b.dmgMul = st.dmg;
-    if (b === G.player) { b.gadgetN = SAVE.gadgets[b.id] ? 3 : 0; b.hatHyper = !!SAVE.hypers[b.id]; b.hyperC = 0; b.hyperT = 0; }
+    if (b === G.player) {
+      b.boostG = hatBooster(b.id, 'gadget'); b.boostS = hatBooster(b.id, 'super'); b.boostH = hatBooster(b.id, 'hyper');
+      b.vollBoost = boosterZahl(b.id) === 3;
+      b.gadgetN = SAVE.gadgets[b.id] ? (b.boostG ? 4 : 3) : 0; b.hatHyper = !!SAVE.hypers[b.id]; b.hyperC = 0; b.hyperT = 0;
+      b.hyperMax = b.boostH ? 8 : 6; b.superAlt = 0;
+    }
     b.skin = b === G.player ? SAVE.skinWahl[b.id] : Math.random() < 0.3 ? pick(SKIN_IDS) : null;
     b.maxHp = b.hp = Math.round(b.hero.hp * st.hp);
     if (b === G.player) { const m = levelMul(b.id); b.staerke *= m; b.dmgMul = b.staerke; b.maxHp = b.hp = Math.round(b.hp * m); }
@@ -1529,8 +1566,12 @@ const GADGETS = {
 function useGadget(b, a, d) {
   if (!b.alive || b.jump || b.stunT > 0 || !b.gadgetN || b.gadgetCd > 0 || G.startT > 0 || G.over) return false;
   const gd = GADGETS[b.id]; if (!gd) return false;
-  b.gadgetN--; b.gadgetCd = 5;
+  b.gadgetN--; b.gadgetCd = b.boostG ? 3 : 5;
   gd.use(b, a, d);
+  if (b.boostG && b.alive) {   // Gadget-Booster: heilen + kurz schneller
+    const heil = Math.round(b.maxHp * 0.12); b.hp = Math.min(b.maxHp, b.hp + heil); b.speedT = Math.max(b.speedT || 0, 1.5);
+    addText(b.x, b.y - 78, '+' + heil + ' ⚡', '#7dff8a', 16);
+  }
   addText(b.x, b.y - 55, '🧰 ' + gd.name, '#7dff8a', 18);
   if (b === G.player) snd(800, 0.15, 'square', 0.06, 1600);
   return true;
@@ -1540,7 +1581,7 @@ function useGadget(b, a, d) {
 // =====================================================================
 function startHyper(b) {
   if (!b.alive || !b.hatHyper || b.hyperC < 1 || b.hyperT > 0 || G.startT > 0 || G.over) return false;
-  b.hyperC = 0; b.hyperT = 6; b.superC = 1;
+  b.hyperC = 0; b.hyperT = b.hyperMax || 6; b.superC = 1;
   b.staerke *= 1.25; b.dmgMul *= 1.25;
   addText(b.x, b.y - 60, '🔥 HYPERLADUNG!', '#c46bff', 26);
   for (let i = 0; i < 40; i++) { const k = rand(0, 6.28), v = rand(100, 350); G.parts.push({ x: b.x, y: b.y, vx: Math.cos(k) * v, vy: Math.sin(k) * v, t: 0, max: .7, col: i % 2 ? '#c46bff' : '#ff4fd8', size: rand(5, 10) }); }
@@ -1555,6 +1596,10 @@ function useSuper(b, a, d) {
   if (!b.alive || b.jump || b.dash || b.stunT > 0 || b.superC < 1 || G.startT > 0 || G.over) return false;
   b.superC = 0; b.lastAtk = G.time; b.revealT = 1; b.ang = a;
   b.hero.superAtk(b, a, d);
+  if (b.boostS && b.alive) {   // Super-Booster: heilt ein Stück
+    const heil = Math.round(b.maxHp * 0.15); b.hp = Math.min(b.maxHp, b.hp + heil);
+    addText(b.x, b.y - 72, '+' + heil + ' ⭐', '#7dff8a', 16);
+  }
   if (b === G.player) G.stats.supers++;
   addText(b.x, b.y - 50, 'SUPER!', '#ffd23f', 22);
   if (b === G.player) snd(400, 0.3, 'square', 0.07, 1200);
@@ -1567,7 +1612,7 @@ function damage(t, amt, src) {
   if (t.eisT > 0) return;               // Eisblock: gar kein Schaden
   if (t.hyperT > 0) amt *= 0.8;         // Hyperladung: 20 % weniger Schaden
   { const q = src && src.owner ? src.owner : src;
-    if (q && q.hatHyper && !(q.hyperT > 0) && t.team !== q.team) q.hyperC = Math.min(1, (q.hyperC || 0) + amt / 12000); }
+    if (q && q.hatHyper && !(q.hyperT > 0) && t.team !== q.team) q.hyperC = Math.min(1, (q.hyperC || 0) + amt / (q.boostH ? 9000 : 12000)); }
   amt = Math.round(amt);
   if (src && (src === G.player || src.owner === G.player) && t.team !== G.player.team) G.stats.schaden += amt;
   t.hp -= amt; t.lastHurt = G.time; t.revealT = Math.max(t.revealT, 0.6); t.hitFlash = 0.12;
@@ -1954,6 +1999,8 @@ function update(dt) {
       if (Math.random() < 0.5) G.parts.push({ x: b.x + rand(-15, 15), y: b.y + rand(-5, 15), vx: rand(-20, 20), vy: rand(-90, -40), t: 0, max: .5, col: Math.random() < .5 ? '#c46bff' : '#ff4fd8', size: rand(4, 8) });
       if (b.hyperT <= 0) endeHyper(b);
     }
+    // Super-Booster: alles, was den Super auflädt, zählt 25 % mehr
+    if (b.boostS) { if (b.superC > b.superAlt) b.superC = Math.min(1, b.superC + (b.superC - b.superAlt) * 0.25); b.superAlt = b.superC; }
     if (b.geistT > 0) { b.geistT -= dt; if (b.geistT <= 0) befreien(b); }   // Spuk vorbei: aus der Wand raus
     // Nebli lädt den Super schneller, wenn Gegner in der Nähe sind
     if (b.id === 'nebli' && G.startT <= 0 && G.brawlers.some(o => o.alive && o.team !== b.team && dist(o, b) < 260)) b.superC = Math.min(1, b.superC + dt * 0.04);
@@ -2223,11 +2270,23 @@ function zeigeEnde() {
 // =====================================================================
 //  ZEICHNEN
 // =====================================================================
+// Goldenes Leuchten + Funkel-Sterne, wenn ein Kämpfer alle 3 Booster hat
+function goldGlanz(c, x, y, r, t) {
+  const g = c.createRadialGradient(x, y, r * 0.6, x, y, r * 1.9); g.addColorStop(0, 'rgba(255,210,63,.45)'); g.addColorStop(1, 'rgba(255,210,63,0)');
+  c.fillStyle = g; circ(c, x, y, r * 1.9);
+  for (let i = 0; i < 4; i++) {
+    const k = t * 1.6 + i * Math.PI / 2, sx = x + Math.cos(k) * r * 1.45, sy = y + Math.sin(k) * r * 0.9, s = 3 + Math.sin(t * 6 + i) * 1.5;
+    c.fillStyle = '#fff6b0'; c.beginPath();
+    c.moveTo(sx, sy - s * 2); c.lineTo(sx + s * .6, sy - s * .6); c.lineTo(sx + s * 2, sy); c.lineTo(sx + s * .6, sy + s * .6);
+    c.lineTo(sx, sy + s * 2); c.lineTo(sx - s * .6, sy + s * .6); c.lineTo(sx - s * 2, sy); c.lineTo(sx - s * .6, sy - s * .6); c.closePath(); c.fill();
+  }
+}
 function drawBrawler(c, b, t, ringFarbe) {
   if (b.hyperT > 0 && !(b.jump && b.jump.tauch)) {   // lila Hyper-Leuchten
     const g = c.createRadialGradient(b.x, b.y, b.r * 0.5, b.x, b.y, b.r * 2); g.addColorStop(0, 'rgba(196,107,255,.55)'); g.addColorStop(1, 'rgba(196,107,255,0)');
     c.fillStyle = g; circ(c, b.x, b.y - b.z, b.r * 2);
   }
+  if (b.vollBoost && !(b.jump && b.jump.tauch)) goldGlanz(c, b.x, b.y - b.z, b.r, t);
   // Fiete taucht: nur Wellen und eine Rückenflosse sind zu sehen
   if (b.jump && b.jump.tauch) {
     c.strokeStyle = 'rgba(191,239,255,.8)'; c.lineWidth = 3;
@@ -2598,7 +2657,7 @@ function render(t) {
     const hk = hyperKnopf(), voll = p.hyperC >= 1, aktiv = p.hyperT > 0;
     c.fillStyle = 'rgba(0,0,0,.5)'; circ(c, hk.x, hk.y, hk.r);
     c.fillStyle = aktiv ? '#ff4fd8' : voll ? 'hsl(' + (performance.now() / 5 % 360) + ',90%,65%)' : '#c46bff88';
-    c.beginPath(); c.moveTo(hk.x, hk.y); c.arc(hk.x, hk.y, hk.r - 4, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (aktiv ? p.hyperT / 6 : p.hyperC)); c.closePath(); c.fill();
+    c.beginPath(); c.moveTo(hk.x, hk.y); c.arc(hk.x, hk.y, hk.r - 4, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (aktiv ? p.hyperT / (p.hyperMax || 6) : p.hyperC)); c.closePath(); c.fill();
     c.fillStyle = '#fff'; c.font = 'bold 18px system-ui'; c.textAlign = 'center'; c.fillText('🔥', hk.x, hk.y + 2);
     c.font = 'bold 11px system-ui'; c.fillText(aktiv ? Math.ceil(p.hyperT) + 's' : input.touch ? 'HYPER' : '[F]', hk.x, hk.y + 17);
   }
@@ -2661,7 +2720,7 @@ requestAnimationFrame(loop);
 //  MENÜ
 // =====================================================================
 const MODI = { gem: '💎 Kristall-Jagd', sd: '☠️ Letzter Überlebender', ball: '⚽ Krawall-Ball', kopf: '⭐ Kopfgeld', tresor: '🔐 Tresor-Knacker' };
-const SCHIRME = ['start', 'heldenSchirm', 'modusSchirm', 'hilfeSchirm', 'wegSchirm', 'aufgabenSchirm', 'passSchirm', 'dropSchirm', 'skinSchirm'];
+const SCHIRME = ['start', 'heldenSchirm', 'modusSchirm', 'hilfeSchirm', 'wegSchirm', 'aufgabenSchirm', 'passSchirm', 'dropSchirm', 'skinSchirm', 'boosterSchirm'];
 function skinKaufen(id, sk) {
   const s = SKINS[sk];
   if (SAVE[s.geld] < s.preis) { toast('Dir fehlen noch ' + (s.preis - SAVE[s.geld]) + ' ' + GELD[s.geld] + ' für ' + s.name + '.'); snd(200, 0.2, 'triangle', 0.06); return; }
@@ -2690,6 +2749,34 @@ function baueSkins() {
     };
     liste.appendChild(d);
   }
+}
+function baueBooster() {
+  const id = SAVE.held, h = HEROES[id];
+  document.getElementById('boostHeld').textContent = h.name + (boosterZahl(id) === 3 ? ' ✨' : '');
+  const liste = document.getElementById('boostListe'); liste.innerHTML = '';
+  for (const art of BOOSTER_IDS) {
+    const bo = BOOSTER[art], hat = hatBooster(id, art), fehlt = bo.braucht(id), arm = SAVE.muenzen < bo.preis || SAVE.pp < bo.pp;
+    const d = document.createElement('div'); d.className = 'karte' + (hat ? ' aktiv' : fehlt ? ' zu' : ''); d.style.width = '160px';
+    d.innerHTML = '<div style="font-size:2.4rem">' + bo.icon + '</div><b>' + bo.name + '</b><small style="min-height:5em">' + bo.desc + '</small>' +
+      (hat ? '<span class="an">✔ Hast du</span>' : fehlt ? '<small style="min-height:0;color:#ffb3b3">🔒 ' + fehlt + '</small>'
+        : '<button class="kaufen' + (arm ? ' arm' : '') + '">🪙 ' + bo.preis + ' + 🔋 ' + bo.pp + '</button>');
+    d.onclick = () => boosterKaufen(id, art);
+    liste.appendChild(d);
+  }
+}
+function boosterKaufen(id, art) {
+  const bo = BOOSTER[art], h = HEROES[id], fehlt = bo.braucht(id);
+  if (hatBooster(id, art)) { toast(bo.icon + ' ' + bo.name + ': ' + bo.desc); return; }
+  if (fehlt) { toast('🔒 ' + fehlt); snd(200, 0.2, 'triangle', 0.06); return; }
+  if (SAVE.muenzen < bo.preis || SAVE.pp < bo.pp) {
+    toast('Dir fehlen noch ' + [SAVE.muenzen < bo.preis ? (bo.preis - SAVE.muenzen) + ' 🪙' : '', SAVE.pp < bo.pp ? (bo.pp - SAVE.pp) + ' 🔋' : ''].filter(Boolean).join(' und ') + '.');
+    snd(200, 0.2, 'triangle', 0.06); return;
+  }
+  if (!confirm(bo.name + ' für ' + h.name + ' kaufen? (' + bo.preis + ' Münzen + ' + bo.pp + ' Power-Punkte)\n\n' + bo.desc)) return;
+  SAVE.muenzen -= bo.preis; SAVE.pp -= bo.pp;
+  (SAVE.booster[id] = SAVE.booster[id] || {})[art] = true; speichern(); baueMenu();
+  if (boosterZahl(id) === 3) { toast('✨ ' + h.name + ' hat jetzt ALLE 3 Booster und leuchtet golden!'); [523, 659, 784, 1046, 1318, 1568].forEach((f, k) => setTimeout(() => snd(f, 0.15, 'square', 0.06), k * 90)); }
+  else { toast(bo.icon + ' ' + bo.name + ' für ' + h.name + ' freigeschaltet!'); [523, 784, 1046].forEach((f, k) => setTimeout(() => snd(f, 0.12, 'square', 0.06), k * 90)); }
 }
 function skinHeldWechseln(r) {
   const meine = HELD_IDS.filter(id => SAVE.helden.includes(id));
@@ -3039,7 +3126,7 @@ function baueMenu() {
   const h = HEROES[SAVE.held];
   document.getElementById('pokale').textContent = SAVE.pokale;
   document.getElementById('pokale3').textContent = SAVE.pokale;
-  for (const k of ['credits', 'muenzen', 'pp', 'smaragde']) for (const n of ['', '2', '3', '4', '5']) { const e = document.getElementById(k + n); if (e) e.textContent = SAVE[k]; }
+  for (const k of ['credits', 'muenzen', 'pp', 'smaragde']) for (const n of ['', '2', '3', '4', '5', '6']) { const e = document.getElementById(k + n); if (e) e.textContent = SAVE[k]; }
   document.getElementById('lobbyName').textContent = h.name;
   document.getElementById('lobbyTitel').textContent = h.titel + ' · Stufe ' + levelVon(SAVE.held);
   document.getElementById('btnLevel').textContent = levelKnopfText(SAVE.held);
@@ -3048,6 +3135,8 @@ function baueMenu() {
     : lv0 < GADGET_STUFE ? '🧰 Gadget ab Stufe ' + GADGET_STUFE : '🧰 Gadget kaufen: 🪙' + GADGET_PREIS;
   document.getElementById('btnHyper').textContent = SAVE.hypers[SAVE.held] ? '🔥 Hyperladung ✔'
     : lv0 < HYPER_STUFE ? '🔥 Hyper ab Stufe ' + HYPER_STUFE : '🔥 Hyper kaufen: 🪙' + HYPER_PREIS;
+  document.getElementById('btnBooster').textContent = '⚡ Booster ' + boosterZahl(SAVE.held) + '/3' + (boosterZahl(SAVE.held) === 3 ? ' ✨' : '');
+  baueBooster();
   if (!MODI[SAVE.modus]) SAVE.modus = 'gem';
   document.getElementById('modusName').textContent = MODI[SAVE.modus];
   if (!STUFEN[SAVE.stufe]) SAVE.stufe = 'normal';
@@ -3131,7 +3220,9 @@ function zeichneVorschau(t) {
   const hx = w / 2, hy = h - 100 - bob;
   const a = Math.atan2(mausY - (r.top + hy), mausX - (r.left + hx));
   c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(w / 2, h - 50, 50 - bob, 14, 0, 0, 7); c.fill();
-  c.save(); c.translate(hx, hy); c.scale(2.4, 2.4); zeichneHeld(c, h0, SAVE.skinWahl[SAVE.held], 0, 0, 24, a, t); c.restore();
+  c.save(); c.translate(hx, hy); c.scale(2.4, 2.4);
+  if (boosterZahl(SAVE.held) === 3) goldGlanz(c, 0, 0, 24, t);
+  zeichneHeld(c, h0, SAVE.skinWahl[SAVE.held], 0, 0, 24, a, t); c.restore();
 }
 
 // Fliegende Funken im Hintergrund
@@ -3198,6 +3289,10 @@ document.getElementById('btnSkins').onclick = oeffne('skinSchirm');
 document.getElementById('skinZurueck').onclick = oeffne('start');
 document.getElementById('skinLinks').onclick = () => skinHeldWechseln(-1);
 document.getElementById('skinRechts').onclick = () => skinHeldWechseln(1);
+document.getElementById('btnBooster').onclick = oeffne('boosterSchirm');
+document.getElementById('boostZurueck').onclick = oeffne('start');
+document.getElementById('boostLinks').onclick = () => skinHeldWechseln(-1);
+document.getElementById('boostRechts').onclick = () => skinHeldWechseln(1);
 document.getElementById('btnAufgaben').onclick = oeffne('aufgabenSchirm');
 document.getElementById('btnPass').onclick = oeffne('passSchirm');
 document.getElementById('aufgabenZumPass').onclick = oeffne('passSchirm');
