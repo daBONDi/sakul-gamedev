@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Fang mich! VR</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #87c8ff; font-family: system-ui, sans-serif; color: #fff; user-select: none; }
+  canvas { display: block; }
+  .schirm { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(20, 50, 20, .85); padding: 1rem; box-sizing: border-box; overflow: auto; text-align: center; z-index: 5; }
+  .schirm > :first-child { margin-top: auto; } .schirm > :last-child { margin-bottom: auto; }
+  h1 { font-size: clamp(2.2rem, 8vw, 4.5rem); margin: .1em; color: #ffd23f; text-shadow: 0 5px 0 #c0392b, 0 10px 16px #000; }
+  h2 { color: #ffd23f; margin: .3em; }
+  button { font-size: 1.2rem; font-weight: bold; padding: .5rem 1.3rem; margin: .3rem; border: none; border-radius: 14px; background: #8fd16a; color: #123; box-shadow: 0 5px 0 #4a8a2a; cursor: pointer; }
+  button.los { font-size: 1.6rem; background: #ffd23f; color: #5a2a00; box-shadow: 0 6px 0 #c08a00; }
+  .reihe { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .2rem; margin: .3rem; }
+  .text { max-width: 42rem; line-height: 1.5; color: #e6ffd8; }
+  #vrPlatz button, #vrPlatz a { position: static !important; transform: none !important; margin: .4rem auto !important; font-size: 1.4rem !important; padding: .6rem 1.6rem !important; width: auto !important; background: #6a3aff !important; border: none !important; border-radius: 14px !important; opacity: 1 !important; color: #fff !important; font-weight: bold !important; }
+  #fadenkreuz { position: fixed; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px; border-radius: 50%; background: #fff; box-shadow: 0 0 3px #000; display: none; z-index: 2; }
+  a { color: #ffd23f; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="fadenkreuz"></div>
+
+<div id="menu" class="schirm">
+  <h1>FANG MICH! VR 🥽</h1>
+  <div class="text">Du stehst <b>selbst im Park</b>! Einer ist der <b style="color:#ff5a5a">Fänger 🔴</b> – wen er berührt, der ist dran.<br>
+  Du kannst auch <b>mit der Hand fangen</b>: Streck den Controller nach einem Tier aus!<br>Wer am Ende am kürzesten Fänger war, gewinnt.</div>
+  <h2>Dein Tier</h2>
+  <div class="reihe"><button id="tierLinks">◀</button><b id="tierName" style="font-size:1.4rem;min-width:180px"></b><button id="tierRechts">▶</button></div>
+  <div class="reihe"><button id="stufe"></button><button id="zeit"></button></div>
+  <div id="vrPlatz"></div>
+  <button class="los" id="pcStart">🖥️ Ohne Brille spielen</button>
+  <div class="text" style="font-size:.95rem;margin-top:.5rem">
+    🥽 <b>VR:</b> linker Stick = laufen · rechter Stick = drehen · Trigger oder A/X = 💨 Sprint · Hand ausstrecken = fangen<br>
+    🖥️ <b>PC:</b> Maus = umschauen · WASD = laufen · Leertaste = 💨 Sprint · Esc = Pause<br>
+    ⚡ Turbo · 🛡️ Schild · 🍌 Bananenschale (wer drauftritt, rutscht aus)
+  </div>
+  <a href="index.html" style="margin-top:.6rem">⬅ Zurück zum normalen Spiel</a>
+</div>
+
+<div id="ende" class="schirm" style="display:none">
+  <h1 id="endeTitel"></h1>
+  <div id="rangliste" style="font-size:1.3rem"></div>
+  <div class="reihe" style="margin-top:1rem"><button class="los" id="nochmal">Nochmal!</button><button id="zumMenu">Menü</button></div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { VRButton } from 'three/addons/webxr/VRButton.js';
+
+// =====================================================================
+//  FANG MICH! VR  – gleiche Regeln wie das 2D-Spiel, aber du bist mittendrin
+// =====================================================================
+const W = 1600, H = 1000;        // Park in Spiel-Einheiten (wie im 2D-Spiel)
+const S = 0.025;                 // 1 Einheit = 2,5 cm  → Park ist 40 m × 25 m
+const rand = (a, b) => a + Math.random() * (b - a);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+const SAVE = Object.assign({ tier: 0, stufe: 'normal', zeit: 90, vrSiege: 0, vrSpiele: 0 }, JSON.parse(localStorage.getItem('fang-mich') || '{}'));
+function speichern() { const alt = JSON.parse(localStorage.getItem('fang-mich') || '{}'); localStorage.setItem('fang-mich', JSON.stringify(Object.assign(alt, SAVE))); }
+
+let AC = null;
+function ton(f, d = 0.1, typ = 'square', laut = 0.06, f2) {
+  if (!AC) return;
+  const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime;
+  o.type = typ; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d);
+  g.gain.setValueAtTime(laut, t); g.gain.exponentialRampToValueAtTime(0.001, t + d);
+  o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + d);
+}
+
+// ---------- Tiere ----------
+const TIERE = [
+  { name: 'Fuchs Flinki', farbe: '#ff8a3d', bauch: '#fff1e0', art: 'fuchs' },
+  { name: 'Hase Hoppel', farbe: '#e8dccf', bauch: '#ffffff', art: 'hase' },
+  { name: 'Frosch Quaki', farbe: '#5fc85a', bauch: '#d8f5c0', art: 'frosch' },
+  { name: 'Pinguin Pingo', farbe: '#34395a', bauch: '#ffffff', art: 'pinguin' },
+  { name: 'Katze Mieze', farbe: '#9a8aa8', bauch: '#f0e8f5', art: 'katze' },
+  { name: 'Bär Brummi', farbe: '#8a5a32', bauch: '#d9b48a', art: 'baer' },
+];
+
+// ---------- Park (gleich wie im 2D-Spiel) ----------
+const BAEUME = [
+  { x: 330, y: 260, r: 50 }, { x: 1270, y: 260, r: 50 }, { x: 330, y: 740, r: 50 }, { x: 1270, y: 740, r: 50 },
+  { x: 800, y: 150, r: 42 }, { x: 800, y: 850, r: 42 }, { x: 140, y: 500, r: 40 }, { x: 1460, y: 500, r: 40 },
+  { x: 560, y: 500, r: 36 }, { x: 1040, y: 500, r: 36 },
+];
+const HECKEN = [{ x: 620, y: 300, w: 160, h: 40 }, { x: 820, y: 660, w: 160, h: 40 }, { x: 470, y: 600, w: 40, h: 160 }, { x: 1090, y: 240, w: 40, h: 160 }];
+const TEICH = { x: 720, y: 430, w: 160, h: 140 };
+const SAND = [{ x: 140, y: 80, w: 200, h: 120 }, { x: 1260, y: 800, w: 200, h: 120 }];
+const RECHTECKE = HECKEN.concat([TEICH]);
+function schieben(e) {
+  e.x = clamp(e.x, e.r, W - e.r); e.y = clamp(e.y, e.r, H - e.r);
+  for (const b of BAEUME) { const dx = e.x - b.x, dy = e.y - b.y, d = Math.hypot(dx, dy), min = b.r * 0.75 + e.r; if (d < min && d > 0.01) { e.x = b.x + dx / d * min; e.y = b.y + dy / d * min; } }
+  for (const q of RECHTECKE) {
+    const nx = clamp(e.x, q.x, q.x + q.w), ny = clamp(e.y, q.y, q.y + q.h), dx = e.x - nx, dy = e.y - ny, d = Math.hypot(dx, dy);
+    if (d < e.r) {
+      if (d > 0.01) { e.x = nx + dx / d * e.r; e.y = ny + dy / d * e.r; }
+      else { const w = [[q.x - e.r - e.x, 0], [q.x + q.w + e.r - e.x, 0], [0, q.y - e.r - e.y], [0, q.y + q.h + e.r - e.y]]; w.sort((a, b) => Math.abs(a[0] + a[1]) - Math.abs(b[0] + b[1])); e.x += w[0][0]; e.y += w[0][1]; }
+    }
+  }
+}
+function frei(x, y, r) {
+  if (x < r || y < r || x > W - r || y > H - r) return false;
+  for (const b of BAEUME) if (Math.hypot(x - b.x, y - b.y) < b.r * 0.75 + r) return false;
+  for (const q of RECHTECKE) if (Math.hypot(x - clamp(x, q.x, q.x + q.w), y - clamp(y, q.y, q.y + q.h)) < r) return false;
+  return true;
+}
+const imSand = e => SAND.some(s => e.x > s.x && e.x < s.x + s.w && e.y > s.y && e.y < s.y + s.h);
+
+// =====================================================================
+//  3D-WELT
+// =====================================================================
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+renderer.setSize(innerWidth, innerHeight);
+renderer.xr.enabled = true;
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#87c8ff');
+scene.fog = new THREE.Fog('#87c8ff', 30, 80);
+const kamera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.05, 200);
+kamera.rotation.order = 'YXZ';
+const rig = new THREE.Group();           // „Spieler-Plattform“: wird beim Laufen verschoben
+rig.add(kamera); scene.add(rig);
+addEventListener('resize', () => { kamera.aspect = innerWidth / innerHeight; kamera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+
+scene.add(new THREE.HemisphereLight('#ffffff', '#4a7a3a', 1.2));
+const sonne = new THREE.DirectionalLight('#ffffff', 1.6); sonne.position.set(10, 20, 5); scene.add(sonne);
+
+const mat = c => new THREE.MeshLambertMaterial({ color: c });
+const kugelGeo = new THREE.SphereGeometry(1, 16, 12), kegelGeo = new THREE.ConeGeometry(1, 1, 12), zylGeo = new THREE.CylinderGeometry(1, 1, 1, 14), boxGeo = new THREE.BoxGeometry(1, 1, 1);
+function teil(g, geo, m, x, y, z, sx, sy = sx, sz = sx) { const t = new THREE.Mesh(geo, m); t.position.set(x, y, z); t.scale.set(sx, sy, sz); g.add(t); return t; }
+const w3 = (x, y) => new THREE.Vector3(x * S, 0, y * S);   // 2D → 3D
+
+// Wiese mit Streifen + Blumen (als Bild)
+{
+  const c = document.createElement('canvas'); c.width = 512; c.height = 320; const g = c.getContext('2d');
+  g.fillStyle = '#7ccf5a'; g.fillRect(0, 0, 512, 320);
+  g.fillStyle = '#72c451'; for (let x = 0; x < 512; x += 32) g.fillRect(x, 0, 16, 320);
+  for (let i = 0; i < 90; i++) { g.fillStyle = ['#fff', '#ffd23f', '#ff8ad8'][i % 3]; g.beginPath(); g.arc((i * 263) % 512, (i * 157) % 320, 1.5, 0, 7); g.fill(); }
+  for (const s of SAND) { g.fillStyle = '#b07a3a'; g.fillRect((s.x - 8) * 0.32, (s.y - 8) * 0.32, (s.w + 16) * 0.32, (s.h + 16) * 0.32); g.fillStyle = '#f0d58a'; g.fillRect(s.x * 0.32, s.y * 0.32, s.w * 0.32, s.h * 0.32); }
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const boden = new THREE.Mesh(new THREE.PlaneGeometry(W * S, H * S), new THREE.MeshLambertMaterial({ map: tex }));
+  boden.rotation.x = -Math.PI / 2; boden.position.set(W * S / 2, 0, H * S / 2); scene.add(boden);
+  const aussen = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), mat('#4f9a3a')); aussen.rotation.x = -Math.PI / 2; aussen.position.set(W * S / 2, -0.02, H * S / 2); scene.add(aussen);
+}
+// Zaun am Rand
+{
+  const holz = mat('#a8743a');
+  for (let x = 0; x <= W; x += 50) for (const y of [0, H]) teil(scene, boxGeo, holz, x * S, 0.5, y * S, 0.12, 1, 0.12);
+  for (let y = 0; y <= H; y += 50) for (const x of [0, W]) teil(scene, boxGeo, holz, x * S, 0.5, y * S, 0.12, 1, 0.12);
+  for (const h of [0.35, 0.75]) {
+    for (const y of [0, H]) teil(scene, boxGeo, holz, W * S / 2, h, y * S, W * S, 0.1, 0.05);
+    for (const x of [0, W]) teil(scene, boxGeo, holz, x * S, h, H * S / 2, 0.05, 0.1, H * S);
+  }
+}
+// Bäume: dicker Stamm (so groß wie der Platz, wo man nicht durchkommt) + große Krone
+for (const b of BAEUME) {
+  const g = new THREE.Group(), rr = b.r * 0.75 * S;
+  teil(g, zylGeo, mat('#6a4a2a'), 0, 1.4, 0, rr * 0.8, 2.8, rr * 0.8);
+  teil(g, kugelGeo, mat('#2f8a3a'), 0, 3.6, 0, rr * 2.4, rr * 1.8, rr * 2.4);
+  teil(g, kugelGeo, mat('#3fa84a'), rr * 0.8, 4.2, rr * 0.5, rr * 1.4);
+  teil(g, kugelGeo, mat('#3fa84a'), -rr * 0.9, 3.9, -rr * 0.4, rr * 1.3);
+  for (let i = 0; i < 5; i++) teil(g, kugelGeo, mat('#e03a3a'), Math.cos(i * 1.3) * rr * 2.2, 3.2 + (i % 2) * 0.6, Math.sin(i * 1.3) * rr * 2.2, 0.12);
+  g.position.copy(w3(b.x, b.y)); scene.add(g);
+}
+// Hecken
+for (const q of HECKEN) {
+  const m = teil(scene, boxGeo, mat('#3f9a3a'), (q.x + q.w / 2) * S, 0.6, (q.y + q.h / 2) * S, q.w * S, 1.2, q.h * S);
+  for (let i = 0; i < 6; i++) teil(scene, kugelGeo, mat('#4fb04a'), (q.x + q.w * (i + 0.5) / 6) * S, 1.2, (q.y + q.h * (i + 0.5) / 6) * S, 0.35);
+}
+// Teich mit Steinrand
+{
+  const t = TEICH;
+  teil(scene, boxGeo, mat('#9a9aa8'), (t.x + t.w / 2) * S, 0.12, (t.y + t.h / 2) * S, t.w * S + 0.3, 0.24, t.h * S + 0.3);
+  const wasser = teil(scene, boxGeo, new THREE.MeshLambertMaterial({ color: '#5fb0e8', emissive: '#103050' }), (t.x + t.w / 2) * S, 0.2, (t.y + t.h / 2) * S, t.w * S, 0.1, t.h * S);
+  teil(scene, zylGeo, mat('#3f9a3a'), (t.x + 35) * S, 0.27, (t.y + 30) * S, 0.35, 0.02, 0.35);
+  teil(scene, zylGeo, mat('#3f9a3a'), (t.x + t.w - 40) * S, 0.27, (t.y + t.h - 35) * S, 0.3, 0.02, 0.3);
+}
+
+// ---------- Schrift-Bilder ----------
+function textBild(txt, farbe = '#fff', hinten = 'rgba(0,0,0,.55)', breite = 512, hoehe = 128, gr = 64) {
+  const c = document.createElement('canvas'); c.width = breite; c.height = hoehe; const g = c.getContext('2d');
+  if (hinten) { g.fillStyle = hinten; g.beginPath(); g.roundRect(4, 4, breite - 8, hoehe - 8, 30); g.fill(); }
+  g.font = `bold ${gr}px system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = farbe;
+  g.fillText(txt, breite / 2, hoehe / 2 + 4);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function schild(txt, farbe, hoehe = 0.35) {
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: textBild(txt, farbe), depthTest: false }));
+  sp.scale.set(hoehe * 4, hoehe, 1); sp.renderOrder = 5; return sp;
+}
+
+// ---------- Tier-Modelle ----------
+function baueTier(t) {
+  const g = new THREE.Group(), k = mat(t.farbe), b = mat(t.bauch);
+  const koerper = new THREE.Group(); g.add(koerper);
+  teil(koerper, kugelGeo, k, 0, 0.6, 0, 0.5, 0.55, 0.5);
+  teil(koerper, kugelGeo, b, 0, 0.55, 0.3, 0.32, 0.38, 0.22);
+  for (const s of [-1, 1]) {
+    const ay = t.art === 'frosch' ? 1.12 : 0.85;
+    if (t.art === 'frosch') teil(koerper, kugelGeo, k, s * 0.22, 1.05, 0.15, 0.18);
+    teil(koerper, kugelGeo, mat('#ffffff'), s * 0.18, ay, 0.38, 0.12);
+    teil(koerper, kugelGeo, mat('#111111'), s * 0.18, ay, 0.48, 0.06);
+    if (t.art === 'fuchs' || t.art === 'katze') { const o = teil(koerper, kegelGeo, k, s * 0.28, 1.2, 0, 0.14, 0.32, 0.14); o.rotation.z = -s * 0.3; }
+    if (t.art === 'hase') { const o = teil(koerper, kugelGeo, k, s * 0.18, 1.4, 0, 0.1, 0.38, 0.08); o.rotation.z = -s * 0.15; }
+    if (t.art === 'baer') teil(koerper, kugelGeo, k, s * 0.32, 1.08, 0, 0.14);
+    // Füße
+    const fuss = teil(g, kugelGeo, t.art === 'pinguin' ? mat('#ffa020') : k, s * 0.22, 0.1, 0.05, 0.16, 0.1, 0.2);
+    fuss.name = s < 0 ? 'fussL' : 'fussR';
+  }
+  if (t.art === 'pinguin') { const n = teil(koerper, kegelGeo, mat('#ffa020'), 0, 0.72, 0.55, 0.08, 0.18, 0.08); n.rotation.x = Math.PI / 2; }
+  else teil(koerper, kugelGeo, mat('#3a2020'), 0, 0.72, 0.5, 0.06);
+  // Fänger-Mütze (nur sichtbar, wenn das Tier Fänger ist)
+  const muetze = new THREE.Group(); muetze.name = 'muetze';
+  teil(muetze, kegelGeo, new THREE.MeshLambertMaterial({ color: '#e02a2a', emissive: '#501010' }), 0, 0, 0, 0.3, 0.55, 0.3);
+  teil(muetze, kugelGeo, mat('#ffffff'), 0, 0.3, 0, 0.08);
+  muetze.position.set(0, 1.35, 0); muetze.visible = false; koerper.add(muetze);
+  // Schild-Blase
+  const blase = teil(g, kugelGeo, new THREE.MeshLambertMaterial({ color: '#6fd6ff', transparent: true, opacity: 0.3, emissive: '#2a6aaa' }), 0, 0.6, 0, 0.85);
+  blase.name = 'blase'; blase.visible = false;
+  g.userData.koerper = koerper;
+  return g;
+}
+// roter Ring unter dem Fänger
+const faengerRing = new THREE.Mesh(new THREE.RingGeometry(0.7, 0.9, 32), new THREE.MeshBasicMaterial({ color: '#ff3030', transparent: true, opacity: 0.8, side: THREE.DoubleSide }));
+faengerRing.rotation.x = -Math.PI / 2; scene.add(faengerRing);
+
+// ---------- Anzeige vor den Augen (HUD) ----------
+const hudCanvas = document.createElement('canvas'); hudCanvas.width = 1024; hudCanvas.height = 300;
+const hudTex = new THREE.CanvasTexture(hudCanvas); hudTex.colorSpace = THREE.SRGBColorSpace;
+const hud = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.264), new THREE.MeshBasicMaterial({ map: hudTex, transparent: true, depthTest: false }));
+hud.position.set(0, -0.32, -1.1); hud.rotation.x = -0.25; hud.renderOrder = 10; kamera.add(hud);
+let hudAlt = '';
+function zeichneHud(zeilen, rot) {
+  const key = JSON.stringify(zeilen) + rot; if (key === hudAlt) return; hudAlt = key;
+  const g = hudCanvas.getContext('2d'); g.clearRect(0, 0, 1024, 300);
+  g.fillStyle = rot ? 'rgba(160,20,20,.7)' : 'rgba(0,0,0,.5)'; g.beginPath(); g.roundRect(10, 10, 1004, 280, 40); g.fill();
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  zeilen.forEach((z, i) => { g.font = `bold ${i === 0 ? 72 : 46}px system-ui`; g.fillStyle = z.f || '#fff'; g.fillText(z.t, 512, 70 + i * 78); });
+  hudTex.needsUpdate = true;
+}
+
+// ---------- Controller (Hände) ----------
+const haende = [0, 1].map(i => {
+  const grip = renderer.xr.getControllerGrip(i); scene.add(grip);
+  // erst bei Spielstart einfärben (Farbe vom eigenen Tier)
+  const pfote = teil(grip, kugelGeo, mat('#ff8a3d'), 0, 0, 0, 0.06, 0.05, 0.08);
+  grip.userData.pfote = pfote;
+  const c = renderer.xr.getController(i); scene.add(c);
+  return grip;
+});
+rig.add(haende[0]); rig.add(haende[1]);   // Hände bewegen sich mit dem Spieler mit
+
+// =====================================================================
+//  SPIEL-LOGIK (wie im 2D-Spiel, nur etwas langsamer – angenehmer in VR)
+// =====================================================================
+const STUFEN = { leicht: { name: '😊 Bots: leicht', tempo: 0.82, denk: 0.35, dash: 0.3 }, normal: { name: '😐 Bots: normal', tempo: 0.93, denk: 0.18, dash: 0.7 }, schwer: { name: '😈 Bots: schwer', tempo: 1.0, denk: 0.08, dash: 1 } };
+const TEMPO = 150, FAENGER_PLUS = 1.08, DASH_TEMPO = 400, DASH_ZEIT = 0.25, DASH_PAUSE = 2.6;
+const ITEMS = { turbo: { icon: '⚡', farbe: '#ffd23f', text: 'TURBO!' }, schild: { icon: '🛡️', farbe: '#6fd6ff', text: 'SCHILD!' }, banane: { icon: '🍌', farbe: '#ffe14d', text: 'BANANE gelegt!' } };
+let G = null, imVR = false;
+
+function neueFigur(tier, name, x, y, art) {
+  const f = { tier, name, x, y, r: 24, vx: 0, vy: 0, ang: Math.PI / 2, lauf: 0, art,
+    faengerZeit: 0, gefangen: 0, schutzT: 0, frierT: 0, dashT: 0, dashCd: 0, turboT: 0, schildT: 0, rutschT: 0,
+    bot: art === 'bot' ? { dx: 0, dy: 0, denkT: 0, wx: x, wy: y, wanderT: 0 } : null };
+  if (art === 'bot') {
+    f.mesh = baueTier(tier); scene.add(f.mesh);
+    f.schildNormal = schild(name, '#ffffff'); f.schildFaenger = schild('🔴 ' + name, '#ff6060');
+    f.schildNormal.position.y = f.schildFaenger.position.y = 1.9;
+    f.mesh.add(f.schildNormal, f.schildFaenger);
+  }
+  return f;
+}
+function aufraeumen() {
+  if (!G) return;
+  for (const f of G.figuren) if (f.mesh) scene.remove(f.mesh);
+  for (const it of G.items) scene.remove(it.mesh);
+  for (const b of G.fallen) scene.remove(b.mesh);
+}
+function starteSpiel() {
+  if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
+  if (AC && AC.state === 'suspended') AC.resume();
+  aufraeumen();
+  const plaetze = [[200, 880], [1400, 120], [1400, 880], [200, 120]];
+  const rest = TIERE.map((_, i) => i).filter(i => i !== SAVE.tier).sort(() => Math.random() - 0.5);
+  const tiere = [SAVE.tier, rest[0], rest[1], rest[2]];
+  G = { figuren: [], zeit: SAVE.zeit, countdown: 3, vorbei: false, items: [], fallen: [], itemT: 4, nachricht: '', nachrichtT: 0, nachrichtF: '#fff', endeT: 0 };
+  tiere.forEach((t, i) => G.figuren.push(neueFigur(TIERE[t], i === 0 ? 'Du' : TIERE[t].name.split(' ')[1], plaetze[i][0], plaetze[i][1], i === 0 ? 'p1' : 'bot')));
+  G.ich = G.figuren[0];
+  for (const h of haende) h.userData.pfote.material = mat(TIERE[SAVE.tier].farbe);
+  // Spieler an den Start stellen, Blick in die Park-Mitte
+  rig.position.set(G.ich.x * S, 0, G.ich.y * S); rig.rotation.set(0, 0, 0);
+  blickYaw = Math.atan2(-(W / 2 - G.ich.x), -(H / 2 - G.ich.y)); blickPitch = 0;
+  if (imVR) rig.rotation.y = blickYaw;
+  G.faenger = G.figuren[Math.floor(Math.random() * 4)];
+  nachricht(G.faenger === G.ich ? 'DU bist der Fänger!' : G.faenger.name + ' ist der Fänger!', '#ff6060');
+  document.getElementById('menu').style.display = 'none';
+  document.getElementById('ende').style.display = 'none';
+}
+function nachricht(t, f = '#fff') { if (!G) return; G.nachricht = t; G.nachrichtF = f; G.nachrichtT = 2.5; }
+function dashen(f) {
+  if (f.dashCd > 0 || f.frierT > 0 || f.rutschT > 0) return;
+  f.dashT = DASH_ZEIT; f.dashCd = DASH_PAUSE;
+  if (f.art !== 'bot') ton(700, 0.12, 'sawtooth', 0.04, 1300);
+}
+function ruetteln(staerke, ms) {
+  const s = renderer.xr.getSession(); if (!s) return;
+  for (const q of s.inputSources) { const a = q.gamepad && q.gamepad.hapticActuators && q.gamepad.hapticActuators[0]; if (a && a.pulse) try { a.pulse(staerke, ms); } catch (e) {} }
+}
+
+// ---------- Bots (gleiches Gehirn wie im 2D-Spiel) ----------
+function botRichtung(f, dt) {
+  const B = f.bot, st = STUFEN[SAVE.stufe], fa = G.faenger;
+  B.denkT -= dt;
+  if (B.denkT > 0) return { x: B.dx, y: B.dy };
+  B.denkT = st.denk * rand(0.7, 1.3);
+  let zielX, zielY, flucht = false;
+  if (f === fa) {
+    let best = null, bd = 1e9;
+    for (const o of G.figuren) if (o !== f && o.schutzT <= 0 && o.schildT <= 0) { const d = dist(o, f); if (d < bd) { bd = d; best = o; } }
+    if (!best) best = G.figuren.find(o => o !== f);
+    const vor = Math.min(0.6, bd / 600);
+    zielX = best.x + best.vx * vor; zielY = best.y + best.vy * vor;
+    if (bd < 120 && Math.random() < st.dash) dashen(f);
+  } else {
+    const dF = dist(f, fa), item = G.items.find(i => dist(i, f) < 220);
+    if (dF < 430) { flucht = true; if (dF < 110 && fa.frierT <= 0 && Math.random() < st.dash) dashen(f); }
+    else if (item) { zielX = item.x; zielY = item.y; }
+    else {
+      B.wanderT -= st.denk;
+      if (B.wanderT <= 0 || dist(f, { x: B.wx, y: B.wy }) < 40) { B.wanderT = rand(2, 4); do { B.wx = rand(80, W - 80); B.wy = rand(80, H - 80); } while (!frei(B.wx, B.wy, 30)); }
+      zielX = B.wx; zielY = B.wy;
+    }
+  }
+  let bestDir = { x: 0, y: 0 }, bestS = -1e9;
+  for (let i = 0; i < 16; i++) {
+    const a = i / 16 * Math.PI * 2, dx = Math.cos(a), dy = Math.sin(a);
+    let s = 0;
+    if (!frei(f.x + dx * 30, f.y + dy * 30, f.r * 0.9)) s -= 3; else if (!frei(f.x + dx * 70, f.y + dy * 70, f.r * 0.9)) s -= 1.2;
+    if (flucht) {
+      s += (Math.hypot(f.x + dx * 70 - fa.x, f.y + dy * 70 - fa.y) - dist(f, fa)) / 70 * 1.6;
+      s += 0.25 * (dx * (W / 2 - f.x) + dy * (H / 2 - f.y)) / (Math.hypot(W / 2 - f.x, H / 2 - f.y) + 1);
+    } else { const zx = zielX - f.x, zy = zielY - f.y, zl = Math.hypot(zx, zy) || 1; s += (dx * zx + dy * zy) / zl * 1.5; }
+    s += 0.35 * (dx * B.dx + dy * B.dy) + rand(-0.08, 0.08);
+    if (s > bestS) { bestS = s; bestDir = { x: dx, y: dy }; }
+  }
+  B.dx = bestDir.x; B.dy = bestDir.y;
+  return bestDir;
+}
+
+function gefangen(faenger, opfer) {
+  faenger.gefangen++;
+  G.faenger = opfer;
+  opfer.frierT = 1.5; faenger.schutzT = 2.5;
+  ton(300, 0.25, 'square', 0.08, 120); setTimeout(() => ton(900, 0.12, 'triangle', 0.06), 120);
+  if (opfer === G.ich) { nachricht('GEFANGEN! Du bist dran! Zähl bis 3 …', '#ff6060'); ruetteln(1, 300); }
+  else if (faenger === G.ich) { nachricht('Erwischt! ' + opfer.name + ' ist dran! LAUF!', '#7dff8a'); ruetteln(0.8, 150); }
+  else nachricht(opfer.name + ' ist jetzt Fänger!', '#ffb0b0');
+}
+
+// ---------- Eingabe ----------
+const tasten = {};
+let blickYaw = 0, blickPitch = 0;
+addEventListener('keydown', e => {
+  tasten[e.code] = true;
+  if (G && !G.vorbei && G.countdown <= 0 && e.code === 'Space') dashen(G.ich);
+  if (e.code === 'Space') e.preventDefault();
+});
+addEventListener('keyup', e => { tasten[e.code] = false; });
+const gesperrt = () => document.pointerLockElement === renderer.domElement;
+addEventListener('mousemove', e => {
+  if (!gesperrt()) return;
+  blickYaw -= e.movementX * 0.0025; blickPitch = clamp(blickPitch - e.movementY * 0.0025, -1.3, 1.3);
+});
+renderer.domElement.addEventListener('mousedown', () => { if (G && !imVR && !gesperrt() && !G.vorbei) renderer.domElement.requestPointerLock?.(); else if (G && gesperrt() && !G.vorbei && G.countdown <= 0) dashen(G.ich); });
+let knoepfeAlt = {}, drehGesperrt = false;
+function vrEingabe() {
+  const s = renderer.xr.getSession(); let lx = 0, ly = 0, rx = 0, sprint = false, neuGedrueckt = false;
+  if (s) for (const q of s.inputSources) {
+    const gp = q.gamepad; if (!gp) continue;
+    const ax = gp.axes.length >= 4 ? [gp.axes[2], gp.axes[3]] : [gp.axes[0] || 0, gp.axes[1] || 0];
+    if (q.handedness === 'left') { lx = ax[0]; ly = ax[1]; } else { rx = ax[0]; }
+    for (const i of [0, 4]) {
+      const an = !!(gp.buttons[i] && gp.buttons[i].pressed), key = q.handedness + i;
+      if (an && !knoepfeAlt[key]) { sprint = true; neuGedrueckt = true; }
+      knoepfeAlt[key] = an;
+    }
+  }
+  return { lx, ly, rx, sprint, neuGedrueckt };
+}
+
+// ---------- Sachen ----------
+function neuesItem() {
+  let x, y, n = 0;
+  do { x = rand(80, W - 80); y = rand(80, H - 80); n++; } while ((!frei(x, y, 30) || G.figuren.some(f => Math.hypot(f.x - x, f.y - y) < 150)) && n < 50);
+  const art = Object.keys(ITEMS)[Math.floor(Math.random() * 3)];
+  const mesh = new THREE.Sprite(new THREE.SpriteMaterial({ map: textBild(ITEMS[art].icon, '#fff', null, 128, 128, 96) }));
+  mesh.scale.set(0.7, 0.7, 1); scene.add(mesh);
+  G.items.push({ x, y, art, t: 0, mesh });
+}
+function einsammeln(f, it) {
+  if (it.art === 'turbo') f.turboT = 4;
+  if (it.art === 'schild') f.schildT = 4;
+  if (it.art === 'banane') {
+    const bx = f.x - Math.cos(f.ang) * 60, by = f.y - Math.sin(f.ang) * 60;
+    const mesh = teil(scene, kugelGeo, mat('#ffe14d'), bx * S, 0.05, by * S, 0.25, 0.05, 0.1);
+    G.fallen.push({ x: bx, y: by, von: f, t: 0, mesh });
+  }
+  scene.remove(it.mesh);
+  if (f === G.ich) { nachricht(ITEMS[it.art].icon + ' ' + ITEMS[it.art].text, ITEMS[it.art].farbe); ruetteln(0.4, 80); }
+  ton(1000, 0.12, 'sine', 0.06, 1600);
+}
+
+// ---------- Update ----------
+const kamWelt = new THREE.Vector3(), handWelt = new THREE.Vector3(), kamRicht = new THREE.Vector3();
+function update(dt) {
+  if (!G) return;
+  G.nachrichtT -= dt;
+  const ich = G.ich;
+  // Wo ist der Kopf des Spielers gerade? (in VR kann man sich auch echt bewegen)
+  kamera.getWorldPosition(kamWelt);
+  ich.x = kamWelt.x / S; ich.y = kamWelt.z / S;
+  const ein = imVR ? vrEingabe() : null;
+  if (!imVR) { kamera.rotation.set(blickPitch, blickYaw, 0); }
+  // Drehen mit dem rechten Stick (in 30°-Schritten, das ist angenehmer)
+  if (ein) {
+    if (Math.abs(ein.rx) > 0.7 && !drehGesperrt) {
+      drehGesperrt = true;
+      const k = kamWelt.clone(); rig.rotation.y -= Math.sign(ein.rx) * Math.PI / 6;
+      rig.updateMatrixWorld(true); const k2 = new THREE.Vector3(); kamera.getWorldPosition(k2);
+      rig.position.x += k.x - k2.x; rig.position.z += k.z - k2.z;   // um den Kopf drehen, nicht um die Plattform
+    }
+    if (Math.abs(ein.rx) < 0.3) drehGesperrt = false;
+  }
+  if (G.vorbei) {
+    G.endeT -= dt;
+    if (imVR && G.endeT <= 0 && ein && ein.neuGedrueckt) starteSpiel();
+    return;
+  }
+  if (G.countdown > 0) {
+    const v = Math.ceil(G.countdown); G.countdown -= dt;
+    if (Math.ceil(G.countdown) !== v) ton(G.countdown <= 0 ? 1000 : 500, 0.15, 'square', 0.06);
+    hudAnzeigen(); bewegeModelle(dt); return;
+  }
+  G.zeit -= dt;
+  if (G.zeit <= 0) { spielEnde(); return; }
+  G.itemT -= dt;
+  if (G.itemT <= 0) { G.itemT = rand(5, 8); if (G.items.length < 3) neuesItem(); }
+  for (const it of G.items) { it.t += dt; it.mesh.position.set(it.x * S, 0.8 + Math.sin(it.t * 3) * 0.12, it.y * S); }
+  const fa = G.faenger; fa.faengerZeit += dt;
+  if (ein && ein.sprint) dashen(ich);
+
+  for (const f of G.figuren) {
+    for (const k of ['schutzT', 'frierT', 'dashT', 'dashCd', 'turboT', 'schildT', 'rutschT']) f[k] = Math.max(0, f[k] - dt);
+    let r;
+    if (f.art === 'bot') r = botRichtung(f, dt);
+    else {
+      // Laufrichtung relativ zur Blickrichtung
+      let vor = 0, seit = 0;
+      if (ein) { vor = -ein.ly; seit = ein.lx; }
+      else { vor = (tasten.KeyW || tasten.ArrowUp ? 1 : 0) - (tasten.KeyS || tasten.ArrowDown ? 1 : 0); seit = (tasten.KeyD || tasten.ArrowRight ? 1 : 0) - (tasten.KeyA || tasten.ArrowLeft ? 1 : 0); }
+      kamera.getWorldDirection(kamRicht); kamRicht.y = 0; kamRicht.normalize();
+      const fx = kamRicht.x, fz = kamRicht.z;             // vorne
+      r = { x: fx * vor - fz * seit, y: fz * vor + fx * seit };
+      const L = Math.hypot(r.x, r.y); if (L > 1) { r.x /= L; r.y /= L; }
+      if (L > 0.15) f.ang = Math.atan2(r.y, r.x);
+    }
+    const tempo = TEMPO * (f === fa ? FAENGER_PLUS : 1) * (f.turboT > 0 ? 1.4 : 1) * (imSand(f) ? 0.6 : 1) * (f.art === 'bot' ? STUFEN[SAVE.stufe].tempo : 1);
+    if (f.frierT > 0 || f.rutschT > 0) r = { x: 0, y: 0 };
+    if (f.dashT > 0) {
+      const L = Math.hypot(r.x, r.y), dx = L > 0.1 ? r.x / L : Math.cos(f.ang), dy = L > 0.1 ? r.y / L : Math.sin(f.ang);
+      f.vx = dx * DASH_TEMPO; f.vy = dy * DASH_TEMPO;
+    } else { const gr = Math.min(1, dt * 10); f.vx += (r.x * tempo - f.vx) * gr; f.vy += (r.y * tempo - f.vy) * gr; }
+    if (f.rutschT > 0 && f.art !== 'bot') { f.vx = f.vy = 0; }    // im VR wirbeln wir dich nicht herum – du stehst nur kurz still
+    f.x += f.vx * dt; f.y += f.vy * dt; schieben(f);
+    const v = Math.hypot(f.vx, f.vy);
+    if (v > 15) { if (f.art === 'bot') f.ang = Math.atan2(f.vy, f.vx); f.lauf += dt * v / TEMPO; }
+    for (let i = G.items.length - 1; i >= 0; i--) if (dist(f, G.items[i]) < f.r + 22) { einsammeln(f, G.items[i]); G.items.splice(i, 1); }
+    for (let i = G.fallen.length - 1; i >= 0; i--) {
+      const b = G.fallen[i]; if (b.von === f && b.t < 1) continue;
+      if (dist(f, b) < f.r + 14 && f.schildT <= 0) {
+        f.rutschT = 1.1; scene.remove(b.mesh); G.fallen.splice(i, 1); ton(200, 0.3, 'triangle', 0.07, 800);
+        if (f === ich) { nachricht('🍌 AUSGERUTSCHT!', '#ffe14d'); ruetteln(0.6, 200); }
+      }
+    }
+  }
+  for (const b of G.fallen) b.t += dt;
+  // Spieler-Plattform nachziehen (Laufen + aus Bäumen/Hecken rausschieben)
+  rig.position.x += ich.x * S - kamWelt.x; rig.position.z += ich.y * S - kamWelt.z;
+
+  // Berühren = fangen
+  for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) {
+    const a = G.figuren[i], b = G.figuren[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy), min = a.r + b.r;
+    if (d < min && d > 0.01) {
+      const f = G.faenger;
+      if ((a === f || b === f) && f.frierT <= 0) { const o = a === f ? b : a; if (o.schutzT <= 0 && o.schildT <= 0) { gefangen(f, o); continue; } }
+      const p = (min - d) / 2;
+      if (a !== ich) { a.x -= dx / d * p; a.y -= dy / d * p; schieben(a); }
+      if (b !== ich) { b.x += dx / d * p * (a === ich ? 2 : 1); b.y += dy / d * p * (a === ich ? 2 : 1); schieben(b); }
+    }
+  }
+  // Mit der Hand fangen (nur in VR): Controller nah an ein Tier halten
+  if (imVR && G.faenger === ich && ich.frierT <= 0) for (const h of haende) {
+    h.getWorldPosition(handWelt);
+    for (const o of G.figuren) if (o !== ich && o.schutzT <= 0 && o.schildT <= 0 && G.faenger === ich) {
+      if (Math.hypot(handWelt.x - o.x * S, handWelt.z - o.y * S) < 0.6 && handWelt.y < 1.5) gefangen(ich, o);
+    }
+  }
+  bewegeModelle(dt);
+  hudAnzeigen();
+}
+
+function bewegeModelle(dt) {
+  const t = performance.now() / 1000;
+  for (const f of G.figuren) if (f.mesh) {
+    const m = f.mesh, k = m.userData.koerper;
+    m.position.set(f.x * S, 0, f.y * S);
+    m.rotation.y = -f.ang + Math.PI / 2;
+    const huepf = Math.abs(Math.sin(f.lauf * 10)) * 0.12 * Math.min(1, Math.hypot(f.vx, f.vy) / 60);
+    k.position.y = huepf; k.rotation.z = f.rutschT > 0 ? Math.sin(t * 20) * 0.6 : 0;
+    m.getObjectByName('fussL').position.z = 0.05 + Math.sin(f.lauf * 10) * 0.12;
+    m.getObjectByName('fussR').position.z = 0.05 - Math.sin(f.lauf * 10) * 0.12;
+    m.getObjectByName('muetze').visible = f === G.faenger;
+    m.getObjectByName('blase').visible = f.schildT > 0;
+    f.schildNormal.visible = f !== G.faenger; f.schildFaenger.visible = f === G.faenger;
+    m.visible = !(f.schutzT > 0 && Math.floor(t * 8) % 2);
+  }
+  const fa = G.faenger;
+  faengerRing.position.set(fa.x * S, 0.03, fa.y * S);
+  faengerRing.visible = fa !== G.ich;
+  faengerRing.scale.setScalar(1 + Math.sin(t * 8) * 0.1);
+}
+
+// Wo ist der Fänger von mir aus gesehen? (Pfeil im HUD)
+function richtungZumFaenger() {
+  const fa = G.faenger, ich = G.ich;
+  kamera.getWorldDirection(kamRicht);
+  const blick = Math.atan2(kamRicht.z, kamRicht.x), zu = Math.atan2(fa.y - ich.y, fa.x - ich.x);
+  let d = zu - blick; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
+  return Math.abs(d) < 0.6 ? '⬆ vor dir' : Math.abs(d) > 2.4 ? '⬇ HINTER dir!' : d > 0 ? '➡ rechts' : '⬅ links';
+}
+function hudAnzeigen() {
+  const ich = G.ich, fa = G.faenger, z = [];
+  if (G.countdown > 0) z.push({ t: String(Math.ceil(G.countdown)), f: '#ffd23f' });
+  else z.push({ t: '⏱ ' + Math.ceil(G.zeit) + '    ' + (fa === ich ? '🔴 DU bist Fänger!' : '🏃 Lauf weg!'), f: fa === ich ? '#ffb0b0' : '#fff' });
+  if (G.nachrichtT > 0) z.push({ t: G.nachricht, f: G.nachrichtF });
+  else if (fa !== ich) z.push({ t: 'Fänger ' + fa.name + ': ' + richtungZumFaenger() + '  (' + Math.round(dist(fa, ich) * S) + ' m)', f: '#ffb0b0' });
+  else z.push({ t: 'Fang jemanden! ' + (imVR ? 'Hand ausstrecken!' : ''), f: '#ffd23f' });
+  z.push({ t: 'Deine Fänger-Zeit: ' + ich.faengerZeit.toFixed(1) + ' s' + (ich.frierT > 0 ? '   Zähl … ' + Math.ceil(ich.frierT / 0.5) : ich.dashCd > 0 ? '   💨 ' + Math.ceil(ich.dashCd) + ' s' : '   💨 bereit'), f: '#cfe' });
+  zeichneHud(z, fa === ich);
+}
+
+function spielEnde() {
+  G.vorbei = true; G.zeit = 0; G.endeT = 2;
+  const rang = G.figuren.slice().sort((a, b) => a.faengerZeit - b.faengerZeit);
+  const platz = rang.indexOf(G.ich) + 1;
+  SAVE.vrSpiele++; if (platz === 1) SAVE.vrSiege++; speichern();
+  const titel = platz === 1 ? '🏆 GEWONNEN!' : platz + '. PLATZ';
+  [523, 659, 784].forEach((f, i) => setTimeout(() => ton(f, 0.25, 'triangle', 0.08), i * 150));
+  ruetteln(0.5, 400);
+  const zeilen = [{ t: titel, f: '#ffd23f' }];
+  zeilen.push({ t: rang.slice(0, 2).map((f, i) => ['🥇', '🥈'][i] + ' ' + f.name + ' ' + f.faengerZeit.toFixed(0) + 's').join('   '), f: '#fff' });
+  zeilen.push({ t: imVR ? 'Trigger drücken = nochmal!' : '', f: '#7dff8a' });
+  zeichneHud(zeilen, false);
+  if (!imVR) {
+    document.exitPointerLock?.();
+    document.getElementById('endeTitel').textContent = titel;
+    document.getElementById('rangliste').innerHTML = rang.map((f, i) => `<div>${['🥇', '🥈', '🥉', '4.'][i]} <b>${f.name}</b> (${f.tier.name.split(' ')[0]}) – ${f.faengerZeit.toFixed(1)} s Fänger · ${f.gefangen}× gefangen</div>`).join('');
+    document.getElementById('ende').style.display = 'flex';
+  }
+}
+
+// =====================================================================
+//  MENÜ + VR-KNOPF
+// =====================================================================
+function baueMenu() {
+  document.getElementById('tierName').textContent = TIERE[SAVE.tier].name;
+  document.getElementById('stufe').textContent = STUFEN[SAVE.stufe].name;
+  document.getElementById('zeit').textContent = '⏱ ' + SAVE.zeit + ' Sekunden';
+}
+document.getElementById('tierLinks').onclick = () => { SAVE.tier = (SAVE.tier + TIERE.length - 1) % TIERE.length; speichern(); baueMenu(); };
+document.getElementById('tierRechts').onclick = () => { SAVE.tier = (SAVE.tier + 1) % TIERE.length; speichern(); baueMenu(); };
+document.getElementById('stufe').onclick = () => { const k = Object.keys(STUFEN); SAVE.stufe = k[(k.indexOf(SAVE.stufe) + 1) % k.length]; speichern(); baueMenu(); };
+document.getElementById('zeit').onclick = () => { const z = [60, 90, 120, 180]; SAVE.zeit = z[(z.indexOf(SAVE.zeit) + 1) % z.length]; speichern(); baueMenu(); };
+document.getElementById('pcStart').onclick = () => { imVR = false; starteSpiel(); renderer.domElement.requestPointerLock?.(); document.getElementById('fadenkreuz').style.display = 'block'; };
+document.getElementById('nochmal').onclick = () => { starteSpiel(); renderer.domElement.requestPointerLock?.(); };
+document.getElementById('zumMenu').onclick = zumMenu;
+function zumMenu() {
+  aufraeumen(); G = null; document.getElementById('ende').style.display = 'none';
+  document.getElementById('menu').style.display = 'flex'; document.getElementById('fadenkreuz').style.display = 'none';
+  zeichneHud([{ t: 'Fang mich! VR', f: '#ffd23f' }], false);
+}
+document.addEventListener('pointerlockchange', () => {
+  if (!gesperrt() && G && !G.vorbei && !imVR) { aufraeumen(); G = null; zumMenu(); }   // Esc = zurück ins Menü
+});
+const vrKnopf = VRButton.createButton(renderer);
+document.getElementById('vrPlatz').appendChild(vrKnopf);
+renderer.xr.addEventListener('sessionstart', () => { imVR = true; document.getElementById('fadenkreuz').style.display = 'none'; kamera.rotation.set(0, 0, 0); starteSpiel(); });
+renderer.xr.addEventListener('sessionend', () => { imVR = false; zumMenu(); });
+baueMenu();
+zeichneHud([{ t: 'Fang mich! VR', f: '#ffd23f' }], false);
+
+// Menü-Hintergrund: Kamera schwebt über dem Park
+rig.position.set(W * S / 2, 0, H * S + 6); kamera.position.set(0, 1.6, 0);
+let letzte = performance.now();
+renderer.setAnimationLoop(jetzt => {
+  const dt = Math.min(0.05, (jetzt - letzte) / 1000); letzte = jetzt;
+  if (!G && !imVR) { const w = jetzt / 8000; rig.position.set(W * S / 2 + Math.sin(w) * 22, 6, H * S / 2 + Math.cos(w) * 22); kamera.rotation.set(-0.3, w, 0); }
+  else if (!imVR) kamera.position.y = 1.6;
+  update(dt);
+  renderer.render(scene, kamera);
+});
+</script>
+</body>
+</html>
