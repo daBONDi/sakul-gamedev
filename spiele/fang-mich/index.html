@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Fang mich!</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #2d5a27; font-family: system-ui, sans-serif; color: #fff; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+  canvas { display: block; touch-action: none; }
+  .schirm { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(20, 50, 20, .88); padding: 1rem; box-sizing: border-box; overflow: auto; text-align: center; touch-action: pan-y; }
+  .schirm > :first-child { margin-top: auto; } .schirm > :last-child { margin-bottom: auto; }
+  h1 { font-size: clamp(2.4rem, 9vw, 5rem); margin: .1em; color: #ffd23f; text-shadow: 0 5px 0 #c0392b, 0 10px 16px #000; letter-spacing: 2px; }
+  h2 { color: #ffd23f; margin: .3em; }
+  button { font-size: 1.2rem; font-weight: bold; padding: .5rem 1.3rem; margin: .3rem; border: none; border-radius: 14px; background: #8fd16a; color: #123; box-shadow: 0 5px 0 #4a8a2a; cursor: pointer; touch-action: manipulation; }
+  button:active { transform: translateY(3px); box-shadow: 0 2px 0 #4a8a2a; }
+  button.los { font-size: 2rem; background: #ffd23f; color: #5a2a00; box-shadow: 0 6px 0 #c08a00; padding: .5rem 2.5rem; animation: puls 1.2s ease-in-out infinite; }
+  button.an { background: #ffd23f; box-shadow: 0 5px 0 #c08a00; }
+  @keyframes puls { 50% { transform: scale(1.06); } }
+  .reihe { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .2rem; margin: .3rem; }
+  .text { max-width: 40rem; line-height: 1.5; color: #e6ffd8; }
+  #tierBild { width: 110px; height: 110px; }
+  .rang { font-size: 1.3rem; margin: .2rem; }
+  a { color: #ffd23f; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<!-- ===== MENÜ ===== -->
+<div id="menu" class="schirm">
+  <h1>FANG MICH!</h1>
+  <div class="text">Einer ist der <b style="color:#ff5a5a">Fänger 🔴</b>. Wen er berührt, der ist jetzt dran!<br>Wer am Ende <b>am kürzesten Fänger</b> war, gewinnt.</div>
+  <h2>Dein Tier</h2>
+  <div class="reihe">
+    <button id="tierLinks">◀</button>
+    <canvas id="tierBild" width="220" height="220"></canvas>
+    <button id="tierRechts">▶</button>
+  </div>
+  <div id="tierName" style="font-size:1.4rem;font-weight:bold"></div>
+  <h2>Wer spielt?</h2>
+  <div class="reihe">
+    <button id="m1">👤 Allein gegen 3 Bots</button>
+    <button id="m2">👥 Zu zweit + 2 Bots</button>
+  </div>
+  <div class="reihe">
+    <button id="stufe"></button>
+    <button id="zeit"></button>
+  </div>
+  <button class="los" id="start">LOS!</button>
+  <div class="text" id="hilfe" style="font-size:.9rem;margin-top:.5rem"></div>
+  <div class="text" id="rekord" style="margin-top:.3rem"></div>
+  <a href="../../" style="margin-top:.6rem">⬅ Zur Spiele-Übersicht</a>
+</div>
+
+<!-- ===== ENDE ===== -->
+<div id="ende" class="schirm" style="display:none">
+  <h1 id="endeTitel">GEWONNEN!</h1>
+  <div id="rangliste"></div>
+  <div class="reihe" style="margin-top:1rem">
+    <button class="los" id="nochmal">Nochmal!</button>
+    <button id="zumMenu">Menü</button>
+  </div>
+</div>
+
+<script>
+// =====================================================================
+//  FANG MICH!  –  Fangen-Spiel im Park (reines Canvas)
+// =====================================================================
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const W = 1600, H = 1000;          // so groß ist der Park
+const istTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+let dpr = 1, skal = 1, ox = 0, oy = 0;
+function resize() {
+  dpr = Math.min(2, devicePixelRatio || 1);
+  cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+  cv.style.width = innerWidth + 'px'; cv.style.height = innerHeight + 'px';
+  skal = Math.min(innerWidth / W, (innerHeight - 50) / H);   // ganzer Park passt auf den Bildschirm
+  ox = (innerWidth - W * skal) / 2; oy = 50 + (innerHeight - 50 - H * skal) / 2;
+}
+addEventListener('resize', resize); resize();
+
+const rand = (a, b) => a + Math.random() * (b - a);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+function kreis(c, x, y, r) { c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); }
+
+// ---------- Speicher ----------
+const SAVE = Object.assign({ tier: 0, modus: 1, stufe: 'normal', zeit: 90, siege: 0, spiele: 0 }, JSON.parse(localStorage.getItem('fang-mich') || '{}'));
+function speichern() { localStorage.setItem('fang-mich', JSON.stringify(SAVE)); }
+
+// ---------- Töne ----------
+let AC = null;
+function ton(f, d = 0.1, typ = 'square', laut = 0.06, f2) {
+  if (!AC) return;
+  const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime;
+  o.type = typ; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d);
+  g.gain.setValueAtTime(laut, t); g.gain.exponentialRampToValueAtTime(0.001, t + d);
+  o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + d);
+}
+
+// =====================================================================
+//  DIE TIERE
+// =====================================================================
+const TIERE = [
+  { name: 'Fuchs Flinki', farbe: '#ff8a3d', bauch: '#fff1e0', art: 'fuchs' },
+  { name: 'Hase Hoppel', farbe: '#e8dccf', bauch: '#ffffff', art: 'hase' },
+  { name: 'Frosch Quaki', farbe: '#5fc85a', bauch: '#d8f5c0', art: 'frosch' },
+  { name: 'Pinguin Pingo', farbe: '#34395a', bauch: '#ffffff', art: 'pinguin' },
+  { name: 'Katze Mieze', farbe: '#9a8aa8', bauch: '#f0e8f5', art: 'katze' },
+  { name: 'Bär Brummi', farbe: '#8a5a32', bauch: '#d9b48a', art: 'baer' },
+];
+function zeichneTier(c, t, x, y, r, ang, lauf) {
+  const ex = Math.cos(ang), ey = Math.sin(ang);
+  // Füße (wackeln beim Laufen)
+  c.fillStyle = t.art === 'pinguin' ? '#ffa020' : t.art === 'frosch' ? '#3f9a3a' : t.farbe;
+  const w = Math.sin(lauf * 14) * r * 0.25;
+  kreis(c, x - r * 0.45, y + r * 0.8 + w * 0.3, r * 0.3); kreis(c, x + r * 0.45, y + r * 0.8 - w * 0.3, r * 0.3);
+  // Ohren
+  c.fillStyle = t.farbe; c.strokeStyle = 'rgba(0,0,0,.45)'; c.lineWidth = 2.5;
+  if (t.art === 'fuchs' || t.art === 'katze') for (const s of [-1, 1]) {
+    c.beginPath(); c.moveTo(x + s * r * 0.25, y - r * 0.8); c.lineTo(x + s * r * 0.75, y - r * 1.35); c.lineTo(x + s * r * 0.9, y - r * 0.45); c.closePath(); c.fill(); c.stroke();
+  }
+  if (t.art === 'hase') for (const s of [-1, 1]) {
+    c.beginPath(); c.ellipse(x + s * r * 0.35, y - r * 1.25, r * 0.22, r * 0.6, s * 0.15, 0, 7); c.fill(); c.stroke();
+    c.fillStyle = '#ffb0c0'; c.beginPath(); c.ellipse(x + s * r * 0.35, y - r * 1.25, r * 0.1, r * 0.42, s * 0.15, 0, 7); c.fill(); c.fillStyle = t.farbe;
+  }
+  if (t.art === 'baer') for (const s of [-1, 1]) { c.beginPath(); c.arc(x + s * r * 0.65, y - r * 0.75, r * 0.32, 0, 7); c.fill(); c.stroke(); }
+  // Körper
+  c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); c.stroke();
+  c.fillStyle = t.bauch; c.beginPath(); c.ellipse(x, y + r * 0.25, r * 0.62, r * 0.58, 0, 0, 7); c.fill();
+  // Frosch-Augen oben drauf
+  if (t.art === 'frosch') { c.fillStyle = t.farbe; for (const s of [-1, 1]) { c.beginPath(); c.arc(x + s * r * 0.42, y - r * 0.72, r * 0.32, 0, 7); c.fill(); c.stroke(); } }
+  // Augen schauen in Laufrichtung
+  const ay = t.art === 'frosch' ? y - r * 0.72 : y - r * 0.22;
+  for (const s of [-1, 1]) {
+    c.fillStyle = '#fff'; kreis(c, x + s * r * 0.36, ay, r * 0.24);
+    c.fillStyle = '#111'; kreis(c, x + s * r * 0.36 + ex * r * 0.09, ay + ey * r * 0.09, r * 0.12);
+  }
+  // Nase / Schnabel
+  if (t.art === 'pinguin') { c.fillStyle = '#ffa020'; c.beginPath(); c.moveTo(x - r * 0.15, y + r * 0.05); c.lineTo(x + r * 0.15, y + r * 0.05); c.lineTo(x, y + r * 0.32); c.closePath(); c.fill(); }
+  else { c.fillStyle = t.art === 'frosch' ? '#2a6a2a' : '#3a2020'; kreis(c, x, y + r * 0.1, r * 0.1); }
+  if (t.art === 'katze' || t.art === 'fuchs') { c.strokeStyle = 'rgba(0,0,0,.35)'; c.lineWidth = 1; for (const s of [-1, 1]) { c.beginPath(); c.moveTo(x + s * r * 0.2, y + r * 0.15); c.lineTo(x + s * r * 0.75, y + r * 0.05); c.stroke(); } }
+}
+
+// =====================================================================
+//  DER PARK  (Bäume, Hecken, Teich, Sandkasten)
+// =====================================================================
+const BAEUME = [
+  { x: 330, y: 260, r: 50 }, { x: 1270, y: 260, r: 50 }, { x: 330, y: 740, r: 50 }, { x: 1270, y: 740, r: 50 },
+  { x: 800, y: 150, r: 42 }, { x: 800, y: 850, r: 42 }, { x: 140, y: 500, r: 40 }, { x: 1460, y: 500, r: 40 },
+  { x: 560, y: 500, r: 36 }, { x: 1040, y: 500, r: 36 },
+];
+const HECKEN = [
+  { x: 620, y: 300, w: 160, h: 40 }, { x: 820, y: 660, w: 160, h: 40 },
+  { x: 470, y: 600, w: 40, h: 160 }, { x: 1090, y: 240, w: 40, h: 160 },
+];
+const TEICH = { x: 720, y: 430, w: 160, h: 140 };      // da kann man nicht durch
+const SAND = [{ x: 140, y: 80, w: 200, h: 120 }, { x: 1260, y: 800, w: 200, h: 120 }];   // im Sand ist man langsamer
+const RECHTECKE = HECKEN.concat([TEICH]);
+
+// Kreis aus Hindernissen schieben
+function schieben(e) {
+  e.x = clamp(e.x, e.r, W - e.r); e.y = clamp(e.y, e.r, H - e.r);
+  for (const b of BAEUME) {
+    const dx = e.x - b.x, dy = e.y - b.y, d = Math.hypot(dx, dy), min = b.r * 0.75 + e.r;
+    if (d < min && d > 0.01) { e.x = b.x + dx / d * min; e.y = b.y + dy / d * min; }
+  }
+  for (const q of RECHTECKE) {
+    const nx = clamp(e.x, q.x, q.x + q.w), ny = clamp(e.y, q.y, q.y + q.h), dx = e.x - nx, dy = e.y - ny, d = Math.hypot(dx, dy);
+    if (d < e.r) {
+      if (d > 0.01) { e.x = nx + dx / d * e.r; e.y = ny + dy / d * e.r; }
+      else {   // steckt drin: zur nächsten Seite raus
+        const wege = [[q.x - e.r - e.x, 0], [q.x + q.w + e.r - e.x, 0], [0, q.y - e.r - e.y], [0, q.y + q.h + e.r - e.y]];
+        wege.sort((a, b) => Math.abs(a[0] + a[1]) - Math.abs(b[0] + b[1])); e.x += wege[0][0]; e.y += wege[0][1];
+      }
+    }
+  }
+}
+// Ist an dieser Stelle Platz?
+function frei(x, y, r) {
+  if (x < r || y < r || x > W - r || y > H - r) return false;
+  for (const b of BAEUME) if (Math.hypot(x - b.x, y - b.y) < b.r * 0.75 + r) return false;
+  for (const q of RECHTECKE) if (Math.hypot(x - clamp(x, q.x, q.x + q.w), y - clamp(y, q.y, q.y + q.h)) < r) return false;
+  return true;
+}
+const imSand = e => SAND.some(s => e.x > s.x && e.x < s.x + s.w && e.y > s.y && e.y < s.y + s.h);
+
+// =====================================================================
+//  SPIEL
+// =====================================================================
+const STUFEN = { leicht: { name: '😊 Bots: leicht', tempo: 0.82, denk: 0.35, dash: 0.3 }, normal: { name: '😐 Bots: normal', tempo: 0.93, denk: 0.18, dash: 0.7 }, schwer: { name: '😈 Bots: schwer', tempo: 1.0, denk: 0.08, dash: 1 } };
+const TEMPO = 270, FAENGER_PLUS = 1.08, DASH_TEMPO = 720, DASH_ZEIT = 0.17, DASH_PAUSE = 2.6;
+let G = null;
+
+function neueFigur(tier, name, x, y, art) {
+  return { tier, name, x, y, r: 24, vx: 0, vy: 0, ang: Math.PI / 2, lauf: 0, art, // art: 'p1', 'p2' oder 'bot'
+    faengerZeit: 0, gefangen: 0, schutzT: 0, frierT: 0, dashT: 0, dashCd: 0, turboT: 0, schildT: 0, rutschT: 0, rutschDreh: 0,
+    bot: art === 'bot' ? { dx: 0, dy: 0, denkT: 0, wx: x, wy: y, wanderT: 0 } : null };
+}
+
+function starteSpiel() {
+  if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
+  if (AC && AC.state === 'suspended') AC.resume();
+  const startplaetze = [[200, 880], [1400, 120], [1400, 880], [200, 120]];
+  const tiere = [SAVE.tier]; const p2Tier = (SAVE.tier + 1) % TIERE.length;
+  if (SAVE.modus === 2) tiere.push(p2Tier);
+  const rest = TIERE.map((_, i) => i).filter(i => !tiere.includes(i)).sort(() => Math.random() - 0.5);
+  while (tiere.length < 4) tiere.push(rest.pop());
+  G = { figuren: [], zeit: SAVE.zeit, countdown: 3, vorbei: false, items: [], fallen: [], teile: [], texte: [], itemT: 4, wackel: 0 };
+  tiere.forEach((t, i) => {
+    const art = i === 0 ? 'p1' : i === 1 && SAVE.modus === 2 ? 'p2' : 'bot';
+    const name = art === 'p1' ? (SAVE.modus === 2 ? 'Spieler 1' : 'Du') : art === 'p2' ? 'Spieler 2' : TIERE[t].name.split(' ')[1];
+    G.figuren.push(neueFigur(TIERE[t], name, startplaetze[i][0], startplaetze[i][1], art));
+  });
+  G.faenger = G.figuren[Math.floor(Math.random() * 4)];
+  G.faenger.frierT = 0;
+  zeigeText((G.faenger.art === 'bot' ? G.faenger.name + ' ist' : G.faenger.name === 'Du' ? 'DU bist' : G.faenger.name + ' ist') + ' der Fänger!', '#ff5a5a');
+  document.getElementById('menu').style.display = 'none';
+  document.getElementById('ende').style.display = 'none';
+  touch.l = touch.r = null;
+}
+
+function zeigeText(txt, farbe) { G.texte.push({ txt, farbe, t: 0 }); }
+function funken(x, y, farbe, n, v = 250) { for (let i = 0; i < n; i++) { const k = rand(0, 6.28), s = rand(v * 0.3, v); G.teile.push({ x, y, vx: Math.cos(k) * s, vy: Math.sin(k) * s, t: 0, max: rand(0.3, 0.7), farbe, gr: rand(3, 7) }); } }
+
+function dashen(f) {
+  if (f.dashCd > 0 || f.frierT > 0 || f.rutschT > 0) return;
+  f.dashT = DASH_ZEIT; f.dashCd = DASH_PAUSE;
+  funken(f.x, f.y, '#ffffff', 10, 150);
+  if (f.art !== 'bot') ton(700, 0.12, 'sawtooth', 0.04, 1300);
+}
+
+// ---------- Eingabe ----------
+const tasten = {};
+addEventListener('keydown', e => {
+  tasten[e.code] = true;
+  if (G && !G.vorbei && G.countdown <= 0) {
+    const p1 = G.figuren[0], p2 = G.figuren.find(f => f.art === 'p2');
+    if (e.code === 'Space' || (SAVE.modus === 1 && (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'Enter'))) dashen(p1);
+    if (e.code === 'ShiftLeft' && SAVE.modus === 2) dashen(p1);
+    if (p2 && (e.code === 'Enter' || e.code === 'ShiftRight' || e.code === 'Numpad0')) dashen(p2);
+  }
+  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+  if (!G && e.code === 'Enter') starteSpiel();
+});
+addEventListener('keyup', e => { tasten[e.code] = false; });
+
+// Touch: linke Hälfte = Stick für Spieler 1, rechte Hälfte = tippen zum Sprinten (zu zweit: Stick für Spieler 2)
+const touch = { l: null, r: null };
+cv.addEventListener('pointerdown', e => {
+  if (!G || e.pointerType === 'mouse') return;
+  const s = { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: e.clientX, y: e.clientY, t0: performance.now() };
+  if (e.clientX < innerWidth / 2) touch.l = s; else touch.r = s;
+  if (SAVE.modus === 1 && e.clientX >= innerWidth / 2) dashen(G.figuren[0]);
+});
+cv.addEventListener('pointermove', e => { for (const k of ['l', 'r']) if (touch[k] && touch[k].id === e.pointerId) { touch[k].x = e.clientX; touch[k].y = e.clientY; } });
+function touchEnde(e) {
+  for (const k of ['l', 'r']) if (touch[k] && touch[k].id === e.pointerId) {
+    const s = touch[k];
+    // zu zweit: kurz tippen ohne Ziehen = Sprint
+    if (G && SAVE.modus === 2 && performance.now() - s.t0 < 220 && Math.hypot(s.x - s.ox, s.y - s.oy) < 15) dashen(k === 'l' ? G.figuren[0] : G.figuren[1]);
+    touch[k] = null;
+  }
+}
+cv.addEventListener('pointerup', touchEnde); cv.addEventListener('pointercancel', touchEnde);
+function stickRichtung(s) {
+  if (!s) return null;
+  const dx = s.x - s.ox, dy = s.y - s.oy, L = Math.hypot(dx, dy);
+  if (L < 8) return { x: 0, y: 0 };
+  if (L > 70) { s.ox = s.x - dx / L * 70; s.oy = s.y - dy / L * 70; }   // Stick wandert mit
+  return { x: dx / Math.max(L, 45), y: dy / Math.max(L, 45) };
+}
+function spielerRichtung(f) {
+  let x = 0, y = 0;
+  const zwei = SAVE.modus === 2;
+  if (f.art === 'p1') {
+    if (tasten.KeyW) y -= 1; if (tasten.KeyS) y += 1; if (tasten.KeyA) x -= 1; if (tasten.KeyD) x += 1;
+    if (!zwei) { if (tasten.ArrowUp) y -= 1; if (tasten.ArrowDown) y += 1; if (tasten.ArrowLeft) x -= 1; if (tasten.ArrowRight) x += 1; }
+    const t = stickRichtung(touch.l); if (t && (t.x || t.y)) { x = t.x; y = t.y; }
+  } else {
+    if (tasten.ArrowUp) y -= 1; if (tasten.ArrowDown) y += 1; if (tasten.ArrowLeft) x -= 1; if (tasten.ArrowRight) x += 1;
+    const t = stickRichtung(touch.r); if (t && (t.x || t.y)) { x = t.x; y = t.y; }
+  }
+  const L = Math.hypot(x, y); if (L > 1) { x /= L; y /= L; }
+  return { x, y };
+}
+
+// ---------- Bots ----------
+function botRichtung(f, dt) {
+  const B = f.bot, st = STUFEN[SAVE.stufe], fa = G.faenger;
+  B.denkT -= dt;
+  if (B.denkT > 0) return { x: B.dx, y: B.dy };
+  B.denkT = st.denk * rand(0.7, 1.3);
+  let zielX, zielY, istFaenger = f === fa;
+  let flucht = false;
+  if (istFaenger) {
+    // Fänger: nächstes Tier jagen, das man fangen darf (vorausschauen, wohin es läuft)
+    let best = null, bd = 1e9;
+    for (const o of G.figuren) if (o !== f && o.schutzT <= 0 && o.schildT <= 0) { const d = dist(o, f); if (d < bd) { bd = d; best = o; } }
+    if (!best) best = G.figuren.find(o => o !== f);
+    const vor = Math.min(0.6, bd / 600);
+    zielX = best.x + best.vx * vor; zielY = best.y + best.vy * vor;
+    if (bd < 170 && Math.random() < st.dash) dashen(f);
+  } else {
+    const dF = dist(f, fa);
+    const item = G.items.find(i => dist(i, f) < 220);
+    if (dF < 430 || f.schildT <= 0 && dF < 520 && Math.random() < 0.5) {
+      flucht = true;
+      if (dF < 150 && fa.frierT <= 0 && Math.random() < st.dash) dashen(f);
+    } else if (item) { zielX = item.x; zielY = item.y; }
+    else {
+      B.wanderT -= st.denk;
+      if (B.wanderT <= 0 || dist(f, { x: B.wx, y: B.wy }) < 40) { B.wanderT = rand(2, 4); do { B.wx = rand(80, W - 80); B.wy = rand(80, H - 80); } while (!frei(B.wx, B.wy, 30)); }
+      zielX = B.wx; zielY = B.wy;
+    }
+  }
+  // 16 Richtungen ausprobieren und die beste nehmen (so laufen Bots um Bäume herum)
+  let bestDir = { x: 0, y: 0 }, bestS = -1e9;
+  const look = 70;
+  for (let i = 0; i < 16; i++) {
+    const a = i / 16 * Math.PI * 2, dx = Math.cos(a), dy = Math.sin(a);
+    let s = 0;
+    if (!frei(f.x + dx * 30, f.y + dy * 30, f.r * 0.9)) s -= 3;
+    else if (!frei(f.x + dx * look, f.y + dy * look, f.r * 0.9)) s -= 1.2;
+    if (flucht) {
+      const vorher = dist(f, fa), nachher = Math.hypot(f.x + dx * look - fa.x, f.y + dy * look - fa.y);
+      s += (nachher - vorher) / look * 1.6;
+      s += 0.25 * (dx * (W / 2 - f.x) + dy * (H / 2 - f.y)) / (Math.hypot(W / 2 - f.x, H / 2 - f.y) + 1);   // nicht in die Ecke
+    } else {
+      const zx = zielX - f.x, zy = zielY - f.y, zl = Math.hypot(zx, zy) || 1;
+      s += (dx * zx + dy * zy) / zl * 1.5;
+    }
+    s += 0.35 * (dx * B.dx + dy * B.dy);       // nicht ständig zappeln
+    s += rand(-0.08, 0.08);
+    if (s > bestS) { bestS = s; bestDir = { x: dx, y: dy }; }
+  }
+  B.dx = bestDir.x; B.dy = bestDir.y;
+  return bestDir;
+}
+
+// ---------- Fangen! ----------
+function gefangen(faenger, opfer) {
+  faenger.gefangen++;
+  G.faenger = opfer;
+  opfer.frierT = 1.2;             // der Neue muss kurz bis 3 zählen
+  faenger.schutzT = 2.2;          // kein sofortiges Zurückfangen!
+  G.wackel = 8;
+  funken(opfer.x, opfer.y, '#ff5a5a', 26, 320);
+  ton(300, 0.25, 'square', 0.08, 120); setTimeout(() => ton(900, 0.12, 'triangle', 0.06), 120);
+  const wer = opfer.art === 'p1' && SAVE.modus === 1 ? 'DU bist' : opfer.name + ' ist';
+  zeigeText('GEFANGEN! ' + wer + ' dran!', '#ff5a5a');
+  if (navigator.vibrate && (opfer.art !== 'bot' || faenger.art !== 'bot')) try { navigator.vibrate(60); } catch (e) {}
+}
+
+// ---------- Sachen zum Einsammeln ----------
+const ITEMS = {
+  turbo:  { icon: '⚡', farbe: '#ffd23f', text: 'TURBO!' },
+  schild: { icon: '🛡️', farbe: '#6fd6ff', text: 'SCHILD!' },
+  banane: { icon: '🍌', farbe: '#ffe14d', text: 'BANANE gelegt!' },
+};
+function neuesItem() {
+  let x, y, n = 0;
+  do { x = rand(80, W - 80); y = rand(80, H - 80); n++; } while ((!frei(x, y, 30) || G.figuren.some(f => Math.hypot(f.x - x, f.y - y) < 150)) && n < 50);
+  const arten = Object.keys(ITEMS);
+  G.items.push({ x, y, art: arten[Math.floor(Math.random() * arten.length)], t: 0 });
+}
+function einsammeln(f, it) {
+  const I = ITEMS[it.art];
+  if (it.art === 'turbo') f.turboT = 4;
+  if (it.art === 'schild') f.schildT = 4;
+  if (it.art === 'banane') G.fallen.push({ x: f.x - Math.cos(f.ang) * 40, y: f.y - Math.sin(f.ang) * 40, von: f, t: 0 });
+  funken(it.x, it.y, I.farbe, 14, 200);
+  G.texte.push({ txt: I.icon + ' ' + I.text, farbe: I.farbe, t: 0, x: f.x, y: f.y - 40, klein: true });
+  ton(1000, 0.12, 'sine', 0.06, 1600);
+}
+
+// ---------- Update ----------
+function update(dt) {
+  if (!G) return;
+  for (const q of G.teile) { q.t += dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= 0.9; q.vy *= 0.9; }
+  G.teile = G.teile.filter(q => q.t < q.max);
+  for (const q of G.texte) q.t += dt;
+  G.texte = G.texte.filter(q => q.t < (q.klein ? 1.2 : 2.2));
+  G.wackel = Math.max(0, G.wackel - dt * 30);
+  if (G.vorbei) return;
+  if (G.countdown > 0) {
+    const vorher = Math.ceil(G.countdown); G.countdown -= dt;
+    if (Math.ceil(G.countdown) !== vorher) ton(G.countdown <= 0 ? 1000 : 500, 0.15, 'square', 0.06);
+    return;
+  }
+  G.zeit -= dt;
+  if (G.zeit <= 0) { spielEnde(); return; }
+  if (G.zeit < 10 && Math.ceil(G.zeit) !== Math.ceil(G.zeit + dt)) ton(800, 0.06, 'square', 0.04);
+  // neue Sachen erscheinen
+  G.itemT -= dt;
+  if (G.itemT <= 0) { G.itemT = rand(5, 8); if (G.items.length < 3) neuesItem(); }
+  for (const it of G.items) it.t += dt;
+
+  const fa = G.faenger;
+  fa.faengerZeit += dt;
+  for (const f of G.figuren) {
+    for (const k of ['schutzT', 'frierT', 'dashT', 'dashCd', 'turboT', 'schildT', 'rutschT']) f[k] = Math.max(0, f[k] - dt);
+    let r = f.art === 'bot' ? botRichtung(f, dt) : spielerRichtung(f);
+    let tempo = TEMPO * (f === fa ? FAENGER_PLUS : 1) * (f.turboT > 0 ? 1.4 : 1) * (imSand(f) ? 0.6 : 1) * (f.art === 'bot' ? STUFEN[SAVE.stufe].tempo : 1);
+    if (f.frierT > 0) r = { x: 0, y: 0 };
+    if (f.rutschT > 0) { f.rutschDreh += dt * 14; f.x += f.vx * dt; f.y += f.vy * dt; f.vx *= 0.96; f.vy *= 0.96; schieben(f); continue; }
+    if (f.dashT > 0) {
+      const L = Math.hypot(r.x, r.y);
+      const dx = L > 0.1 ? r.x / L : Math.cos(f.ang), dy = L > 0.1 ? r.y / L : Math.sin(f.ang);
+      f.vx = dx * DASH_TEMPO; f.vy = dy * DASH_TEMPO;
+      if (Math.random() < 0.6) G.teile.push({ x: f.x, y: f.y + 10, vx: 0, vy: 0, t: 0, max: 0.3, farbe: 'rgba(255,255,255,.7)', gr: 6 });
+    } else {
+      const griff = Math.min(1, dt * 12);
+      f.vx += (r.x * tempo - f.vx) * griff; f.vy += (r.y * tempo - f.vy) * griff;
+    }
+    f.x += f.vx * dt; f.y += f.vy * dt;
+    schieben(f);
+    const v = Math.hypot(f.vx, f.vy);
+    if (v > 20) { f.ang = Math.atan2(f.vy, f.vx); f.lauf += dt * v / TEMPO; }
+    // einsammeln
+    for (let i = G.items.length - 1; i >= 0; i--) if (dist(f, G.items[i]) < f.r + 22) { einsammeln(f, G.items[i]); G.items.splice(i, 1); }
+    // auf Banane ausgerutscht?
+    for (let i = G.fallen.length - 1; i >= 0; i--) {
+      const b = G.fallen[i];
+      if (b.von === f && b.t < 1) continue;
+      if (dist(f, b) < f.r + 14 && f.schildT <= 0) {
+        f.rutschT = 1.1; f.rutschDreh = 0; f.vx *= 1.3; f.vy *= 1.3; G.fallen.splice(i, 1);
+        G.texte.push({ txt: '🍌 RUTSCH!', farbe: '#ffe14d', t: 0, x: f.x, y: f.y - 40, klein: true }); ton(200, 0.3, 'triangle', 0.07, 800);
+      }
+    }
+  }
+  for (const b of G.fallen) b.t += dt;
+  // Tiere schubsen sich ein bisschen weg
+  for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) {
+    const a = G.figuren[i], b = G.figuren[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy), min = a.r + b.r;
+    if (d < min && d > 0.01) {
+      // Fangen!
+      const f = G.faenger;
+      if ((a === f || b === f) && f.frierT <= 0) {
+        const o = a === f ? b : a;
+        if (o.schutzT <= 0 && o.schildT <= 0) { gefangen(f, o); continue; }
+      }
+      const p = (min - d) / 2; a.x -= dx / d * p; a.y -= dy / d * p; b.x += dx / d * p; b.y += dy / d * p; schieben(a); schieben(b);
+    }
+  }
+}
+
+function spielEnde() {
+  G.vorbei = true; G.zeit = 0;
+  const rang = G.figuren.slice().sort((a, b) => a.faengerZeit - b.faengerZeit);
+  const ich = G.figuren[0];
+  SAVE.spiele++;
+  let titel;
+  if (SAVE.modus === 1) {
+    const platz = rang.indexOf(ich) + 1;
+    if (platz === 1) { SAVE.siege++; titel = '🏆 GEWONNEN!'; } else titel = platz + '. PLATZ';
+  } else titel = '🏆 ' + rang[0].name + ' gewinnt!';
+  speichern();
+  ton(523, 0.2, 'triangle', 0.08); setTimeout(() => ton(659, 0.2, 'triangle', 0.08), 150); setTimeout(() => ton(784, 0.3, 'triangle', 0.08), 300);
+  setTimeout(() => {
+    document.getElementById('endeTitel').textContent = titel;
+    document.getElementById('rangliste').innerHTML = rang.map((f, i) =>
+      `<div class="rang">${['🥇', '🥈', '🥉', '4.'][i]} <b>${f.name}</b> (${f.tier.name.split(' ')[0]}) – ${f.faengerZeit.toFixed(1)} s Fänger · ${f.gefangen}× gefangen</div>`).join('') +
+      `<div class="text" style="margin-top:.6rem">Wer am kürzesten Fänger war, gewinnt.</div>`;
+    document.getElementById('ende').style.display = 'flex';
+  }, 1500);
+}
+
+// =====================================================================
+//  ZEICHNEN
+// =====================================================================
+function zeichnePark(c) {
+  // Wiese mit Streifen
+  c.fillStyle = '#7ccf5a'; c.fillRect(0, 0, W, H);
+  c.fillStyle = '#74c553'; for (let x = 0; x < W; x += 100) c.fillRect(x, 0, 50, H);
+  // Blumen
+  for (let i = 0; i < 60; i++) { const x = (i * 263) % W, y = (i * 157) % H; c.fillStyle = ['#fff', '#ffd23f', '#ff8ad8'][i % 3]; kreis(c, x, y, 3); }
+  // Sandkasten
+  for (const s of SAND) {
+    c.fillStyle = '#b07a3a'; c.fillRect(s.x - 8, s.y - 8, s.w + 16, s.h + 16);
+    c.fillStyle = '#f0d58a'; c.fillRect(s.x, s.y, s.w, s.h);
+    c.fillStyle = '#e4c470'; for (let i = 0; i < 8; i++) kreis(c, s.x + 20 + (i * 47) % (s.w - 40), s.y + 20 + (i * 31) % (s.h - 40), 6);
+  }
+  // Teich
+  const t = TEICH;
+  c.fillStyle = '#3f8ac8'; c.beginPath(); c.roundRect(t.x - 6, t.y - 6, t.w + 12, t.h + 12, 40); c.fill();
+  c.fillStyle = '#5fb0e8'; c.beginPath(); c.roundRect(t.x, t.y, t.w, t.h, 34); c.fill();
+  c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = 2; const zt = performance.now() / 600;
+  for (let i = 0; i < 3; i++) { c.beginPath(); c.arc(t.x + t.w / 2 + Math.sin(i * 2) * 30, t.y + t.h / 2 + Math.cos(i * 2) * 25, 10 + ((zt + i) % 3) * 10, 0, 7); c.stroke(); }
+  c.fillStyle = '#3f9a3a'; kreis(c, t.x + 35, t.y + 30, 14); kreis(c, t.x + t.w - 40, t.y + t.h - 35, 12);   // Seerosen
+  // Hecken
+  for (const q of HECKEN) {
+    c.fillStyle = '#2f7a2a'; c.beginPath(); c.roundRect(q.x, q.y + 6, q.w, q.h, 14); c.fill();
+    c.fillStyle = '#3f9a3a'; c.beginPath(); c.roundRect(q.x, q.y, q.w, q.h, 14); c.fill();
+    c.fillStyle = '#4fb04a'; for (let i = 8; i < Math.max(q.w, q.h); i += 22) kreis(c, q.w > q.h ? q.x + i : q.x + q.w / 2, q.w > q.h ? q.y + q.h / 2 : q.y + i, 9);
+  }
+}
+function zeichneBaum(c, b) {
+  c.fillStyle = 'rgba(0,0,0,.18)'; c.beginPath(); c.ellipse(b.x + 8, b.y + 12, b.r, b.r * 0.8, 0, 0, 7); c.fill();
+  c.fillStyle = '#6a4a2a'; kreis(c, b.x, b.y + 4, b.r * 0.35);
+  c.fillStyle = '#2f8a3a'; kreis(c, b.x, b.y, b.r);
+  c.fillStyle = '#3fa84a'; kreis(c, b.x - b.r * 0.3, b.y - b.r * 0.3, b.r * 0.6); kreis(c, b.x + b.r * 0.35, b.y - b.r * 0.1, b.r * 0.45);
+  c.fillStyle = '#e03a3a'; kreis(c, b.x + b.r * 0.4, b.y + b.r * 0.3, 4); kreis(c, b.x - b.r * 0.2, b.y + b.r * 0.45, 4);   // Äpfel
+}
+function zeichne() {
+  const c = ctx, t = performance.now() / 1000;
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  c.fillStyle = '#2d5a27'; c.fillRect(0, 0, innerWidth, innerHeight);
+  if (!G) {   // Hintergrund im Menü
+    c.save(); c.translate(ox, oy); c.scale(skal, skal); zeichnePark(c); for (const b of BAEUME) zeichneBaum(c, b); c.restore();
+    return;
+  }
+  const wx = rand(-1, 1) * G.wackel, wy = rand(-1, 1) * G.wackel;
+  c.save(); c.translate(ox + wx, oy + wy); c.scale(skal, skal);
+  zeichnePark(c);
+  // Bananen
+  for (const b of G.fallen) { c.font = '28px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('🍌', b.x, b.y); }
+  // Sachen
+  for (const it of G.items) {
+    const I = ITEMS[it.art], h = Math.sin(it.t * 4) * 5;
+    c.fillStyle = 'rgba(0,0,0,.2)'; c.beginPath(); c.ellipse(it.x, it.y + 16, 16, 6, 0, 0, 7); c.fill();
+    c.fillStyle = I.farbe + '66'; kreis(c, it.x, it.y + h, 22 + Math.sin(it.t * 6) * 3);
+    c.font = '28px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(I.icon, it.x, it.y + h + 1);
+  }
+  // Tiere (von oben nach unten sortiert)
+  const fa = G.faenger;
+  for (const f of G.figuren.slice().sort((a, b) => a.y - b.y)) {
+    c.fillStyle = 'rgba(0,0,0,.22)'; c.beginPath(); c.ellipse(f.x, f.y + f.r * 0.95, f.r * 0.9, f.r * 0.35, 0, 0, 7); c.fill();
+    if (f === fa) {   // Fänger: roter Leuchtring
+      c.strokeStyle = `rgba(255,60,60,${0.6 + Math.sin(t * 8) * 0.3})`; c.lineWidth = 6; c.beginPath(); c.arc(f.x, f.y, f.r + 10 + Math.sin(t * 8) * 3, 0, 7); c.stroke();
+    }
+    if (f.schildT > 0) { c.fillStyle = 'rgba(111,214,255,.3)'; kreis(c, f.x, f.y, f.r + 14); c.strokeStyle = '#6fd6ff'; c.lineWidth = 3; c.beginPath(); c.arc(f.x, f.y, f.r + 14, 0, 7); c.stroke(); }
+    if (f.turboT > 0 && Math.random() < 0.5) G.teile.push({ x: f.x + rand(-10, 10), y: f.y + 15, vx: -f.vx * 0.2, vy: -f.vy * 0.2, t: 0, max: 0.3, farbe: '#ffd23f', gr: 5 });
+    c.save();
+    if (f.schutzT > 0 && Math.floor(t * 10) % 2) c.globalAlpha = 0.45;   // geschützt: blinkt
+    c.translate(f.x, f.y); if (f.rutschT > 0) c.rotate(f.rutschDreh);
+    zeichneTier(c, f.tier, 0, 0, f.r, f.ang, f.lauf);
+    c.restore();
+    // Fänger-Mütze
+    if (f === fa) {
+      c.fillStyle = '#e02a2a'; c.strokeStyle = 'rgba(0,0,0,.5)'; c.lineWidth = 2;
+      c.beginPath(); c.moveTo(f.x - 14, f.y - f.r * 0.95); c.lineTo(f.x + 4, f.y - f.r * 1.9); c.lineTo(f.x + 14, f.y - f.r * 0.95); c.closePath(); c.fill(); c.stroke();
+      c.fillStyle = '#fff'; kreis(c, f.x + 4, f.y - f.r * 1.9, 5);
+    }
+    // Name
+    c.font = 'bold 16px system-ui'; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.lineWidth = 4; c.strokeStyle = 'rgba(0,0,0,.7)';
+    const farbe = f.art === 'p1' ? '#7fdcff' : f.art === 'p2' ? '#ffd23f' : '#fff';
+    const ny = f.y - f.r - (f === fa ? 34 : 14);
+    c.strokeText(f.name, f.x, ny); c.fillStyle = farbe; c.fillText(f.name, f.x, ny);
+    if (f.art !== 'bot') { c.fillStyle = farbe; c.beginPath(); c.moveTo(f.x - 7, ny - 22); c.lineTo(f.x + 7, ny - 22); c.lineTo(f.x, ny - 13); c.closePath(); c.fill(); }
+    // Bis 3 zählen
+    if (f.frierT > 0) { c.font = 'bold 30px system-ui'; c.strokeText(Math.ceil(f.frierT / 0.4), f.x, f.y + 10); c.fillStyle = '#ff5a5a'; c.fillText(Math.ceil(f.frierT / 0.4), f.x, f.y + 10); }
+    // Sprint bereit? kleiner Balken
+    if (f.art !== 'bot' && f.dashCd > 0) { c.fillStyle = 'rgba(0,0,0,.5)'; c.fillRect(f.x - 20, f.y + f.r + 12, 40, 5); c.fillStyle = '#fff'; c.fillRect(f.x - 20, f.y + f.r + 12, 40 * (1 - f.dashCd / DASH_PAUSE), 5); }
+  }
+  for (const b of BAEUME) zeichneBaum(c, b);   // Bäume über den Tieren (man kann sich dahinter verstecken!)
+  for (const q of G.teile) { c.globalAlpha = 1 - q.t / q.max; c.fillStyle = q.farbe; kreis(c, q.x, q.y, q.gr); }
+  c.globalAlpha = 1;
+  for (const q of G.texte) if (q.klein) {
+    c.globalAlpha = 1 - q.t / 1.2; c.font = 'bold 22px system-ui'; c.textAlign = 'center'; c.lineWidth = 4; c.strokeStyle = '#000';
+    c.strokeText(q.txt, q.x, q.y - q.t * 40); c.fillStyle = q.farbe; c.fillText(q.txt, q.x, q.y - q.t * 40); c.globalAlpha = 1;
+  }
+  c.restore();
+
+  // ===== HUD =====
+  const sw = innerWidth, sh = innerHeight;
+  c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(0, 0, sw, 46);
+  c.textBaseline = 'middle';
+  c.font = 'bold 26px system-ui'; c.textAlign = 'center'; c.fillStyle = G.zeit < 10 ? '#ff5a5a' : '#fff';
+  c.fillText('⏱ ' + Math.ceil(G.zeit), sw / 2, 24);
+  // Fänger-Zeiten
+  c.font = 'bold ' + (sw < 700 ? 12 : 15) + 'px system-ui';
+  G.figuren.forEach((f, i) => {
+    const x = i < 2 ? 10 + i * (sw * 0.2) : sw - 10 - (3 - i) * (sw * 0.2);
+    c.textAlign = i < 2 ? 'left' : 'right';
+    c.fillStyle = f === fa ? '#ff7070' : f.art === 'p1' ? '#7fdcff' : f.art === 'p2' ? '#ffd23f' : '#fff';
+    c.fillText((f === fa ? '🔴 ' : '') + f.name + ': ' + f.faengerZeit.toFixed(1) + 's', x, 24);
+  });
+  // große Texte
+  c.textAlign = 'center';
+  for (const q of G.texte) if (!q.klein) {
+    c.globalAlpha = Math.min(1, 2.2 - q.t); c.font = 'bold ' + Math.min(48, sw / 14) + 'px system-ui'; c.lineWidth = 6; c.strokeStyle = '#000';
+    c.strokeText(q.txt, sw / 2, sh * 0.3); c.fillStyle = q.farbe; c.fillText(q.txt, sw / 2, sh * 0.3); c.globalAlpha = 1;
+  }
+  if (G.countdown > 0) {
+    c.font = 'bold 120px system-ui'; c.lineWidth = 8; c.strokeStyle = '#000'; const z = Math.ceil(G.countdown);
+    c.strokeText(z, sw / 2, sh / 2); c.fillStyle = '#ffd23f'; c.fillText(z, sw / 2, sh / 2);
+  }
+  // Touch-Sticks
+  if (istTouch) {
+    const stick = (s, farbe) => { c.fillStyle = 'rgba(255,255,255,.15)'; kreis(c, s.ox, s.oy, 60); const dx = s.x - s.ox, dy = s.y - s.oy, L = Math.hypot(dx, dy), m = Math.min(L, 60) / (L || 1); c.fillStyle = farbe; kreis(c, s.ox + dx * m, s.oy + dy * m, 26); };
+    if (touch.l) stick(touch.l, 'rgba(127,220,255,.7)');
+    if (touch.r && SAVE.modus === 2) stick(touch.r, 'rgba(255,210,63,.7)');
+    if (SAVE.modus === 1) {
+      const p = G.figuren[0];
+      c.fillStyle = p.dashCd > 0 ? 'rgba(255,255,255,.15)' : 'rgba(255,255,255,.35)'; kreis(c, sw - 90, sh - 90, 50);
+      c.fillStyle = '#fff'; c.font = 'bold 16px system-ui'; c.fillText(p.dashCd > 0 ? Math.ceil(p.dashCd) + 's' : '💨 SPRINT', sw - 90, sh - 90);
+      if (!touch.l) { c.fillStyle = 'rgba(255,255,255,.12)'; kreis(c, 100, sh - 100, 60); c.fillStyle = '#fff8'; c.fillText('LAUFEN', 100, sh - 100); }
+    }
+  }
+}
+
+// =====================================================================
+//  MENÜ
+// =====================================================================
+function baueMenu() {
+  const t = TIERE[SAVE.tier];
+  document.getElementById('tierName').textContent = t.name;
+  const tc = document.getElementById('tierBild').getContext('2d');
+  tc.clearRect(0, 0, 220, 220); zeichneTier(tc, t, 110, 125, 62, Math.PI / 2, 0);
+  document.getElementById('m1').classList.toggle('an', SAVE.modus === 1);
+  document.getElementById('m2').classList.toggle('an', SAVE.modus === 2);
+  document.getElementById('stufe').textContent = STUFEN[SAVE.stufe].name;
+  document.getElementById('zeit').textContent = '⏱ ' + SAVE.zeit + ' Sekunden';
+  document.getElementById('hilfe').innerHTML = istTouch
+    ? (SAVE.modus === 1 ? '📱 Links ziehen = laufen · rechts tippen = 💨 Sprint' : '📱 Spieler 1 links, Spieler 2 rechts: ziehen = laufen, kurz tippen = 💨 Sprint')
+    : (SAVE.modus === 1 ? '⌨️ <b>WASD</b> oder <b>Pfeiltasten</b> = laufen · <b>Leertaste</b> = 💨 Sprint'
+      : '⌨️ <b>Spieler 1:</b> WASD + Leertaste (Sprint) · <b>Spieler 2:</b> Pfeiltasten + Enter (Sprint)') +
+    '<br>⚡ Turbo · 🛡️ Schild (kann nicht gefangen werden) · 🍌 Bananenschale (andere rutschen aus!)<br>🌳 Hinter Bäumen kann man sich verstecken · im Sandkasten ist man langsam';
+  document.getElementById('rekord').textContent = SAVE.spiele ? '🏆 Gewonnen: ' + SAVE.siege + ' von ' + SAVE.spiele + ' Spielen' : '';
+}
+document.getElementById('tierLinks').onclick = () => { SAVE.tier = (SAVE.tier + TIERE.length - 1) % TIERE.length; speichern(); baueMenu(); };
+document.getElementById('tierRechts').onclick = () => { SAVE.tier = (SAVE.tier + 1) % TIERE.length; speichern(); baueMenu(); };
+document.getElementById('m1').onclick = () => { SAVE.modus = 1; speichern(); baueMenu(); };
+document.getElementById('m2').onclick = () => { SAVE.modus = 2; speichern(); baueMenu(); };
+document.getElementById('stufe').onclick = () => { const k = Object.keys(STUFEN); SAVE.stufe = k[(k.indexOf(SAVE.stufe) + 1) % k.length]; speichern(); baueMenu(); };
+document.getElementById('zeit').onclick = () => { const z = [60, 90, 120, 180]; SAVE.zeit = z[(z.indexOf(SAVE.zeit) + 1) % z.length]; speichern(); baueMenu(); };
+document.getElementById('start').onclick = starteSpiel;
+document.getElementById('nochmal').onclick = starteSpiel;
+document.getElementById('zumMenu').onclick = () => { G = null; document.getElementById('ende').style.display = 'none'; document.getElementById('menu').style.display = 'flex'; baueMenu(); };
+baueMenu();
+
+let letzte = performance.now();
+function schleife(jetzt) {
+  const dt = Math.min(0.05, (jetzt - letzte) / 1000); letzte = jetzt;
+  update(dt); zeichne();
+  requestAnimationFrame(schleife);
+}
+requestAnimationFrame(schleife);
+</script>
+</body>
+</html>
