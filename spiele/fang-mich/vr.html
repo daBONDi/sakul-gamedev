@@ -153,7 +153,7 @@ function schieben(e) {
   e.x = clamp(e.x, e.r, W - e.r); e.y = clamp(e.y, e.r, H - e.r);
   for (const b of BAEUME) { const dx = e.x - b.x, dy = e.y - b.y, d = Math.hypot(dx, dy), min = b.r * 0.75 + e.r; if (d < min && d > 0.01) { e.x = b.x + dx / d * min; e.y = b.y + dy / d * min; } }
   for (const q of RECHTECKE) {
-    if (e.hoch > 1.25) continue;       // hoch gesprungen: drüber weg!
+    if (e.hoch > 0.6) continue;        // gesprungen: drüber weg!
     const nx = clamp(e.x, q.x, q.x + q.w), ny = clamp(e.y, q.y, q.y + q.h), dx = e.x - nx, dy = e.y - ny, d = Math.hypot(dx, dy);
     if (d < e.r) {
       if (d > 0.01) { e.x = nx + dx / d * e.r; e.y = ny + dy / d * e.r; }
@@ -452,7 +452,8 @@ function pcHuepfen() {
 // =====================================================================
 //  SPIEL-LOGIK (wie im 2D-Spiel, nur etwas langsamer – angenehmer in VR)
 // =====================================================================
-const STUFEN = { leicht: { name: '😊 Bots: leicht', tempo: 0.82, denk: 0.35, dash: 0.3 }, normal: { name: '😐 Bots: normal', tempo: 0.93, denk: 0.18, dash: 0.7 }, schwer: { name: '😈 Bots: schwer', tempo: 1.0, denk: 0.08, dash: 1 } };
+const STUFEN = { leicht: { name: '😊 Bots: leicht', tempo: 0.82, denk: 0.35, dash: 0.3, sprung: 0.25 }, normal: { name: '😐 Bots: normal', tempo: 0.93, denk: 0.18, dash: 0.7, sprung: 0.6 }, schwer: { name: '😈 Bots: schwer', tempo: 1.0, denk: 0.08, dash: 1, sprung: 1 } };
+const BOT_SPRUNG_HOCH = 5.2, BOT_SPRUNG_WEIT = 210;   // m/s nach oben, Einheiten/s nach vorne
 const TEMPO = 150, FAENGER_PLUS = 1.08, DASH_TEMPO = 400, DASH_ZEIT = 0.25, DASH_PAUSE = 2.6;
 const ITEMS = { turbo: { icon: '⚡', farbe: '#ffd23f', text: 'TURBO!' }, schild: { icon: '🛡️', farbe: '#6fd6ff', text: 'SCHILD!' }, banane: { icon: '🍌', farbe: '#ffe14d', text: 'BANANE gelegt!' } };
 let G = null, imVR = false;
@@ -460,7 +461,7 @@ let G = null, imVR = false;
 function neueFigur(tier, name, x, y, art) {
   const f = { tier, name, x, y, r: 24, vx: 0, vy: 0, ang: Math.PI / 2, lauf: 0, art,
     faengerZeit: 0, gefangen: 0, schutzT: 0, frierT: 0, dashT: 0, dashCd: 0, turboT: 0, schildT: 0, rutschT: 0,
-    bot: art === 'bot' ? { dx: 0, dy: 0, denkT: 0, wx: x, wy: y, wanderT: 0 } : null };
+    bot: art === 'bot' ? { dx: 0, dy: 0, denkT: 0, wx: x, wy: y, wanderT: 0, sprungCd: 0 } : null, hoch: 0, vz: 0 };
   if (art === 'bot') {
     f.mesh = baueTier(tier); scene.add(f.mesh);
     f.schildNormal = schild(name, '#ffffff'); f.schildFaenger = schild('🔴 ' + name, '#ff6060');
@@ -612,9 +613,42 @@ function botRichtung(f, dt) {
     if (s > bestS) { bestS = s; bestDir = { x: dx, y: dy }; }
   }
   B.dx = bestDir.x; B.dy = bestDir.y;
+  // ---- Springen! ----
+  if (f.hoch <= 0 && B.sprungCd <= 0 && f.frierT <= 0 && f.rutschT <= 0) {
+    // wohin will der Bot eigentlich? (direkt, ohne Umweg)
+    let rx, ry;
+    if (flucht) { rx = f.x - fa.x; ry = f.y - fa.y; } else { rx = zielX - f.x; ry = zielY - f.y; }
+    const rl = Math.hypot(rx, ry) || 1; rx /= rl; ry /= rl;
+    // 1) Hecke im Weg und dahinter frei? → drüberspringen statt außen herum
+    let hecke = false;
+    for (const d of [40, 70]) if (ueberspringbar(f.x + rx * d, f.y + ry * d, f.r)) hecke = true;
+    const landeplatz = frei(f.x + rx * 190, f.y + ry * 190, f.r) && frei(f.x + rx * 230, f.y + ry * 230, f.r);
+    if (hecke && landeplatz && rl > 120 && Math.random() < st.sprung) { botSpringt(f, rx, ry); return { x: rx, y: ry }; }
+    // 2) Fänger ganz nah → zur Seite oder über ihn drüber hüpfen
+    if (flucht && dist(f, fa) < 90 && fa.frierT <= 0 && Math.random() < st.sprung * 0.4) { botSpringt(f, bestDir.x, bestDir.y); return bestDir; }
+    // 3) Fänger springt hinterher, wenn das Opfer gerade hüpft
+    if (f === fa && Math.random() < st.sprung * 0.3) {
+      const o = G.figuren.find(o => o !== f && o.hoch > 0.3 && dist(o, f) < 160);
+      if (o) { botSpringt(f, rx, ry); return { x: rx, y: ry }; }
+    }
+  }
   return bestDir;
 }
 
+// Kann man an dieser Stelle drüberspringen? (Hecke oder kleiner Teich – keine Bäume, kein Meer)
+function ueberspringbar(x, y, r) {
+  for (const q of HECKEN) if (x > q.x - r && x < q.x + q.w + r && y > q.y - r && y < q.y + q.h + r) return true;
+  for (const q of TEICHE) if (Math.min(q.w, q.h) <= 130 && x > q.x - r && x < q.x + q.w + r && y > q.y - r && y < q.y + q.h + r) return true;
+  return false;
+}
+function botSpringt(f, dx, dy) {
+  const L = Math.hypot(dx, dy) || 1;
+  f.vz = BOT_SPRUNG_HOCH; f.hoch = 0.01;
+  f.vx = dx / L * BOT_SPRUNG_WEIT; f.vy = dy / L * BOT_SPRUNG_WEIT;
+  f.bot.sprungCd = rand(1.5, 3);
+  f.bot.dx = dx / L; f.bot.dy = dy / L;
+  if (dist(f, G.ich) < 600) ton(350, 0.15, 'sine', 0.04, 700);
+}
 function gefangen(faenger, opfer) {
   faenger.gefangen++;
   G.faenger = opfer;
@@ -736,7 +770,15 @@ function update(dt) {
     }
     const tempo = TEMPO * (f === fa ? FAENGER_PLUS : 1) * (f.turboT > 0 ? 1.4 : 1) * (imSand(f) ? 0.6 : 1) * (f.art === 'bot' ? STUFEN[SAVE.stufe].tempo : 1);
     if (f.frierT > 0 || f.rutschT > 0) r = { x: 0, y: 0 };
-    if (f.dashT > 0) {
+    if (f.art === 'bot') {
+      f.bot.sprungCd -= dt;
+      if (f.hoch > 0) {   // in der Luft: Schwerkraft, Richtung bleibt gleich
+        f.vz -= SCHWERKRAFT * dt; f.hoch += f.vz * dt;
+        if (f.hoch <= 0) { f.hoch = 0; f.vz = 0; }
+      }
+    }
+    if (f.art === 'bot' && f.hoch > 0) { /* fliegt einfach weiter */ }
+    else if (f.dashT > 0) {
       const L = Math.hypot(r.x, r.y), dx = L > 0.1 ? r.x / L : Math.cos(f.ang), dy = L > 0.1 ? r.y / L : Math.sin(f.ang);
       f.vx = dx * DASH_TEMPO; f.vy = dy * DASH_TEMPO;
     } else { const gr = Math.min(1, dt * (aufEis(f) ? 1.2 : 10)); f.vx += (r.x * tempo - f.vx) * gr; f.vy += (r.y * tempo - f.vy) * gr; }
@@ -762,6 +804,7 @@ function update(dt) {
     const a = G.figuren[i], b = G.figuren[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy), min = a.r + b.r;
     if (d < min && d > 0.01) {
       const f = G.faenger;
+      if (Math.abs((a.hoch || 0) - (b.hoch || 0)) > 1.0) continue;   // einer ist drübergesprungen!
       if ((a === f || b === f) && f.frierT <= 0) { const o = a === f ? b : a; if (o.schutzT <= 0 && o.schildT <= 0) { gefangen(f, o); continue; } }
       const p = (min - d) / 2;
       if (a !== ich) { a.x -= dx / d * p; a.y -= dy / d * p; schieben(a); }
@@ -783,7 +826,7 @@ function bewegeModelle(dt) {
   const t = performance.now() / 1000;
   for (const f of G.figuren) if (f.mesh) {
     const m = f.mesh, k = m.userData.koerper;
-    m.position.set(f.x * S, 0, f.y * S);
+    m.position.set(f.x * S, f.hoch, f.y * S);
     m.rotation.y = -f.ang + Math.PI / 2;
     const huepf = Math.abs(Math.sin(f.lauf * 10)) * 0.12 * Math.min(1, Math.hypot(f.vx, f.vy) / 60);
     k.position.y = huepf; k.rotation.z = f.rutschT > 0 ? Math.sin(t * 20) * 0.6 : 0;
