@@ -304,6 +304,7 @@
     📱 <b>Handy/Tablet</b> (am besten quer halten!): linker Stick = laufen · rechts ziehen + loslassen = schießen (nur tippen = automatisch zielen) · gelben SUPER-Knopf ziehen = Super zielen (nur tippen = automatisch) · 🧰 grüner Knopf = Gadget · 🔥 = Hyperladung · Fiete: rechts ziehen und halten = Angel aufladen<br><br>
     💎 <b>Pass Plus</b>: eine dritte Belohnungs-Spur im Pass (mit Smaragd-Pass inklusive), 5 Stufen geschenkt, +50 % Pass-Punkte und der exklusive 💎 Diamant-Skin für alle Kämpfer!<br><br>
     🛒 <b>Laden</b>: Kauf dir mit 💚 Smaragden Glücks-Sterne, Münzen, Kämpfer und mehr. Jeden Tag gibt es neue Angebote und ein Gratis-Geschenk!<br><br>
+    🐿️ <b>Knuspi:</b> hat 2 Formen! In der Kanone schießt sie weit. Mit dem Super schießt sie sich selbst zum Gegner und wird flink. In der Flitz-Form lädt der Super von allein – damit geht's zurück in die Kanone.<br><br>
     🌿 Im Busch bist du unsichtbar!<br>
     ⭐ Treffer laden deinen Super auf.<br>
     ❤️ Wer 3 Sekunden nicht kämpft, heilt sich.<br>
@@ -1327,6 +1328,49 @@ const HEROES = {
     },
   },
 
+  knuspi: {
+    name: 'Knuspi', titel: 'Nuss-Kanonierin', preis: 850, color: '#d9772b',
+    desc: 'ZWEI Formen! 🔫 Kanone: dicke Walnuss, weit + stark, aber langsam. Super: schießt sich selbst raus → 🐿️ Flitz-Form: schnell, 3 Eicheln. Dort lädt der Super von allein – damit springst du zurück in die Kanone!',
+    hp: 4600, speed: 150, reload: 1.4, range: 560, aiRange: 520, superRange: 500, shotSpeed: 950, superFrei: true,
+    attack(b, a) {
+      shoot(b, a, { speed: 950, range: 560, dmg: 1050, r: 11, color: '#8a5228', gain: 0.27, kind: 'nuss' });
+      sndNah(b.x, b.y, 160, 0.18, 'square', 0.08, 60);
+      G.shake = Math.max(G.shake, b === G.player ? 3 : 0);
+    },
+    // Super: Knuspi schießt sich selbst aus der Kanone, landet mit Wumms und wird flink!
+    superAtk(b, a, d) {
+      const dd = clamp(d == null ? 400 : d, 80, 500);
+      b.jump = { sx: b.x, sy: b.y, tx: b.x + Math.cos(a) * dd, ty: b.y + Math.sin(a) * dd, t: 0, dur: 0.85 };
+      b.jump.land = () => {
+        explode(b.x, b.y, 120, 1600, b, 0, '#d9772b');
+        for (let i = 0; i < 16; i++) { const k = rand(0, 6.28), v = rand(120, 320); G.parts.push({ x: b.x, y: b.y, vx: Math.cos(k) * v, vy: Math.sin(k) * v, t: 0, max: .6, col: i % 2 ? '#8a5228' : '#ffcf8a', size: rand(4, 8) }); }
+        b.hero = KNUSPI_FLITZ; b.superC = 0; b.ammo = 3;
+        addText(b.x, b.y - 55, 'FLITZ-FORM!', '#ffcf8a', 22);
+        sndNah(b.x, b.y, 900, 0.15, 'square', 0.06, 1500);
+      };
+      sndNah(b.x, b.y, 120, 0.4, 'sawtooth', 0.09, 40);
+    },
+    aiSuper(b, t, d) { return t && d < 480 && d > 140; },
+    draw(c, x, y, r, a, t) {
+      const ex = Math.cos(a), ey = Math.sin(a);
+      // buschiger Schwanz hinten
+      zeichneKnuspiSchwanz(c, x, y, r, a, t, this.color);
+      // Kanone (Holzfass mit Eisenringen) zeigt in Zielrichtung
+      c.save(); c.translate(x, y); c.rotate(a);
+      c.fillStyle = '#7a4a22'; c.strokeStyle = 'rgba(0,0,0,.6)'; c.lineWidth = 3;
+      c.beginPath(); c.roundRect(-r * 0.4, -r * 0.55, r * 2.0, r * 1.1, r * 0.25); c.fill(); c.stroke();
+      c.fillStyle = '#555'; for (const k of [0.2, 0.95]) { c.fillRect(r * k, -r * 0.58, r * 0.18, r * 1.16); }
+      c.fillStyle = '#2a1a10'; c.beginPath(); c.ellipse(r * 1.6, 0, r * 0.14, r * 0.42, 0, 0, 7); c.fill();
+      c.restore();
+      // Räder
+      c.fillStyle = '#4a2a12'; c.strokeStyle = 'rgba(0,0,0,.6)'; c.lineWidth = 2;
+      for (const s of [-1, 1]) { c.beginPath(); c.arc(x - ey * r * 0.75 * s, y + ex * r * 0.75 * s, r * 0.32, 0, 7); c.fill(); c.stroke(); }
+      // Knuspi schaut oben raus
+      koerper(c, x - ex * r * 0.15, y - ey * r * 0.15, r * 0.72, this.color);
+      zeichneKnuspiKopf(c, x - ex * r * 0.15, y - ey * r * 0.15, r * 0.72, a, t);
+    },
+  },
+
   // ---------------- PASS-KÄMPFER (nur im Smaragd-Pass!) ----------------
   jade: {
     name: 'Jade', titel: 'Smaragd-Drache', preis: 0, nurPass: true, color: '#2ecc71',
@@ -1371,6 +1415,60 @@ const HEROES = {
   },
 };
 const HELD_IDS = Object.keys(HEROES);
+
+// ---- Knuspi: Zeichen-Helfer + zweite Form ----
+function zeichneKnuspiSchwanz(c, x, y, r, a, t, farbe) {
+  const k = a + Math.PI + Math.sin(t * 4) * 0.15, sx = x + Math.cos(k) * r * 0.9, sy = y + Math.sin(k) * r * 0.9;
+  c.fillStyle = farbe; c.strokeStyle = 'rgba(0,0,0,.5)'; c.lineWidth = 2.5;
+  c.beginPath(); c.ellipse(sx + Math.cos(k) * r * 0.35, sy + Math.sin(k) * r * 0.35 - r * 0.5, r * 0.55, r * 0.9, k + Math.PI / 2, 0, 7); c.fill(); c.stroke();
+  c.fillStyle = 'rgba(255,230,190,.6)'; c.beginPath(); c.ellipse(sx + Math.cos(k) * r * 0.35, sy + Math.sin(k) * r * 0.35 - r * 0.5, r * 0.25, r * 0.55, k + Math.PI / 2, 0, 7); c.fill();
+}
+function zeichneKnuspiKopf(c, x, y, r, a, t) {
+  // Ohren mit Pinseln
+  c.fillStyle = '#c4621f'; c.strokeStyle = 'rgba(0,0,0,.5)'; c.lineWidth = 2;
+  for (const s of [-1, 1]) {
+    c.beginPath(); c.moveTo(x + s * r * 0.35, y - r * 0.75); c.lineTo(x + s * r * 0.7, y - r * 1.45); c.lineTo(x + s * r * 0.85, y - r * 0.6); c.closePath(); c.fill(); c.stroke();
+    c.strokeStyle = '#5a2a0a'; c.beginPath(); c.moveTo(x + s * r * 0.7, y - r * 1.45); c.lineTo(x + s * r * 0.75, y - r * 1.7); c.stroke(); c.strokeStyle = 'rgba(0,0,0,.5)';
+  }
+  // helle Backen + Nase + Zähne
+  c.fillStyle = '#ffe3c0'; c.beginPath(); c.ellipse(x + Math.cos(a) * r * 0.15, y + r * 0.3, r * 0.6, r * 0.42, 0, 0, 7); c.fill();
+  c.fillStyle = '#3a1a0a'; circ(c, x + Math.cos(a) * r * 0.3, y + r * 0.15, r * 0.12);
+  c.fillStyle = '#fff'; c.fillRect(x + Math.cos(a) * r * 0.3 - r * 0.1, y + r * 0.4, r * 0.2, r * 0.18);
+  augen(c, x, y - r * 0.1, r * 0.9, a, 0.2);
+  // Flieger-Brille auf der Stirn
+  c.fillStyle = '#5a3a1a'; c.fillRect(x - r * 0.75, y - r * 0.72, r * 1.5, r * 0.16);
+  c.fillStyle = '#8fe0ff'; c.strokeStyle = '#5a3a1a'; c.lineWidth = 2;
+  for (const s of [-1, 1]) { c.beginPath(); c.arc(x + s * r * 0.32, y - r * 0.64, r * 0.22, 0, 7); c.fill(); c.stroke(); }
+}
+// Flitz-Form: gleiche Knuspi, aber schnell, kurze Reichweite und Super lädt von allein
+const KNUSPI_FLITZ = Object.assign(Object.create(HEROES.knuspi), {
+  speed: 210, reload: 0.6, range: 270, aiRange: 230, superRange: 200, shotSpeed: 900, zielBreite: 0.12, flitz: true,
+  attack(b, a) {
+    // 3 Eicheln kurz hintereinander
+    for (let i = 0; i < 3; i++) shoot(b, a + (i - 1) * 0.05, { speed: 950 - i * 90, range: 270, dmg: 380, r: 7, color: '#b5793a', gain: 0.02, kind: 'eichel' });
+    sndNah(b.x, b.y, 700, 0.07, 'square', 0.05, 400);
+  },
+  // Super (lädt von allein): Bauchklatscher zurück in die Kanone
+  superAtk(b, a) {
+    explode(b.x, b.y, 110, 800, b, 0, '#d9772b');
+    for (const o of G.brawlers) if (o.alive && o.team !== b.team && dist(o, b) < 140) { const k = Math.atan2(o.y - b.y, o.x - b.x); o.x += Math.cos(k) * 70; o.y += Math.sin(k) * 70; befreien(o); }
+    G.parts.push({ ring: true, x: b.x, y: b.y, rad: 130, t: 0, max: .35, col: '#ffcf8a' });
+    b.hero = HEROES.knuspi; b.superC = 0; b.ammo = 3;
+    addText(b.x, b.y - 55, 'KANONEN-FORM!', '#ffcf8a', 22);
+    sndNah(b.x, b.y, 200, 0.3, 'square', 0.08, 90);
+  },
+  tick(b, dt) { if (b.superC < 1) b.superC = Math.min(1, b.superC + dt / 6); },   // 6 Sekunden bis zurück in die Kanone
+  aiSuper(b, t, d) { return b.hp < b.maxHp * 0.4 || !t || d > 330; },
+  draw(c, x, y, r, a, t) {
+    zeichneKnuspiSchwanz(c, x, y, r * 1.1, a, t, this.color);
+    koerper(c, x, y, r, this.color);
+    // Eichel in der Pfote
+    const hx = x + Math.cos(a) * r * 1.05, hy = y + Math.sin(a) * r * 1.05;
+    c.fillStyle = '#b5793a'; c.beginPath(); c.ellipse(hx, hy + 2, r * 0.22, r * 0.28, 0, 0, 7); c.fill();
+    c.fillStyle = '#6a3a12'; c.beginPath(); c.arc(hx, hy - r * 0.05, r * 0.24, Math.PI, 0); c.fill();
+    zeichneKnuspiKopf(c, x, y, r, a, t);
+  },
+});
 
 // =====================================================================
 //  SKINS  (andere Farbe + ein Kostüm-Teil; gibt es für jeden Kämpfer)
@@ -1592,7 +1690,7 @@ function tor(team) {
   else snd(200, 0.4, 'triangle', 0.08, 100);
   if (G.tore[team] >= 2) { finish(team === 'blau' ? 'sieg' : 'niederlage'); return; }
   // Anstoß: alle zurück an den Start
-  for (const b of G.brawlers) Object.assign(b, { alive: true, hp: b.maxHp, x: b.spawnX, y: b.spawnY, ammo: 3, revealT: 0, slowT: 0, tarnT: 0, dash: null, jump: null, z: 0, stunT: 0, pumpT: 0, schildT: 0, geistT: 0, r: 21 });
+  for (const b of G.brawlers) Object.assign(b, { alive: true, hp: b.maxHp, x: b.spawnX, y: b.spawnY, ammo: 3, revealT: 0, slowT: 0, tarnT: 0, dash: null, jump: null, z: 0, stunT: 0, pumpT: 0, schildT: 0, geistT: 0, r: 21, hero: HEROES[b.id] });
   G.bullets = []; G.lobs = []; G.areas = []; G.tuerme = []; G.minen = [];
   Object.assign(G.ball, { x: 12.5 * T, y: 16.5 * T, vx: 0, vy: 0, traeger: null, cd: null, cdT: 0 });
   G.startT = 3;
@@ -1701,6 +1799,8 @@ const GADGETS = {
              use(b) { for (const o of G.brawlers) if (o.alive && o.team !== b.team && dist(o, b) < 220) { const k = Math.atan2(o.y - b.y, o.x - b.x); o.x += Math.cos(k) * 110; o.y += Math.sin(k) * 110; befreien(o); o.slowT = 1.5; } G.parts.push({ ring: true, x: b.x, y: b.y, rad: 220, t: 0, max: .4, col: '#d8ccff' }); addText(b.x, b.y - 50, 'BUH!', '#d8ccff', 26); } },
   fiete:   { name: 'Köder-Eimer',     desc: 'Fiete holt sich sofort 3 Fische 🐟.',
              use(b) { for (let i = 0; i < 3; i++) fischFangen(b); } },
+  knuspi:  { name: 'Nuss-Vorrat',     desc: 'Sofort volle Munition – in der Flitz-Form lädt der Super außerdem halb auf.',
+             use(b) { b.ammo = 3; if (b.hero.flitz) b.superC = Math.min(1, b.superC + 0.5); funkenAn(b.x, b.y, '#ffcf8a', 16); addText(b.x, b.y - 50, '🌰 NÜSSE!', '#ffcf8a', 20); } },
   jade:    { name: 'Smaragd-Splitter', desc: '12 Smaragd-Splitter fliegen in alle Richtungen.',
              use(b) { for (let i = 0; i < 12; i++) shoot(b, i / 12 * 6.283, { speed: 650, range: 220, dmg: 320, r: 5, color: '#8affc0', kind: 'needle', isSuper: true }); } },
 };
@@ -2139,7 +2239,7 @@ function update(dt) {
   // ---- Alle Kämpfer ----
   for (const b of G.brawlers) {
     if (!b.alive) {
-      if (G.mode !== 'sd' && !G.over) { b.respawnT -= dt; if (b.respawnT <= 0) { Object.assign(b, { alive: true, hp: b.maxHp, x: b.spawnX, y: b.spawnY, ammo: 3, revealT: 0, slowT: 0, tarnT: 0, dash: null, stunT: 0, pumpT: 0, schildT: 0, geistT: 0, r: 21 }); } }
+      if (G.mode !== 'sd' && !G.over) { b.respawnT -= dt; if (b.respawnT <= 0) { Object.assign(b, { alive: true, hp: b.maxHp, x: b.spawnX, y: b.spawnY, ammo: 3, revealT: 0, slowT: 0, tarnT: 0, dash: null, stunT: 0, pumpT: 0, schildT: 0, geistT: 0, r: 21, hero: HEROES[b.id] }); } }
       continue;
     }
     b.atkCd -= dt; b.revealT -= dt; b.slowT -= dt; b.hitFlash -= dt; b.tarnT -= dt; b.stunT = (b.stunT || 0) - dt; b.schildT = (b.schildT || 0) - dt;
@@ -2167,6 +2267,7 @@ function update(dt) {
       if (b.pumpT <= 0) b.r = 21;
     }
     if (b.ammo < 3) b.ammo = Math.min(3, b.ammo + dt / b.hero.reload);
+    if (b.hero.tick) b.hero.tick(b, dt);
     if (G.time - Math.max(b.lastAtk, b.lastHurt) > 3 && b.hp < b.maxHp) b.hp = Math.min(b.maxHp, b.hp + b.maxHp * 0.13 * dt);
     b.inBush = tile(Math.floor(b.x / T), Math.floor(b.y / T)) === '*';
     if (b.jump) {
@@ -2733,6 +2834,15 @@ function render(t) {
     } else if (s.kind === 'fireball') {
       const g = c.createRadialGradient(s.x, s.y, 2, s.x, s.y, s.r * 1.5); g.addColorStop(0, '#fff6a0'); g.addColorStop(0.5, '#ff7a1a'); g.addColorStop(1, 'rgba(255,60,0,0)');
       c.fillStyle = g; circ(c, s.x, s.y, s.r * 1.5);
+    } else if (s.kind === 'nuss') {
+      c.save(); c.translate(s.x, s.y); c.rotate(s.left / 30);
+      c.fillStyle = '#8a5228'; c.strokeStyle = '#3a1a0a'; c.lineWidth = 2; c.beginPath(); c.ellipse(0, 0, s.r * 1.1, s.r, 0, 0, 7); c.fill(); c.stroke();
+      c.beginPath(); c.moveTo(-s.r, 0); c.quadraticCurveTo(0, -4, s.r, 0); c.stroke(); c.restore();
+    } else if (s.kind === 'eichel') {
+      const a = Math.atan2(s.vy, s.vx);
+      c.save(); c.translate(s.x, s.y); c.rotate(a);
+      c.fillStyle = '#b5793a'; c.beginPath(); c.ellipse(2, 0, s.r * 1.1, s.r * 0.85, 0, 0, 7); c.fill();
+      c.fillStyle = '#6a3a12'; c.beginPath(); c.arc(-1, 0, s.r * 0.9, Math.PI / 2, Math.PI * 1.5); c.fill(); c.restore();
     } else if (s.kind === 'ball') {
       c.fillStyle = 'rgba(159,252,255,.35)'; circ(c, s.x, s.y, s.r * 1.8); c.fillStyle = '#fff'; circ(c, s.x, s.y, s.r * 0.7); c.fillStyle = s.color; circ(c, s.x, s.y, s.r * 0.5);
     } else { circ(c, s.x, s.y, s.r); }
