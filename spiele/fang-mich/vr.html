@@ -41,7 +41,7 @@
   <div class="text" style="font-size:.95rem;margin-top:.5rem">
     🥽 <b>VR:</b> linker Stick = laufen · rechter Stick = drehen · Trigger oder A/X = 💨 Sprint · Hand ausstrecken = fangen<br>
     🦘 <b>Hände-Hüpfen:</b> Hand auf den Boden (oder Grip-Taste drücken) und schieben = bewegen · schnell schwingen und loslassen = fliegen! Auch an Bäumen, Hecken und Zaun · hoch springen = über Hecken und Teiche<br>
-    🖥️ <b>PC:</b> Maus = umschauen · WASD = laufen · Leertaste = 💨 Sprint · Esc = Pause<br>
+    🖥️ <b>PC:</b> Maus = umschauen · WASD = laufen · Leertaste = 💨 Sprint · <b>Klick = 🐾 Pfote schnappt</b> (fängt bis 2 m weit) · <b>E = 🦘 hüpfen</b> · Esc = Menü<br>
     ⚡ Turbo · 🛡️ Schild · 🍌 Bananenschale (wer drauftritt, rutscht aus)
   </div>
   <a href="index.html" style="margin-top:.6rem">⬅ Zurück zum normalen Spiel</a>
@@ -299,6 +299,59 @@ const haende = [0, 1].map(i => {
 });
 rig.add(haende[0]); rig.add(haende[1]);   // Hände bewegen sich mit dem Spieler mit
 
+// ---------- Pfoten für den PC (ohne Brille) ----------
+const pcPfoten = [-1, 1].map(seite => {
+  const g = new THREE.Group();
+  const m = mat('#ff8a3d');
+  teil(g, kugelGeo, m, 0, 0, 0, 0.07, 0.055, 0.09);
+  for (let i = 0; i < 3; i++) teil(g, kugelGeo, m, (i - 1) * 0.04, 0.01, -0.085, 0.025);
+  teil(g, kugelGeo, mat('#ffb0c0'), 0, 0.05, 0.0, 0.035, 0.01, 0.035);    // Ballen
+  g.userData = { seite, schnapp: 0, ruhe: new THREE.Vector3(seite * 0.22, -0.25, -0.45) };
+  g.position.copy(g.userData.ruhe); g.visible = false;
+  kamera.add(g); return g;
+});
+let pfoteNr = 0;
+function pfoteSchnappen() {
+  if (!G || G.vorbei || G.countdown > 0 || G.ich.frierT > 0) return;
+  const p = pcPfoten[pfoteNr]; pfoteNr = 1 - pfoteNr;
+  if (p.userData.schnapp > 0) return;
+  p.userData.schnapp = 0.3;
+  ton(500, 0.08, 'triangle', 0.05, 250);
+  const ich = G.ich;
+  if (G.faenger !== ich) return;
+  // Wer ist vor mir und nah genug? (Pfote reicht 2,2 m weit)
+  kamera.getWorldDirection(kamRicht);
+  const blick = Math.atan2(kamRicht.z, kamRicht.x);
+  let best = null, bd = 1e9;
+  for (const o of G.figuren) if (o !== ich && o.schutzT <= 0 && o.schildT <= 0) {
+    const d = dist(o, ich) * S; let w = Math.atan2(o.y - ich.y, o.x - ich.x) - blick;
+    while (w > Math.PI) w -= 2 * Math.PI; while (w < -Math.PI) w += 2 * Math.PI;
+    if (d < 2.2 && Math.abs(w) < 0.7 && d < bd) { bd = d; best = o; }
+  }
+  if (best) gefangen(ich, best);
+}
+function bewegePfoten(dt) {
+  const zeigen = !!G && !imVR && !G.vorbei;
+  for (const p of pcPfoten) {
+    p.visible = zeigen; if (!zeigen) continue;
+    const u = p.userData; u.schnapp = Math.max(0, u.schnapp - dt);
+    const vor = u.schnapp > 0 ? Math.sin((1 - u.schnapp / 0.3) * Math.PI) : 0;   // raus und wieder zurück
+    const wackel = Math.sin(G.ich.lauf * 10 + u.seite) * 0.02 * Math.min(1, Math.hypot(G.ich.vx, G.ich.vy) / 60);
+    p.position.set(u.ruhe.x * (1 - vor * 0.6), u.ruhe.y + vor * 0.12 + wackel, u.ruhe.z - vor * 0.6);
+    p.rotation.x = -vor * 0.8;
+  }
+}
+function pcHuepfen() {
+  if (!G || imVR || G.vorbei || G.countdown > 0) return;
+  const ich = G.ich;
+  if (rig.position.y > 0.01 || ich.frierT > 0 || ich.rutschT > 0) return;
+  // in Laufrichtung (oder Blickrichtung) springen
+  let dx = ich.vx, dy = ich.vy, L = Math.hypot(dx, dy);
+  if (L < 20) { kamera.getWorldDirection(kamRicht); dx = kamRicht.x; dy = kamRicht.z; L = Math.hypot(dx, dy) || 1; }
+  hopp.vx = dx / L * 5; hopp.vz = dy / L * 5; hopp.vy = 5.5;
+  ton(400, 0.2, 'sine', 0.06, 900);
+}
+
 // =====================================================================
 //  SPIEL-LOGIK (wie im 2D-Spiel, nur etwas langsamer – angenehmer in VR)
 // =====================================================================
@@ -336,6 +389,7 @@ function starteSpiel() {
   tiere.forEach((t, i) => G.figuren.push(neueFigur(TIERE[t], i === 0 ? 'Du' : TIERE[t].name.split(' ')[1], plaetze[i][0], plaetze[i][1], i === 0 ? 'p1' : 'bot')));
   G.ich = G.figuren[0];
   for (const h of haende) h.userData.pfote.material = mat(TIERE[SAVE.tier].farbe);
+  for (const p of pcPfoten) p.children.slice(0, 4).forEach(k => k.material = mat(TIERE[SAVE.tier].farbe));
   // Spieler an den Start stellen, Blick in die Park-Mitte
   rig.position.set(G.ich.x * S, 0, G.ich.y * S); rig.rotation.set(0, 0, 0);
   hopp.vx = hopp.vy = hopp.vz = 0; hopp.hatte = [false, false]; hopp.alt = [null, null];
@@ -370,10 +424,10 @@ function handFasst(h, wx, wy, wz) {
   return null;
 }
 function handHuepfen(dt) {
-  if (!imVR || !G || G.vorbei || G.countdown > 0) return;
+  if (!G || G.vorbei || G.countdown > 0) return;
   const ich = G.ich, gesperrt = ich.frierT > 0 || ich.rutschT > 0;
   let fasst = false, schubX = 0, schubY = 0, schubZ = 0, n = 0;
-  haende.forEach((h, i) => {
+  if (imVR) haende.forEach((h, i) => {
     const lp = h.position.clone(), alt = hopp.alt[i]; hopp.alt[i] = lp;
     if (!alt || gesperrt) { hopp.hatte[i] = false; return; }
     const d = lp.clone().sub(alt).applyQuaternion(rig.quaternion);   // wie weit sich die Hand bewegt hat (in der Welt)
@@ -480,6 +534,7 @@ let blickYaw = 0, blickPitch = 0;
 addEventListener('keydown', e => {
   tasten[e.code] = true;
   if (G && !G.vorbei && G.countdown <= 0 && e.code === 'Space') dashen(G.ich);
+  if (e.code === 'KeyE' && !e.repeat) pcHuepfen();
   if (e.code === 'Space') e.preventDefault();
 });
 addEventListener('keyup', e => { tasten[e.code] = false; });
@@ -488,7 +543,7 @@ addEventListener('mousemove', e => {
   if (!gesperrt()) return;
   blickYaw -= e.movementX * 0.0025; blickPitch = clamp(blickPitch - e.movementY * 0.0025, -1.3, 1.3);
 });
-renderer.domElement.addEventListener('mousedown', () => { if (G && !imVR && !gesperrt() && !G.vorbei) renderer.domElement.requestPointerLock?.(); else if (G && gesperrt() && !G.vorbei && G.countdown <= 0) dashen(G.ich); });
+renderer.domElement.addEventListener('mousedown', () => { if (G && !imVR && !gesperrt() && !G.vorbei) renderer.domElement.requestPointerLock?.(); else if (G && gesperrt() && !G.vorbei && G.countdown <= 0) pfoteSchnappen(); });
 let knoepfeAlt = {}, drehGesperrt = false;
 function vrEingabe() {
   const s = renderer.xr.getSession(); let lx = 0, ly = 0, rx = 0, sprint = false, neuGedrueckt = false;
@@ -532,7 +587,7 @@ const kamWelt = new THREE.Vector3(), handWelt = new THREE.Vector3(), kamRicht = 
 function update(dt) {
   if (!G) return;
   G.nachrichtT -= dt;
-  handHuepfen(dt);
+  handHuepfen(dt); bewegePfoten(dt);
   const ich = G.ich;
   // Wo ist der Kopf des Spielers gerade? (in VR kann man sich auch echt bewegen)
   kamera.getWorldPosition(kamWelt);
@@ -662,7 +717,7 @@ function hudAnzeigen() {
   else z.push({ t: '⏱ ' + Math.ceil(G.zeit) + '    ' + (fa === ich ? '🔴 DU bist Fänger!' : '🏃 Lauf weg!'), f: fa === ich ? '#ffb0b0' : '#fff' });
   if (G.nachrichtT > 0) z.push({ t: G.nachricht, f: G.nachrichtF });
   else if (fa !== ich) z.push({ t: 'Fänger ' + fa.name + ': ' + richtungZumFaenger() + '  (' + Math.round(dist(fa, ich) * S) + ' m)', f: '#ffb0b0' });
-  else z.push({ t: 'Fang jemanden! ' + (imVR ? 'Hand ausstrecken!' : ''), f: '#ffd23f' });
+  else z.push({ t: 'Fang jemanden! ' + (imVR ? 'Hand ausstrecken!' : 'Klick = 🐾 Pfote!'), f: '#ffd23f' });
   z.push({ t: 'Deine Fänger-Zeit: ' + ich.faengerZeit.toFixed(1) + ' s' + (ich.frierT > 0 ? '   Zähl … ' + Math.ceil(ich.frierT / 0.5) : ich.dashCd > 0 ? '   💨 ' + Math.ceil(ich.dashCd) + ' s' : '   💨 bereit'), f: '#cfe' });
   zeichneHud(z, fa === ich);
 }
