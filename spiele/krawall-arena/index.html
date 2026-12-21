@@ -5,9 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>Krawall-Arena</title>
 <style>
-  html,body{margin:0;height:100%;overflow:hidden;background:#140d33;font-family:system-ui,sans-serif;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none}
+  html,body{margin:0;height:100%;overflow:hidden;background:#140d33;font-family:system-ui,sans-serif;color:#fff;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
   canvas{display:block}
-  .schirm{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(#3a2a7a,#140d33);overflow:auto;padding:1rem;box-sizing:border-box}
+  #c{touch-action:none}
+  button,.karte,.modus,.weg{touch-action:manipulation}
+  .schirm{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(#3a2a7a,#140d33);overflow:auto;padding:1rem;box-sizing:border-box;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+  .schirm:not(#start) > :first-child{margin-top:auto}
+  .schirm:not(#start) > :last-child{margin-bottom:auto}
   h1{font-size:clamp(2.2rem,7vw,4.5rem);margin:.1em;color:#ffd23f;text-shadow:0 4px 0 #b35c00,0 8px 14px #000;letter-spacing:2px}
   h2{margin:.3em;color:#ffd23f}
   .pokale{font-size:1.4rem;margin-bottom:.4rem}
@@ -105,12 +109,25 @@
   .stufe.offen{border-color:#7dff8a;background:#1f5a3a}
   .stufe.gross .b{color:#ffd23f;font-weight:bold}
   .stufe button{font-weight:bold;border:none;border-radius:10px;padding:.3rem .8rem;background:#7dff8a;color:#063;box-shadow:0 3px 0 #2a8a4a;cursor:pointer}
+  /* Handy quer (wenig Höhe): alles etwas kleiner */
+  @media (max-height:500px){
+    h1{font-size:2rem}
+    #vorschau{width:180px;height:160px}
+    .heldName{font-size:1.4rem}
+    .geld{font-size:1.05rem;gap:.7rem}
+    button.los{font-size:1.3rem;padding:.35rem 1.6rem;margin:.35rem}
+    button.klein{font-size:.95rem;padding:.3rem 1rem}
+    button.gross{font-size:1.8rem;padding:.4rem 2.5rem}
+    .karte{width:112px}
+  }
+  #vollbild{position:fixed;top:8px;right:8px;z-index:5;background:rgba(0,0,0,.45);color:#fff;border:2px solid #fff6;border-radius:10px;padding:.3rem .7rem;font-size:1rem;cursor:pointer;display:none}
   #toast{position:fixed;left:50%;top:18px;transform:translateX(-50%);background:#000c;color:#fff;padding:.6rem 1.2rem;border-radius:12px;font-size:1.1rem;z-index:9;display:none;text-align:center}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <button id="raus">✖ Aufgeben</button>
+<button id="vollbild">⛶ Vollbild</button>
 <div id="toast"></div>
 
 <!-- ===== STARTMENÜ (Lobby) ===== -->
@@ -253,7 +270,7 @@
     🔥 <b>Hyperladung</b> (ab Stufe 9, 🪙 1500): füllt sich durch Schaden – dann 6 Sek. schneller, stärker und robuster, Super sofort voll!<br>
     🏅 <b>Ränge</b>: jeder Kämpfer sammelt eigene Pokale. Mehr Pokale = höherer Rang (bis Rang 25 = Meister). Jeder neue Rang gibt eine Belohnung!<br>
     ⚡ <b>Booster</b>: machen Gadget, Super und Hyperladung noch stärker (3 pro Kämpfer). Alle 3 = goldenes Leuchten ✨<br><br>
-    📱 <b>Handy/Tablet:</b> links ziehen = laufen · rechts ziehen + loslassen = schießen (nur tippen = automatisch zielen) · gelber Knopf = SUPER<br><br>
+    📱 <b>Handy/Tablet</b> (am besten quer halten!): linker Stick = laufen · rechts ziehen + loslassen = schießen (nur tippen = automatisch zielen) · gelben SUPER-Knopf ziehen = Super zielen (nur tippen = automatisch) · 🧰 grüner Knopf = Gadget · 🔥 = Hyperladung · Fiete: rechts ziehen und halten = Angel aufladen<br><br>
     🌿 Im Busch bist du unsichtbar!<br>
     ⭐ Treffer laden deinen Super auf.<br>
     ❤️ Wer 3 Sekunden nicht kämpft, heilt sich.<br>
@@ -1704,7 +1721,8 @@ function addText(x, y, txt, col, size) { G.texts.push({ x, y, txt, col, size, t:
 // =====================================================================
 //  EINGABE
 // =====================================================================
-const input = { keys: {}, mx: 0, my: 0, mdown: false, touch: false, mv: null, atk: null, sup: null };
+const istHandy = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+const input = { keys: {}, mx: 0, my: 0, mdown: false, touch: istHandy, mv: null, atk: null, sup: null };
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 let dpr = 1, zoom = 1, VW = 1000, VH = 700;
 function resize() {
@@ -1715,15 +1733,20 @@ function resize() {
   VW = innerWidth / zoom; VH = innerHeight / zoom;
 }
 addEventListener('resize', resize); resize();
-function gadgetKnopf() { return input.touch ? { x: innerWidth - 175, y: innerHeight - 250, r: 32 } : { x: innerWidth - 145, y: innerHeight - 45, r: 30 }; }
-function hyperKnopf() { return input.touch ? { x: innerWidth - 75, y: innerHeight - 320, r: 32 } : { x: innerWidth - 60, y: innerHeight - 150, r: 30 }; }
+// Handy-Knöpfe: Größe passt sich an den Bildschirm an
+function kGr() { return Math.max(0.75, Math.min(1.15, Math.min(innerWidth, innerHeight) / 420)); }
+function schussKnopf() { const k = kGr(); return { x: innerWidth - 105 * k, y: innerHeight - 100 * k, r: 52 * k }; }
+function laufKnopf() { const k = kGr(); return { x: 115 * k, y: innerHeight - 110 * k, r: 60 * k }; }
+function gadgetKnopf() { const k = kGr(); return input.touch ? { x: innerWidth - 210 * k, y: innerHeight - 175 * k, r: 30 * k } : { x: innerWidth - 145, y: innerHeight - 45, r: 30 }; }
+function hyperKnopf() { const k = kGr(); return input.touch ? { x: innerWidth - 95 * k, y: innerHeight - 215 * k, r: 30 * k } : { x: innerWidth - 60, y: innerHeight - 150, r: 30 }; }
 function knopfGetroffen(k, x, y) { return Math.hypot(x - k.x, y - k.y) < k.r + 10; }
 function touchGadget() {
   const p = G.player; if (!p) return;
   const o = naechsterGegner(p, 450);
   if (o) useGadget(p, Math.atan2(o.y - p.y, o.x - p.x), dist(p, o)); else useGadget(p, p.ang, 250);
 }
-function superKnopf() { return input.touch ? { x: innerWidth - 75, y: innerHeight - 210, r: 44 } : { x: innerWidth - 60, y: innerHeight - 60, r: 38 }; }
+function superKnopf() { const k = kGr(); return input.touch ? { x: innerWidth - 235 * k, y: innerHeight - 70 * k, r: 42 * k } : { x: innerWidth - 60, y: innerHeight - 60, r: 38 }; }
+function ruettel(ms) { if (input.touch && navigator.vibrate) try { navigator.vibrate(ms); } catch (e) {} }
 
 addEventListener('keydown', e => {
   input.keys[e.code] = true;
@@ -1748,13 +1771,16 @@ cv.addEventListener('pointerdown', e => {
   input.touch = true;
   const s = { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: e.clientX, y: e.clientY, t0: performance.now() };
   const sb = superKnopf();
-  if (Math.hypot(e.clientX - sb.x, e.clientY - sb.y) < sb.r + 14) { s.ox = sb.x; s.oy = sb.y; input.sup = s; }
+  if (Math.hypot(e.clientX - sb.x, e.clientY - sb.y) < sb.r + 18) { s.ox = sb.x; s.oy = sb.y; input.sup = s; }
   else if (e.clientX < innerWidth / 2) input.mv = s;
   else input.atk = s;
 });
 cv.addEventListener('pointermove', e => {
   if (e.pointerType === 'mouse') { input.mx = e.clientX; input.my = e.clientY; return; }
   for (const k of ['mv', 'atk', 'sup']) if (input[k] && input[k].id === e.pointerId) { input[k].x = e.clientX; input[k].y = e.clientY; }
+  // Lauf-Stick: zieht der Finger weit weg, kommt der Stick hinterher
+  const m = input.mv;
+  if (m && m.id === e.pointerId) { const dx = m.x - m.ox, dy = m.y - m.oy, L = Math.hypot(dx, dy), max = 70 * kGr(); if (L > max) { m.ox = m.x - dx / L * max; m.oy = m.y - dy / L * max; } }
 });
 function pointerEnde(e) {
   if (e.pointerType === 'mouse') { if (e.button === 0) input.mdown = false; return; }
@@ -1779,7 +1805,7 @@ function touchFeuer(s, isSuper) {
     const t = naechsterFeind(p, R + 40);
     if (t) { a = Math.atan2(t.y - p.y, t.x - p.x); d = dist(p, t); } else { a = p.ang; d = R * 0.7; }
   } else { a = Math.atan2(dy, dx); d = Math.min(1, L / 90) * R; }
-  if (isSuper) useSuper(p, a, d);
+  if (isSuper) { if (p.superC >= 1) ruettel(40); useSuper(p, a, d); }
   else if (p.hero.aufladen) {
     // Antippen = Hieb, Ziehen und Halten = Angel aufladen
     const ladung = L < 18 ? 0 : Math.min(1, (performance.now() - s.t0) / 1000 / p.hero.ladeZeit);
@@ -2541,6 +2567,15 @@ function render(t) {
     }
   }
   // Ziel-Anzeige des Spielers
+  if (p.alive && G.startT <= 0 && !G.over && input.touch && input.sup && p.superC >= 1) {
+    const s = input.sup, dx = s.x - s.ox, dy = s.y - s.oy, L = Math.hypot(dx, dy);
+    if (L >= 18) {
+      const R = Math.min(p.hero.superRange || 300, 500), d = Math.min(1, L / 90) * R, a = Math.atan2(dy, dx);
+      c.fillStyle = 'rgba(255,210,63,.28)'; c.strokeStyle = 'rgba(255,210,63,.8)'; c.lineWidth = 3;
+      c.beginPath(); c.moveTo(p.x, p.y); c.arc(p.x, p.y, d, a - 0.06, a + 0.06); c.closePath(); c.fill(); c.stroke();
+      circ(c, p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, 26);
+    }
+  }
   if (p.alive && G.startT <= 0 && !G.over) {
     const zeig = !input.touch || input.atk;
     if (zeig) {
@@ -2726,11 +2761,29 @@ function render(t) {
   c.fillText('SUPER', sb.x, sb.y + 2); if (!input.touch) c.fillText('[E]', sb.x, sb.y + 17);
   // Touch-Sticks
   if (input.touch) {
-    const stick = (s, col) => { c.fillStyle = 'rgba(255,255,255,.15)'; circ(c, s.ox, s.oy, 60); const dx = s.x - s.ox, dy = s.y - s.oy, L = Math.hypot(dx, dy), m = Math.min(L, 60) / (L || 1); c.fillStyle = col; circ(c, s.ox + dx * m, s.oy + dy * m, 26); };
+    const stick = (s, col) => { const R = 60 * kGr(); c.fillStyle = 'rgba(255,255,255,.15)'; circ(c, s.ox, s.oy, R); const dx = s.x - s.ox, dy = s.y - s.oy, L = Math.hypot(dx, dy), m = Math.min(L, R) / (L || 1); c.fillStyle = col; circ(c, s.ox + dx * m, s.oy + dy * m, R * 0.43); };
+    const k = kGr();
     if (input.mv) stick(input.mv, 'rgba(255,255,255,.5)');
+    else {   // Lauf-Stick wartet links unten
+      const lk = laufKnopf();
+      c.fillStyle = 'rgba(255,255,255,.12)'; circ(c, lk.x, lk.y, lk.r);
+      c.fillStyle = 'rgba(255,255,255,.35)'; circ(c, lk.x, lk.y, lk.r * 0.43);
+      c.fillStyle = '#fffa'; c.font = 'bold ' + Math.round(12 * k) + 'px system-ui'; c.textAlign = 'center'; c.fillText('LAUFEN', lk.x, lk.y - lk.r - 8);
+    }
     if (input.atk) stick(input.atk, 'rgba(255,157,43,.7)');
-    else { c.fillStyle = 'rgba(255,157,43,.25)'; circ(c, sw - 120, sh - 100, 50); c.fillStyle = '#fff8'; c.font = 'bold 13px system-ui'; c.fillText('SCHUSS', sw - 120, sh - 96); }
+    else {
+      const sk = schussKnopf();
+      c.fillStyle = 'rgba(0,0,0,.35)'; circ(c, sk.x, sk.y, sk.r);
+      c.fillStyle = p.ammo >= 1 || p.ammo === undefined ? 'rgba(255,157,43,.55)' : 'rgba(255,157,43,.22)'; circ(c, sk.x, sk.y, sk.r - 5);
+      c.fillStyle = '#fff'; c.font = 'bold ' + Math.round(13 * k) + 'px system-ui'; c.textAlign = 'center'; c.fillText('SCHUSS', sk.x, sk.y + 4);
+    }
     if (input.sup) stick(input.sup, 'rgba(255,210,63,.8)');
+    // Handy hochkant? → Hinweis
+    if (sh > sw * 1.1) {
+      c.fillStyle = 'rgba(0,0,0,.7)'; c.beginPath(); c.roundRect(sw / 2 - 150, sh / 2 - 60, 300, 120, 18); c.fill();
+      c.fillStyle = '#ffd23f'; c.font = 'bold 40px system-ui'; c.textAlign = 'center'; c.fillText('📱↻', sw / 2, sh / 2 - 8);
+      c.fillStyle = '#fff'; c.font = 'bold 20px system-ui'; c.fillText('Dreh dein Handy quer!', sw / 2, sh / 2 + 34);
+    }
   }
   // Wiederbeleben / Start
   c.textAlign = 'center'; c.strokeStyle = '#000';
@@ -3300,7 +3353,25 @@ function zumMenu() {
   zeigeSchirm('start');
   baueMenu();
 }
-document.getElementById('los').onclick = startMatch;
+document.getElementById('los').onclick = () => { if (istHandy) vollbildAn(); startMatch(); };
+// ---- Vollbild am Handy (mehr Platz + quer drehen) ----
+function vollbildAn() {
+  const el = document.documentElement, f = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (!f || document.fullscreenElement || document.webkitFullscreenElement) return;
+  try {
+    const pr = f.call(el);
+    const quer = () => { try { screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {}); } catch (e) {} };
+    if (pr && pr.then) pr.then(quer).catch(() => {}); else quer();
+  } catch (e) {}
+}
+{
+  const vb = document.getElementById('vollbild');
+  const kannVoll = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+  const pruefen = () => { vb.style.display = istHandy && kannVoll && !(document.fullscreenElement || document.webkitFullscreenElement) && document.getElementById('start').style.display !== 'none' ? 'block' : 'none'; };
+  vb.onclick = () => { vollbildAn(); setTimeout(pruefen, 300); };
+  document.addEventListener('fullscreenchange', pruefen); document.addEventListener('webkitfullscreenchange', pruefen);
+  setInterval(pruefen, 1000); pruefen();
+}
 document.getElementById('nochmal').onclick = startMatch;
 document.getElementById('zumMenu').onclick = zumMenu;
 document.getElementById('btnHelden').onclick = () => zeigeSchirm('heldenSchirm');
