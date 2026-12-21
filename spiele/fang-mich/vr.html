@@ -40,6 +40,7 @@
   <button class="los" id="pcStart">🖥️ Ohne Brille spielen</button>
   <div class="text" style="font-size:.95rem;margin-top:.5rem">
     🥽 <b>VR:</b> linker Stick = laufen · rechter Stick = drehen · Trigger oder A/X = 💨 Sprint · Hand ausstrecken = fangen<br>
+    🦘 <b>Hände-Hüpfen:</b> Hand auf den Boden (oder Grip-Taste drücken) und schieben = bewegen · schnell schwingen und loslassen = fliegen! Auch an Bäumen, Hecken und Zaun · hoch springen = über Hecken und Teiche<br>
     🖥️ <b>PC:</b> Maus = umschauen · WASD = laufen · Leertaste = 💨 Sprint · Esc = Pause<br>
     ⚡ Turbo · 🛡️ Schild · 🍌 Bananenschale (wer drauftritt, rutscht aus)
   </div>
@@ -110,6 +111,7 @@ function schieben(e) {
   e.x = clamp(e.x, e.r, W - e.r); e.y = clamp(e.y, e.r, H - e.r);
   for (const b of BAEUME) { const dx = e.x - b.x, dy = e.y - b.y, d = Math.hypot(dx, dy), min = b.r * 0.75 + e.r; if (d < min && d > 0.01) { e.x = b.x + dx / d * min; e.y = b.y + dy / d * min; } }
   for (const q of RECHTECKE) {
+    if (e.hoch > 1.25) continue;       // hoch gesprungen: drüber weg!
     const nx = clamp(e.x, q.x, q.x + q.w), ny = clamp(e.y, q.y, q.y + q.h), dx = e.x - nx, dy = e.y - ny, d = Math.hypot(dx, dy);
     if (d < e.r) {
       if (d > 0.01) { e.x = nx + dx / d * e.r; e.y = ny + dy / d * e.r; }
@@ -287,6 +289,8 @@ function zeichneHud(zeilen, rot) {
 // ---------- Controller (Hände) ----------
 const haende = [0, 1].map(i => {
   const grip = renderer.xr.getControllerGrip(i); scene.add(grip);
+  grip.addEventListener('connected', e => { grip.userData.quelle = e.data; });
+  grip.addEventListener('disconnected', () => { grip.userData.quelle = null; });
   // erst bei Spielstart einfärben (Farbe vom eigenen Tier)
   const pfote = teil(grip, kugelGeo, mat('#ff8a3d'), 0, 0, 0, 0.06, 0.05, 0.08);
   grip.userData.pfote = pfote;
@@ -334,6 +338,7 @@ function starteSpiel() {
   for (const h of haende) h.userData.pfote.material = mat(TIERE[SAVE.tier].farbe);
   // Spieler an den Start stellen, Blick in die Park-Mitte
   rig.position.set(G.ich.x * S, 0, G.ich.y * S); rig.rotation.set(0, 0, 0);
+  hopp.vx = hopp.vy = hopp.vz = 0; hopp.hatte = [false, false]; hopp.alt = [null, null];
   blickYaw = Math.atan2(-(W / 2 - G.ich.x), -(H / 2 - G.ich.y)); blickPitch = 0;
   if (imVR) rig.rotation.y = blickYaw;
   G.faenger = G.figuren[Math.floor(Math.random() * 4)];
@@ -346,6 +351,73 @@ function dashen(f) {
   if (f.dashCd > 0 || f.frierT > 0 || f.rutschT > 0) return;
   f.dashT = DASH_ZEIT; f.dashCd = DASH_PAUSE;
   if (f.art !== 'bot') ton(700, 0.12, 'sawtooth', 0.04, 1300);
+}
+// =====================================================================
+//  MIT DEN HÄNDEN HÜPFEN
+//  Hand auf eine Fläche (Boden, Baumstamm, Hecke, Zaun) drücken und schieben
+//  → du bewegst dich in die andere Richtung. Schnell schwingen + loslassen → du fliegst!
+// =====================================================================
+const hopp = { vx: 0, vy: 0, vz: 0, hatte: [false, false], alt: [null, null], v: [new THREE.Vector3(), new THREE.Vector3()] };
+const SCHWERKRAFT = 9.8, MAX_FLUG = 7;
+function handFasst(h, wx, wy, wz) {
+  if (wy < 0.35) return 'boden';
+  const q = h.userData.quelle, grip = q && q.gamepad && q.gamepad.buttons[1] && q.gamepad.buttons[1].pressed;
+  if (grip && wy < 0.95 && rig.position.y < 0.05) return 'boden';      // Griff-Taste: man muss sich nicht ganz bücken
+  const x = wx / S, y = wz / S;
+  for (const b of BAEUME) if (Math.hypot(x - b.x, y - b.y) < b.r * 0.75 * 0.8 + 6 && wy < 2.9) return 'baum';
+  for (const q2 of HECKEN) if (x > q2.x - 6 && x < q2.x + q2.w + 6 && y > q2.y - 6 && y < q2.y + q2.h + 6 && wy < 1.35) return 'hecke';
+  if ((x < 12 || y < 12 || x > W - 12 || y > H - 12) && wy < 1.1) return 'zaun';
+  return null;
+}
+function handHuepfen(dt) {
+  if (!imVR || !G || G.vorbei || G.countdown > 0) return;
+  const ich = G.ich, gesperrt = ich.frierT > 0 || ich.rutschT > 0;
+  let fasst = false, schubX = 0, schubY = 0, schubZ = 0, n = 0;
+  haende.forEach((h, i) => {
+    const lp = h.position.clone(), alt = hopp.alt[i]; hopp.alt[i] = lp;
+    if (!alt || gesperrt) { hopp.hatte[i] = false; return; }
+    const d = lp.clone().sub(alt).applyQuaternion(rig.quaternion);   // wie weit sich die Hand bewegt hat (in der Welt)
+    if (d.length() > 0.3) return;                                    // Sprung in den Daten → ignorieren
+    h.getWorldPosition(handWelt);
+    const greift = handFasst(h, handWelt.x, handWelt.y, handWelt.z);
+    if (greift) {
+      fasst = true; n++;
+      // die Hand, die sich am meisten bewegt, schiebt dich
+      if (Math.hypot(d.x, d.y, d.z) > Math.hypot(schubX, schubY, schubZ)) { schubX = -d.x; schubZ = -d.z; schubY = d.y < 0 || greift !== 'boden' ? -d.y : 0; }
+      hopp.v[i].lerp(d.clone().divideScalar(Math.max(dt, 0.005)), 0.5);
+      if (!hopp.hatte[i]) einzelRuetteln(h, 0.25, 30);
+    }
+    if (!greift && hopp.hatte[i]) {
+      // losgelassen: Schwung mitnehmen!
+      const v = hopp.v[i].clone().multiplyScalar(-1.3);
+      if (v.y < 0) v.y = 0;
+      const hz = Math.hypot(v.x, v.z); if (hz > MAX_FLUG) { v.x *= MAX_FLUG / hz; v.z *= MAX_FLUG / hz; }
+      v.y = Math.min(v.y, 6);
+      if (hz > 1 || v.y > 1) { hopp.vx = v.x; hopp.vz = v.z; hopp.vy = Math.max(hopp.vy, v.y); }
+    }
+    hopp.hatte[i] = !!greift;
+    if (!greift) hopp.v[i].multiplyScalar(0.8);
+  });
+  if (fasst) {
+    // festhalten: die Hände schieben dich, keine Schwerkraft
+    const L = Math.hypot(schubX, schubZ); if (L > 0.25) { schubX *= 0.25 / L; schubZ *= 0.25 / L; }
+    rig.position.x += schubX; rig.position.z += schubZ;
+    rig.position.y = clamp(rig.position.y + schubY, 0, 3);
+    hopp.vx = hopp.vy = hopp.vz = 0;
+  } else {
+    rig.position.x += hopp.vx * dt; rig.position.z += hopp.vz * dt;
+    if (rig.position.y > 0 || hopp.vy > 0) {
+      hopp.vy -= SCHWERKRAFT * dt; rig.position.y = Math.min(3.5, rig.position.y + hopp.vy * dt);
+      if (rig.position.y <= 0) { rig.position.y = 0; hopp.vy = 0; einzelRuetteln(haende[0], 0.3, 40); einzelRuetteln(haende[1], 0.3, 40); }
+    }
+    if (rig.position.y <= 0) { const rb = Math.exp(-5 * dt); hopp.vx *= rb; hopp.vz *= rb; }   // am Boden bremsen
+  }
+  if (gesperrt) { hopp.vx = hopp.vz = 0; }
+  ich.hoch = rig.position.y;
+}
+function einzelRuetteln(h, staerke, ms) {
+  const q = h.userData.quelle, a = q && q.gamepad && q.gamepad.hapticActuators && q.gamepad.hapticActuators[0];
+  if (a && a.pulse) try { a.pulse(staerke, ms); } catch (e) {}
 }
 function ruetteln(staerke, ms) {
   const s = renderer.xr.getSession(); if (!s) return;
@@ -460,6 +532,7 @@ const kamWelt = new THREE.Vector3(), handWelt = new THREE.Vector3(), kamRicht = 
 function update(dt) {
   if (!G) return;
   G.nachrichtT -= dt;
+  handHuepfen(dt);
   const ich = G.ich;
   // Wo ist der Kopf des Spielers gerade? (in VR kann man sich auch echt bewegen)
   kamera.getWorldPosition(kamWelt);
@@ -547,7 +620,7 @@ function update(dt) {
   if (imVR && G.faenger === ich && ich.frierT <= 0) for (const h of haende) {
     h.getWorldPosition(handWelt);
     for (const o of G.figuren) if (o !== ich && o.schutzT <= 0 && o.schildT <= 0 && G.faenger === ich) {
-      if (Math.hypot(handWelt.x - o.x * S, handWelt.z - o.y * S) < 0.6 && handWelt.y < 1.5) gefangen(ich, o);
+      if (Math.hypot(handWelt.x - o.x * S, handWelt.z - o.y * S) < 0.6 && handWelt.y < 2.5) gefangen(ich, o);
     }
   }
   bewegeModelle(dt);
