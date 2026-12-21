@@ -59,8 +59,8 @@ import { VRButton } from 'three/addons/webxr/VRButton.js';
 // =====================================================================
 //  FANG MICH! VR  – gleiche Regeln wie das 2D-Spiel, aber du bist mittendrin
 // =====================================================================
-const W = 1600, H = 1000;        // Park in Spiel-Einheiten (wie im 2D-Spiel)
-const S = 0.025;                 // 1 Einheit = 2,5 cm  → Park ist 40 m × 25 m
+const W = 2600, H = 1600;        // Park in Spiel-Einheiten (größer als im 2D-Spiel!)
+const S = 0.025;                 // 1 Einheit = 2,5 cm  → Park ist 65 m × 40 m
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -89,14 +89,23 @@ const TIERE = [
 
 // ---------- Park (gleich wie im 2D-Spiel) ----------
 const BAEUME = [
-  { x: 330, y: 260, r: 50 }, { x: 1270, y: 260, r: 50 }, { x: 330, y: 740, r: 50 }, { x: 1270, y: 740, r: 50 },
-  { x: 800, y: 150, r: 42 }, { x: 800, y: 850, r: 42 }, { x: 140, y: 500, r: 40 }, { x: 1460, y: 500, r: 40 },
-  { x: 560, y: 500, r: 36 }, { x: 1040, y: 500, r: 36 },
+  { x: 350, y: 330, r: 50 }, { x: 1300, y: 250, r: 45 }, { x: 2250, y: 300, r: 50 },
+  { x: 350, y: 1300, r: 50 }, { x: 1300, y: 1330, r: 45 }, { x: 2250, y: 1150, r: 46 },
+  { x: 150, y: 800, r: 40 }, { x: 2450, y: 800, r: 40 },
+  { x: 820, y: 600, r: 38 }, { x: 1780, y: 520, r: 38 }, { x: 820, y: 1000, r: 38 }, { x: 1600, y: 1030, r: 38 },
+  { x: 620, y: 160, r: 36 }, { x: 1980, y: 150, r: 36 }, { x: 640, y: 1450, r: 36 }, { x: 1000, y: 1250, r: 34 },
+  { x: 1050, y: 470, r: 34 },
+  { x: 2330, y: 600, r: 42 }, { x: 2160, y: 470, r: 34 }, { x: 2420, y: 430, r: 32 },   // Wäldchen
 ];
-const HECKEN = [{ x: 620, y: 300, w: 160, h: 40 }, { x: 820, y: 660, w: 160, h: 40 }, { x: 470, y: 600, w: 40, h: 160 }, { x: 1090, y: 240, w: 40, h: 160 }];
-const TEICH = { x: 720, y: 430, w: 160, h: 140 };
-const SAND = [{ x: 140, y: 80, w: 200, h: 120 }, { x: 1260, y: 800, w: 200, h: 120 }];
-const RECHTECKE = HECKEN.concat([TEICH]);
+const HECKEN = [
+  { x: 1000, y: 330, w: 200, h: 40 }, { x: 1400, y: 1190, w: 200, h: 40 }, { x: 620, y: 1100, w: 40, h: 200 }, { x: 1880, y: 260, w: 40, h: 200 },
+  { x: 300, y: 500, w: 40, h: 180 }, { x: 300, y: 950, w: 40, h: 180 },
+  // kleines Hecken-Labyrinth unten rechts
+  { x: 1760, y: 1260, w: 320, h: 36 }, { x: 1760, y: 1260, w: 36, h: 200 }, { x: 2044, y: 1340, w: 36, h: 200 }, { x: 1870, y: 1380, w: 110, h: 36 },
+];
+const TEICHE = [{ x: 1180, y: 680, w: 240, h: 240 }, { x: 1900, y: 760, w: 200, h: 130 }];
+const SAND = [{ x: 140, y: 80, w: 240, h: 140 }, { x: 2220, y: 1400, w: 240, h: 140 }, { x: 1150, y: 1420, w: 300, h: 110 }];
+const RECHTECKE = HECKEN.concat(TEICHE);
 function schieben(e) {
   e.x = clamp(e.x, e.r, W - e.r); e.y = clamp(e.y, e.r, H - e.r);
   for (const b of BAEUME) { const dx = e.x - b.x, dy = e.y - b.y, d = Math.hypot(dx, dy), min = b.r * 0.75 + e.r; if (d < min && d > 0.01) { e.x = b.x + dx / d * min; e.y = b.y + dy / d * min; } }
@@ -126,7 +135,7 @@ renderer.xr.enabled = true;
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#87c8ff');
-scene.fog = new THREE.Fog('#87c8ff', 30, 80);
+scene.fog = new THREE.Fog('#87c8ff', 45, 130);
 const kamera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.05, 200);
 kamera.rotation.order = 'YXZ';
 const rig = new THREE.Group();           // „Spieler-Plattform“: wird beim Laufen verschoben
@@ -143,15 +152,16 @@ const w3 = (x, y) => new THREE.Vector3(x * S, 0, y * S);   // 2D → 3D
 
 // Wiese mit Streifen + Blumen (als Bild)
 {
-  const c = document.createElement('canvas'); c.width = 512; c.height = 320; const g = c.getContext('2d');
-  g.fillStyle = '#7ccf5a'; g.fillRect(0, 0, 512, 320);
-  g.fillStyle = '#72c451'; for (let x = 0; x < 512; x += 32) g.fillRect(x, 0, 16, 320);
-  for (let i = 0; i < 90; i++) { g.fillStyle = ['#fff', '#ffd23f', '#ff8ad8'][i % 3]; g.beginPath(); g.arc((i * 263) % 512, (i * 157) % 320, 1.5, 0, 7); g.fill(); }
-  for (const s of SAND) { g.fillStyle = '#b07a3a'; g.fillRect((s.x - 8) * 0.32, (s.y - 8) * 0.32, (s.w + 16) * 0.32, (s.h + 16) * 0.32); g.fillStyle = '#f0d58a'; g.fillRect(s.x * 0.32, s.y * 0.32, s.w * 0.32, s.h * 0.32); }
+  const f = 1024 / W, cw = 1024, ch = Math.round(H * f);
+  const c = document.createElement('canvas'); c.width = cw; c.height = ch; const g = c.getContext('2d');
+  g.fillStyle = '#7ccf5a'; g.fillRect(0, 0, cw, ch);
+  g.fillStyle = '#72c451'; for (let x = 0; x < cw; x += 32) g.fillRect(x, 0, 16, ch);
+  for (let i = 0; i < 220; i++) { g.fillStyle = ['#fff', '#ffd23f', '#ff8ad8'][i % 3]; g.beginPath(); g.arc((i * 263) % cw, (i * 157) % ch, 1.5, 0, 7); g.fill(); }
+  for (const s of SAND) { g.fillStyle = '#b07a3a'; g.fillRect((s.x - 8) * f, (s.y - 8) * f, (s.w + 16) * f, (s.h + 16) * f); g.fillStyle = '#f0d58a'; g.fillRect(s.x * f, s.y * f, s.w * f, s.h * f); }
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
   const boden = new THREE.Mesh(new THREE.PlaneGeometry(W * S, H * S), new THREE.MeshLambertMaterial({ map: tex }));
   boden.rotation.x = -Math.PI / 2; boden.position.set(W * S / 2, 0, H * S / 2); scene.add(boden);
-  const aussen = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), mat('#4f9a3a')); aussen.rotation.x = -Math.PI / 2; aussen.position.set(W * S / 2, -0.02, H * S / 2); scene.add(aussen);
+  const aussen = new THREE.Mesh(new THREE.PlaneGeometry(300, 300), mat('#4f9a3a')); aussen.rotation.x = -Math.PI / 2; aussen.position.set(W * S / 2, -0.02, H * S / 2); scene.add(aussen);
 }
 // Zaun am Rand
 {
@@ -179,8 +189,7 @@ for (const q of HECKEN) {
   for (let i = 0; i < 6; i++) teil(scene, kugelGeo, mat('#4fb04a'), (q.x + q.w * (i + 0.5) / 6) * S, 1.2, (q.y + q.h * (i + 0.5) / 6) * S, 0.35);
 }
 // Teich mit Steinrand
-{
-  const t = TEICH;
+for (const t of TEICHE) {
   teil(scene, boxGeo, mat('#9a9aa8'), (t.x + t.w / 2) * S, 0.12, (t.y + t.h / 2) * S, t.w * S + 0.3, 0.24, t.h * S + 0.3);
   const wasser = teil(scene, boxGeo, new THREE.MeshLambertMaterial({ color: '#5fb0e8', emissive: '#103050' }), (t.x + t.w / 2) * S, 0.2, (t.y + t.h / 2) * S, t.w * S, 0.1, t.h * S);
   teil(scene, zylGeo, mat('#3f9a3a'), (t.x + 35) * S, 0.27, (t.y + 30) * S, 0.35, 0.02, 0.35);
@@ -237,16 +246,41 @@ faengerRing.rotation.x = -Math.PI / 2; scene.add(faengerRing);
 
 // ---------- Anzeige vor den Augen (HUD) ----------
 const hudCanvas = document.createElement('canvas'); hudCanvas.width = 1024; hudCanvas.height = 300;
+const KARTE_B = 250, KARTE_H = Math.round(KARTE_B * H / W);   // kleine Karte rechts in der Anzeige
 const hudTex = new THREE.CanvasTexture(hudCanvas); hudTex.colorSpace = THREE.SRGBColorSpace;
 const hud = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.264), new THREE.MeshBasicMaterial({ map: hudTex, transparent: true, depthTest: false }));
 hud.position.set(0, -0.32, -1.1); hud.rotation.x = -0.25; hud.renderOrder = 10; kamera.add(hud);
 let hudAlt = '';
+function zeichneMiniKarte(g, x0, y0) {
+  const f = KARTE_B / W, P = (x, y) => [x0 + x * f, y0 + y * f];
+  g.fillStyle = '#5fae46'; g.fillRect(x0, y0, KARTE_B, KARTE_H);
+  g.strokeStyle = '#fff'; g.lineWidth = 3; g.strokeRect(x0, y0, KARTE_B, KARTE_H);
+  g.fillStyle = '#e8cf86'; for (const q of SAND) g.fillRect(...P(q.x, q.y), q.w * f, q.h * f);
+  g.fillStyle = '#5fb0e8'; for (const q of TEICHE) g.fillRect(...P(q.x, q.y), q.w * f, q.h * f);
+  g.fillStyle = '#2f6a2a'; for (const q of HECKEN) g.fillRect(...P(q.x, q.y), Math.max(2, q.w * f), Math.max(2, q.h * f));
+  g.fillStyle = '#2a7a32'; for (const b of BAEUME) { const [x, y] = P(b.x, b.y); g.beginPath(); g.arc(x, y, Math.max(3, b.r * f), 0, 7); g.fill(); }
+  g.font = '18px system-ui'; for (const it of G.items) { const [x, y] = P(it.x, it.y); g.fillText(ITEMS[it.art].icon, x, y); }
+  for (const fi of G.figuren) {
+    const [x, y] = P(fi.x, fi.y);
+    if (fi === G.faenger) { g.fillStyle = '#ff2a2a'; g.beginPath(); g.arc(x, y, 11, 0, 7); g.fill(); }
+    g.fillStyle = fi === G.ich ? '#7fdcff' : fi.tier.farbe; g.beginPath(); g.arc(x, y, fi === G.ich ? 8 : 6, 0, 7); g.fill();
+    g.strokeStyle = '#000'; g.lineWidth = 1.5; g.stroke();
+  }
+  // Blickrichtung des Spielers
+  kamera.getWorldDirection(kamRicht); const [px, py] = P(G.ich.x, G.ich.y);
+  g.strokeStyle = '#7fdcff'; g.lineWidth = 4; g.beginPath(); g.moveTo(px, py); g.lineTo(px + kamRicht.x * 22, py + kamRicht.z * 22); g.stroke();
+}
+let hudUhr = 0;
 function zeichneHud(zeilen, rot) {
-  const key = JSON.stringify(zeilen) + rot; if (key === hudAlt) return; hudAlt = key;
+  const key = JSON.stringify(zeilen) + rot;
+  const karteNeu = G && !G.vorbei && performance.now() - hudUhr > 120;   // Karte ca. 8× pro Sekunde neu
+  if (key === hudAlt && !karteNeu) return; hudAlt = key; hudUhr = performance.now();
   const g = hudCanvas.getContext('2d'); g.clearRect(0, 0, 1024, 300);
   g.fillStyle = rot ? 'rgba(160,20,20,.7)' : 'rgba(0,0,0,.5)'; g.beginPath(); g.roundRect(10, 10, 1004, 280, 40); g.fill();
   g.textAlign = 'center'; g.textBaseline = 'middle';
-  zeilen.forEach((z, i) => { g.font = `bold ${i === 0 ? 72 : 46}px system-ui`; g.fillStyle = z.f || '#fff'; g.fillText(z.t, 512, 70 + i * 78); });
+  const mitKarte = G && !G.vorbei, mx = mitKarte ? 390 : 512;
+  zeilen.forEach((z, i) => { g.font = `bold ${i === 0 ? 64 : 40}px system-ui`; g.fillStyle = z.f || '#fff'; g.fillText(z.t, mx, 70 + i * 78, mitKarte ? 740 : 980); });
+  if (mitKarte) zeichneMiniKarte(g, 1024 - KARTE_B - 24, (300 - KARTE_H) / 2);
   hudTex.needsUpdate = true;
 }
 
@@ -291,7 +325,7 @@ function starteSpiel() {
   if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
   if (AC && AC.state === 'suspended') AC.resume();
   aufraeumen();
-  const plaetze = [[200, 880], [1400, 120], [1400, 880], [200, 120]];
+  const plaetze = [[250, 1450], [W - 250, 180], [W - 450, H - 250], [200, 450]];
   const rest = TIERE.map((_, i) => i).filter(i => i !== SAVE.tier).sort(() => Math.random() - 0.5);
   const tiere = [SAVE.tier, rest[0], rest[1], rest[2]];
   G = { figuren: [], zeit: SAVE.zeit, countdown: 3, vorbei: false, items: [], fallen: [], itemT: 4, nachricht: '', nachrichtT: 0, nachrichtF: '#fff', endeT: 0 };
@@ -455,7 +489,7 @@ function update(dt) {
   G.zeit -= dt;
   if (G.zeit <= 0) { spielEnde(); return; }
   G.itemT -= dt;
-  if (G.itemT <= 0) { G.itemT = rand(5, 8); if (G.items.length < 3) neuesItem(); }
+  if (G.itemT <= 0) { G.itemT = rand(3, 6); if (G.items.length < 5) neuesItem(); }
   for (const it of G.items) { it.t += dt; it.mesh.position.set(it.x * S, 0.8 + Math.sin(it.t * 3) * 0.12, it.y * S); }
   const fa = G.faenger; fa.faengerZeit += dt;
   if (ein && ein.sprint) dashen(ich);
@@ -615,7 +649,7 @@ rig.position.set(W * S / 2, 0, H * S + 6); kamera.position.set(0, 1.6, 0);
 let letzte = performance.now();
 renderer.setAnimationLoop(jetzt => {
   const dt = Math.min(0.05, (jetzt - letzte) / 1000); letzte = jetzt;
-  if (!G && !imVR) { const w = jetzt / 8000; rig.position.set(W * S / 2 + Math.sin(w) * 22, 6, H * S / 2 + Math.cos(w) * 22); kamera.rotation.set(-0.3, w, 0); }
+  if (!G && !imVR) { const w = jetzt / 8000; rig.position.set(W * S / 2 + Math.sin(w) * 34, 9, H * S / 2 + Math.cos(w) * 34); kamera.rotation.set(-0.3, w, 0); }
   else if (!imVR) kamera.position.y = 1.6;
   update(dt);
   renderer.render(scene, kamera);
