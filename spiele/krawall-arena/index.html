@@ -44,16 +44,22 @@
   .aufgabe .tausch{background:#4b3c9a;color:#fff;box-shadow:0 3px 0 #2b2160;font-size:.8rem}
   #aufgabenListe{display:flex;flex-direction:column;gap:.6rem;align-items:center}
   .passKopf{background:#2b2160;border:3px solid #ffd23f;border-radius:14px;padding:.5rem 1rem;width:min(420px,92vw);box-sizing:border-box;text-align:center;font-size:1.1rem}
-  #passListe{display:flex;flex-direction:column;gap:.4rem;width:min(420px,92vw);max-height:52vh;overflow-y:auto;padding:.3rem;margin-top:.5rem}
+  #passListe{display:flex;flex-direction:column;gap:.4rem;width:min(600px,96vw);max-height:52vh;overflow-y:auto;padding:.3rem;margin-top:.5rem}
   #dropCanvas{width:300px;height:300px;cursor:pointer;touch-action:manipulation}
   .karte .an{display:block;margin:.3rem auto 0;font-size:.9rem;font-weight:bold;color:#7dff8a}
   .tabAktiv{background:#ffd23f !important;color:#3a2000 !important;box-shadow:0 4px 0 #b35c00 !important}
   .dropText{font-size:1.5rem;font-weight:bold;min-height:2.2em;text-align:center;text-shadow:0 3px 0 #000}
-  .passReihe{display:grid;grid-template-columns:44px 1fr 1fr;gap:.35rem;align-items:stretch}
+  .passReihe{display:grid;grid-template-columns:40px 1fr 1fr 1fr;gap:.35rem;align-items:stretch}
   .passReihe.titel{font-weight:bold;color:#cfc6ff;text-align:center;font-size:.85rem;position:sticky;top:0;background:#2a1d66;z-index:1;padding:.2rem 0;border-radius:8px}
   .passReihe .p{display:flex;align-items:center;justify-content:center;font-weight:bold;background:#4b3c9a;border-radius:10px}
   .passReihe .feld{display:flex;align-items:center;justify-content:space-between;gap:.3rem;border-radius:10px;padding:.35rem .5rem;font-size:.95rem;border:3px solid #4b3c9a;background:#2b2160}
   .passReihe .feld.gold{border-color:#1a8a4a;background:#173d2a}
+  .passReihe .feld.plus{border-color:#4fa8e0;background:#16304d}
+  .passReihe .feld{font-size:.85rem;padding:.3rem .4rem}
+  .plusKaufen{display:block;margin:.5rem auto 0;font-size:1.05rem;font-weight:bold;padding:.45rem 1rem;border:none;border-radius:12px;background:linear-gradient(#9fe8ff,#3a7bff);color:#002050;box-shadow:0 4px 0 #1a3a8a;cursor:pointer;animation:puls 1.2s ease-in-out infinite}
+  .plusKaufen.arm{filter:grayscale(.6);animation:none}
+  .plusKaufen small{font-weight:normal}
+  .plusAktiv{margin-top:.3rem;color:#9fe8ff;font-weight:bold}
   .passReihe.gross .feld span:first-child{color:#ffd23f;font-weight:bold}
   .passReihe .feld.fertig{opacity:.45}
   .passReihe .feld.offen{border-color:#7dff8a;background:#1f5a3a}
@@ -296,6 +302,7 @@
     🏅 <b>Ränge</b>: jeder Kämpfer sammelt eigene Pokale. Mehr Pokale = höherer Rang (bis Rang 25 = Meister). Jeder neue Rang gibt eine Belohnung!<br>
     ⚡ <b>Booster</b>: machen Gadget, Super und Hyperladung noch stärker (3 pro Kämpfer). Alle 3 = goldenes Leuchten ✨<br><br>
     📱 <b>Handy/Tablet</b> (am besten quer halten!): linker Stick = laufen · rechts ziehen + loslassen = schießen (nur tippen = automatisch zielen) · gelben SUPER-Knopf ziehen = Super zielen (nur tippen = automatisch) · 🧰 grüner Knopf = Gadget · 🔥 = Hyperladung · Fiete: rechts ziehen und halten = Angel aufladen<br><br>
+    💎 <b>Pass Plus</b>: eine dritte Belohnungs-Spur im Pass (mit Smaragd-Pass inklusive), 5 Stufen geschenkt, +50 % Pass-Punkte und der exklusive 💎 Diamant-Skin für alle Kämpfer!<br><br>
     🛒 <b>Laden</b>: Kauf dir mit 💚 Smaragden Glücks-Sterne, Münzen, Kämpfer und mehr. Jeden Tag gibt es neue Angebote und ein Gratis-Geschenk!<br><br>
     🌿 Im Busch bist du unsichtbar!<br>
     ⭐ Treffer laden deinen Super auf.<br>
@@ -426,8 +433,46 @@ for (const w of PASS) {
     : { art: ['muenzen', 'pp', 'muenzen', 'credits'][i % 4], menge: 0 };
   if (!w.gold.menge && w.gold.art !== 'jade') w.gold.menge = w.gold.art === 'muenzen' ? 100 + i * 10 : w.gold.art === 'pp' ? 60 + i * 6 : 60 + i * 4;
 }
+// 💎 PASS PLUS: noch eine dritte Spur (enthält auch den Smaragd-Pass)
+if (!SAVE.pass.plusAb) SAVE.pass.plusAb = [];      // abgeholte Pass-Plus-Stufen
+const PLUS_PASS_PREIS = 35, PLUS_UPGRADE_PREIS = 15, PLUS_SPRUNG = 5;   // Plus: 5 Stufen sofort geschenkt
+for (const w of PASS) {
+  const i = w.i;
+  w.plus = i === 1 ? { art: 'diamant' }
+    : i === 30 ? { art: 'smaragde', menge: 20 }
+    : i === 15 ? { art: 'smaragde', menge: 10 }
+    : i % 5 === 0 ? { art: 'chaos', menge: 1 }
+    : i % 3 === 0 ? { art: 'drops', menge: 1 }
+    : i % 2 === 0 ? { art: 'muenzen', menge: 150 + i * 10 }
+    : { art: 'pp', menge: 80 + i * 6 };
+}
+const PLUS_ICON = { drops: '🌟', chaos: '🌀', muenzen: '🪙', pp: '🔋', smaragde: '💚', credits: '💠' };
+function plusAbholen(w) {
+  if (!SAVE.pass.plus || SAVE.pass.plusAb.includes(w.i) || w.i > passStufe()) return;
+  SAVE.pass.plusAb.push(w.i);
+  if (w.plus.art === 'diamant') {
+    SAVE.plusSkin = true; SAVE.skinWahl[SAVE.held] = 'diamant';
+    toast('💎 Diamant-Skin freigeschaltet – für ALLE deine Kämpfer!');
+  } else { SAVE[w.plus.art] += w.plus.menge; toast('💎 +' + w.plus.menge + ' ' + PLUS_ICON[w.plus.art] + '!'); }
+  speichern(); baueMenu();
+  [784, 1046, 1318, 1760].forEach((f, k) => setTimeout(() => snd(f, 0.12, 'sine', 0.07), k * 80));
+}
+function plusFreischalten(warum) {
+  SAVE.pass.plus = true; SAVE.pass.premium = true;
+  SAVE.pass.xp = Math.min(SAVE.pass.xp + PLUS_SPRUNG * PASS_XP, PASS_STUFEN * PASS_XP);
+  speichern(); baueMenu();
+  toast(warum + ' 💎 Pass Plus! Smaragd-Pass inklusive, +' + PLUS_SPRUNG + ' Stufen geschenkt und ab jetzt +50 % Pass-Punkte!');
+  [523, 659, 784, 1046, 1318, 1568].forEach((f, k) => setTimeout(() => snd(f, 0.15, 'square', 0.06), k * 100));
+}
+function plusPassKaufen() {
+  if (SAVE.pass.plus) return;
+  const preis = SAVE.pass.premium ? PLUS_UPGRADE_PREIS : PLUS_PASS_PREIS;
+  if (SAVE.smaragde < preis) { toast('Pass Plus kostet 💚 ' + preis + '. Dir fehlen noch ' + (preis - SAVE.smaragde) + ' 💚!'); snd(200, 0.2, 'triangle', 0.06); return; }
+  if (!confirm('💎 Pass Plus für ' + preis + ' Smaragde kaufen?')) return;
+  SAVE.smaragde -= preis; plusFreischalten('🎉');
+}
 function passStufe() { return Math.min(PASS_STUFEN, Math.floor(SAVE.pass.xp / PASS_XP)); }
-function offenePass() { return PASS.filter(w => w.i <= passStufe() && (!SAVE.pass.abgeholt.includes(w.i) || (SAVE.pass.premium && !SAVE.pass.gold.includes(w.i)))); }
+function offenePass() { return PASS.filter(w => w.i <= passStufe() && (!SAVE.pass.abgeholt.includes(w.i) || (SAVE.pass.premium && !SAVE.pass.gold.includes(w.i)) || (SAVE.pass.plus && !SAVE.pass.plusAb.includes(w.i)))); }
 function fertigeAufgaben() { return SAVE.aufgaben.filter(a => a.stand >= a.ziel); }
 
 // ---------- Aufleveln: was kostet die nächste Stufe? ----------
@@ -1340,9 +1385,10 @@ const SKINS = {
   engel:     { name: '😇 Engel',       farbe: '#f4f4ff', deko: 'heiligenschein', preis: 8, geld: 'smaragde' },
   koenig:    { name: '👑 König',       deko: 'krone',                      preis: 10, geld: 'smaragde' },
   gold:      { name: '✨ Gold',        farbe: '#ffd23f', deko: 'glanz',     preis: 15, geld: 'smaragde' },
+  diamant:   { name: '💎 Diamant',     farbe: '#8fe6ff', deko: 'diamant',   nurPlus: true },   // nur im Pass Plus!
 };
-const SKIN_IDS = Object.keys(SKINS);
-function hatSkin(id, sk) { return (SAVE.skins[id] || []).includes(sk); }
+const SKIN_IDS = Object.keys(SKINS).filter(k => !SKINS[k].nurPlus);   // ohne Pass-Plus-Skin (nicht in Drops/Laden/Bots)
+function hatSkin(id, sk) { if (SKINS[sk] && SKINS[sk].nurPlus) return !!SAVE.plusSkin; return (SAVE.skins[id] || []).includes(sk); }
 
 // Kämpfer mit Skin zeichnen
 function zeichneHeld(c, h, skinId, x, y, r, a, t) {
@@ -1359,7 +1405,14 @@ function zeichneHeld(c, h, skinId, x, y, r, a, t) {
 function zeichneDeko(c, deko, x, y, r, a, t) {
   const ex = Math.cos(a) * r * 0.12, kopf = y - r * 0.95;
   c.lineWidth = 2; c.strokeStyle = 'rgba(0,0,0,.6)';
-  if (deko === 'krone') {
+  if (deko === 'diamant') {
+    // schwebender, funkelnder Diamant über dem Kopf
+    const dy = kopf - r * 0.55 + Math.sin((t || performance.now() / 1000) * 3) * r * 0.08, w = r * 0.38;
+    c.fillStyle = '#bff4ff'; c.beginPath(); c.moveTo(x - w, dy); c.lineTo(x - w * 0.55, dy - w * 0.6); c.lineTo(x + w * 0.55, dy - w * 0.6); c.lineTo(x + w, dy); c.lineTo(x, dy + w * 1.1); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = '#4fc8ff'; c.beginPath(); c.moveTo(x - w, dy); c.lineTo(x + w, dy); c.lineTo(x, dy + w * 1.1); c.closePath(); c.fill();
+    c.fillStyle = '#fff'; const fk = (performance.now() / 300) % 6.28;
+    for (let k = 0; k < 3; k++) { const aa = fk + k * 2.1; circ(c, x + Math.cos(aa) * r * 0.9, y + Math.sin(aa) * r * 0.9, r * 0.07); }
+  } else if (deko === 'krone') {
     c.fillStyle = '#ffd23f'; c.beginPath();
     c.moveTo(x - r * 0.55, kopf + 4); c.lineTo(x - r * 0.6, kopf - r * 0.45); c.lineTo(x - r * 0.3, kopf - r * 0.15); c.lineTo(x, kopf - r * 0.55);
     c.lineTo(x + r * 0.3, kopf - r * 0.15); c.lineTo(x + r * 0.6, kopf - r * 0.45); c.lineTo(x + r * 0.55, kopf + 4); c.closePath(); c.fill(); c.stroke();
@@ -2354,7 +2407,7 @@ function finish(ergebnis) {
     if (a.stand >= a.ziel) G.aufgabenFertig++;
   }
   // Jedes Spiel gibt auch ein paar Pass-Punkte
-  G.passPlus = gewonnen ? 30 : 15; SAVE.pass.xp += G.passPlus;
+  G.passPlus = Math.round((gewonnen ? 30 : 15) * (SAVE.pass.plus ? 1.5 : 1)); SAVE.pass.xp += G.passPlus;
   speichern();
   const gut = ergebnis === 'sieg' || ergebnis === 1 || ergebnis === 2;
   if (G.rangAuf) setTimeout(() => [784, 988, 1175, 1568].forEach((f, i) => setTimeout(() => snd(f, 0.15, 'square', 0.06), i * 100)), 700);
@@ -2868,7 +2921,7 @@ function baueSkins() {
   const id = SAVE.held, h = HEROES[id];
   document.getElementById('skinHeld').textContent = h.name;
   const liste = document.getElementById('skinListe'); liste.innerHTML = '';
-  for (const sk of [null].concat(SKIN_IDS)) {
+  for (const sk of [null].concat(SKIN_IDS, ['diamant'])) {
     const s = sk ? SKINS[sk] : null, hat = !sk || hatSkin(id, sk), an = (SAVE.skinWahl[id] || null) === sk;
     const d = document.createElement('div'); d.className = 'karte' + (an ? ' aktiv' : '') + (hat ? '' : ' zu');
     const cvs = document.createElement('canvas'); cvs.width = 90; cvs.height = 90;
@@ -2876,10 +2929,12 @@ function baueSkins() {
     d.appendChild(cvs);
     d.insertAdjacentHTML('beforeend', '<b>' + (s ? s.name : 'Standard') + '</b>' +
       (an ? '<span class="an">✔ An</span>' : hat ? '<button class="kaufen level">Anziehen</button>'
+        : s.nurPlus ? '<button class="kaufen arm">💎 Nur im Pass Plus</button>'
         : '<button class="kaufen' + (SAVE[s.geld] < s.preis ? ' arm' : '') + '">' + GELD[s.geld] + ' ' + s.preis + '</button>'));
     d.onclick = () => {
       if (an) return;
       if (hat) { if (sk) SAVE.skinWahl[id] = sk; else delete SAVE.skinWahl[id]; speichern(); baueMenu(); snd(700, 0.08, 'square', 0.05, 1000); }
+      else if (s.nurPlus) { toast('💎 Den Diamant-Skin gibt es nur im Pass Plus (Stufe 1)!'); zeigeSchirm('passSchirm'); baueMenu(); }
       else skinKaufen(id, sk);
     };
     liste.appendChild(d);
@@ -3250,13 +3305,17 @@ const CHEATS = {
     toast('🔑 Cheat! Smaragd-Pass gratis freigeschaltet! 💚');
     [523, 659, 784, 1046, 1318].forEach((f, k) => setTimeout(() => snd(f, 0.15, 'square', 0.06), k * 100));
   },
+  passplus() {
+    if (SAVE.pass.plus) { toast('💎 Du hast Pass Plus schon!'); return; }
+    plusFreischalten('🔑 Cheat!');
+  },
 };
 function cheatPruefen(code) {
-  code = (code || '').trim().toLowerCase();
+  code = (code || '').toLowerCase().replace(/[^a-zäöüß0-9]/g, '');   // "Pass-Plus" oder "pass plus" geht auch
   if (CHEATS[code]) { CHEATS[code](); return true; }
   return false;
 }
-let getippt = '';
+let getippt = '', cheatUhr = null;
 function goldAbholen(w) {
   if (!SAVE.pass.premium || SAVE.pass.gold.includes(w.i) || w.i > passStufe()) return;
   SAVE.pass.gold.push(w.i);
@@ -3269,7 +3328,7 @@ function goldAbholen(w) {
 }
 function neueSaison() {
   if (!confirm('Neue Pass-Saison starten? Alles beginnt wieder bei Stufe 0 – mit neuen Belohnungen!')) return;
-  SAVE.pass = { xp: Math.max(0, SAVE.pass.xp - PASS_XP * PASS_STUFEN), abgeholt: [], gold: [], premium: false, saison: SAVE.pass.saison + 1 }; speichern(); baueMenu();
+  SAVE.pass = { xp: Math.max(0, SAVE.pass.xp - PASS_XP * PASS_STUFEN), abgeholt: [], gold: [], plusAb: [], premium: false, plus: false, saison: SAVE.pass.saison + 1 }; speichern(); baueMenu();
 }
 function baueAufgabenUndPass() {
   const bD = document.getElementById('btnDrops');
@@ -3302,14 +3361,21 @@ function baueAufgabenUndPass() {
     (stufe < PASS_STUFEN ? '<div class="balken"><i style="width:' + Math.round(rest / PASS_XP * 100) + '%"></i></div><small>' + rest + ' / ' + PASS_XP + ' 🎟️ bis zur nächsten Stufe</small>'
       : '<br>🎉 Pass geschafft!');
   const kopf = document.getElementById('passKopf');
-  if (SAVE.pass.premium) kopf.insertAdjacentHTML('beforeend', '<div class="goldAktiv">💚 Smaragd-Pass aktiv!</div>');
+  if (SAVE.pass.plus) kopf.insertAdjacentHTML('beforeend', '<div class="plusAktiv">💎 Pass Plus aktiv! (+50 % Pass-Punkte)</div>');
   else {
+    const preis = SAVE.pass.premium ? PLUS_UPGRADE_PREIS : PLUS_PASS_PREIS;
+    const pb = document.createElement('button'); pb.className = 'plusKaufen' + (SAVE.smaragde < preis ? ' arm' : '');
+    pb.innerHTML = '💎 Pass Plus – ' + preis + ' Smaragde<br><small>' + (SAVE.pass.premium ? 'Upgrade: ' : 'Smaragd-Pass inklusive + ') + PLUS_SPRUNG + ' Stufen geschenkt, +50 % Punkte, 💎 Diamant-Skin!</small>';
+    pb.onclick = plusPassKaufen; kopf.appendChild(pb);
+  }
+  if (SAVE.pass.premium) kopf.insertAdjacentHTML('beforeend', '<div class="goldAktiv">💚 Smaragd-Pass aktiv!</div>');
+  else if (!SAVE.pass.plus) {
     const kb = document.createElement('button'); kb.className = 'goldKaufen' + (SAVE.smaragde < SMARAGD_PASS_PREIS ? ' arm' : '');
     kb.innerHTML = '💚 Smaragd-Pass kaufen – ' + SMARAGD_PASS_PREIS + ' Smaragde<br><small>Extra-Belohnungen + Kämpfer 🐉 Jade!</small>';
     kb.onclick = smaragdPassKaufen; kopf.appendChild(kb);
   }
   const pl = document.getElementById('passListe'); pl.innerHTML = '';
-  pl.insertAdjacentHTML('beforeend', '<div class="passReihe titel"><span>Stufe</span><span>🎟️ Gratis</span><span>💚 Smaragd-Pass</span></div>');
+  pl.insertAdjacentHTML('beforeend', '<div class="passReihe titel"><span>Stufe</span><span>🎟️ Gratis</span><span>💚 Smaragd</span><span>💎 Plus</span></div>');
   let erste = null;
   const feld = (inhalt, fertig, kann, zu, klick, extraKlasse) => {
     const f = document.createElement('div');
@@ -3329,7 +3395,10 @@ function baueAufgabenUndPass() {
     // Smaragd-Spur
     const gf = SAVE.pass.gold.includes(w.i), gk = SAVE.pass.premium && !gf && w.i <= stufe;
     z.appendChild(feld(w.gold.art === 'jade' ? '🐉 Jade!' : GELD[w.gold.art] + ' ' + w.gold.menge, gf, gk, true, () => goldAbholen(w), 'gold'));
-    if (!erste && (kann || gk || w.i > stufe)) erste = z;
+    // Pass-Plus-Spur
+    const pf = SAVE.pass.plusAb.includes(w.i), pk = SAVE.pass.plus && !pf && w.i <= stufe;
+    z.appendChild(feld(w.plus.art === 'diamant' ? '💎 Diamant-Skin!' : PLUS_ICON[w.plus.art] + ' ' + w.plus.menge, pf, pk, true, () => plusAbholen(w), 'plus'));
+    if (!erste && (kann || gk || pk || w.i > stufe)) erste = z;
     pl.appendChild(z);
   }
   if (SAVE.pass.abgeholt.length >= PASS_STUFEN) {
@@ -3567,8 +3636,13 @@ addEventListener('keydown', e => {
   if (!G && e.code === 'Escape') zeigeSchirm('start');
   // Cheatcode im Menü einfach tippen (z. B. "pass")
   if (!G && e.key && e.key.length === 1) {
-    getippt = (getippt + e.key.toLowerCase()).slice(-12);
-    for (const code in CHEATS) if (getippt.endsWith(code)) { getippt = ''; CHEATS[code](); }
+    getippt = (getippt + e.key.toLowerCase()).slice(-16);
+    // kurz warten, bis fertig getippt ist – sonst würde "pass" schon bei "passplus" losgehen
+    clearTimeout(cheatUhr);
+    cheatUhr = setTimeout(() => {
+      const codes = Object.keys(CHEATS).sort((a, b) => b.length - a.length);   // längster Code zuerst
+      for (const code of codes) if (getippt.endsWith(code)) { getippt = ''; CHEATS[code](); break; }
+    }, 700);
   }
 });
 baueMenu();
