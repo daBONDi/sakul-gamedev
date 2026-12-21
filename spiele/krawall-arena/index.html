@@ -179,7 +179,7 @@
     <button class="los klein" id="btnStufe" title="Wie stark sind die Gegner?"></button>
   </div>
   <button class="los gross" id="los">SPIELEN!</button>
-  <div class="reihe"><button class="los mini" id="btnHilfe">❓ So geht's</button></div>
+  <div class="reihe"><button class="los mini" id="btnTraining">🎯 Trainingsplatz</button><button class="los mini" id="btnHilfe">❓ So geht's</button></div>
   <a id="zurueck" href="../../">⬅ Zur Spiele-Übersicht</a>
 </div>
 
@@ -201,6 +201,18 @@
   <div class="reihe" id="ladenImmer"></div>
   <p class="hilfe">💚 Smaragde bekommst du für Aufgaben, im Pass, aus Glücks-Sternen und jeden Tag im Gratis-Geschenk.</p>
   <button class="los klein" id="ladenZurueck">⬅ Zurück</button>
+</div>
+
+<!-- ===== TRAININGSPLATZ ===== -->
+<div id="trainingSchirm" class="schirm" style="display:none">
+  <h2>🎯 Trainingsplatz</h2>
+  <p class="hilfe">Üben ohne Druck! Puppen zum Draufschießen, Lauf-Puppen zum Zielen üben und Schieß-Puppen zum Ausweichen.<br>
+  Super lädt von allein, Gadget und Hyperladung sind immer da. Hier kannst du sogar Kämpfer ausprobieren, die du noch nicht hast!<br>
+  (Im Training gibt es keine Pokale und keine Belohnungen.)</p>
+  <button class="los mini" id="btnPuppenSchuss"></button>
+  <h2 style="font-size:1.1rem">Mit wem willst du trainieren?</h2>
+  <div class="reihe" id="trainingListe"></div>
+  <button class="los klein" id="trainingZurueck">⬅ Zurück</button>
 </div>
 
 <!-- ===== SKINS ===== -->
@@ -307,6 +319,7 @@
     🐿️ <b>Knuspi:</b> hat 2 Formen! In der Kanone schießt sie weit. Mit dem Super schießt sie sich selbst zum Gegner und wird flink. In der Flitz-Form lädt der Super von allein – damit geht's zurück in die Kanone.<br><br>
     🍬 <b>Klebi:</b> Kaugummi-Bomben kleben an Wänden und Gegnern und platzen nach 1 Sekunde – der Kreis zeigt, wie lange noch!<br><br>
     🤖 <b>Nova:</b> Die 3 Kugeln treffen sich ganz vorne – ziel so, dass der Gegner genau dort steht! Super: Drohne Surri mit der Maus (am Handy mit dem Stick) lenken. Nova bleibt solange stehen – pass auf sie auf!<br><br>
+    🎯 <b>Trainingsplatz</b>: Üben an Puppen, alle Kämpfer ausprobieren (auch die, die du noch nicht hast). Keine Pokale, kein Druck!<br><br>
     🌿 Im Busch bist du unsichtbar!<br>
     ⭐ Treffer laden deinen Super auf.<br>
     ❤️ Wer 3 Sekunden nicht kämpft, heilt sich.<br>
@@ -663,6 +676,31 @@ const THEMA = {
   kopf:   { bg: '#16142e', boden: ['#b9a8e0', '#ad9bd5'], wand: ['#4a3a7a', '#7a68b0'] },
   tresor: { bg: '#262626', boden: ['#c9c9c9', '#bebebe'], wand: ['#7a4a3a', '#b0705a'] },
 };
+// Trainingsplatz: ganze Karte (wird NICHT gespiegelt)
+const KARTE_TRAINING = [
+  "#########################",
+  "#.......................#",
+  "#..***.............~~~..#",
+  "#..***.............~~~..#",
+  "#.......................#",
+  "#.....##.........##.....#",
+  "#.....##.........##.....#",
+  "#.......................#",
+  "#.......................#",
+  "#..........###..........#",
+  "#.......................#",
+  "#.......................#",
+  "#.......................#",
+  "#...##.............##...#",
+  "#.......................#",
+  "#.......................#",
+  "#.......................#",
+  "#.......................#",
+  "#.......................#",
+  "#.......................#",
+  "#########################",
+];
+THEMA.training = { bg: '#2a1f14', boden: ['#cfe7b0', '#c4dea4'], wand: ['#6a4a2a', '#9a6a3a'] };
 const KARTEN = { gem: KARTE_GEM, sd: KARTE_SD, ball: KARTE_BALL, kopf: KARTE_KOPF, tresor: KARTE_TRESOR };
 function spiegeln(q) {
   const qw = q[0].length;
@@ -1522,6 +1560,47 @@ const HEROES = {
 };
 const HELD_IDS = Object.keys(HEROES);
 
+// ---- Trainings-Puppen (keine echten Kämpfer, nur zum Üben) ----
+const PUPPE = {
+  name: 'Stroh-Puppe', titel: 'Trainings-Puppe', color: '#e8c070', puppe: true,
+  hp: 6000, speed: 0, reload: 99, range: 0, aiRange: 0, superRange: 0,
+  attack() {}, superAtk() {},
+  draw(c, x, y, r, a, t) {
+    c.fillStyle = '#6a4a2a'; c.fillRect(x - 3, y, 6, r * 1.1);                 // Pfahl
+    koerper(c, x, y, r, this.color);
+    c.fillStyle = '#fff'; circ(c, x, y, r * 0.7); c.fillStyle = '#e03a3a'; circ(c, x, y, r * 0.5);   // Zielscheibe
+    c.fillStyle = '#fff'; circ(c, x, y, r * 0.3); c.fillStyle = '#e03a3a'; circ(c, x, y, r * 0.12);
+    c.strokeStyle = '#b08a40'; c.lineWidth = 2; for (const s of [-1, 1]) { c.beginPath(); c.moveTo(x + s * r * 0.9, y - r * 0.2); c.lineTo(x + s * r * 1.35, y - r * 0.5); c.stroke(); }
+  },
+};
+const PUPPE_LAUF = Object.assign(Object.create(PUPPE), {
+  name: 'Lauf-Puppe', speed: 130, color: '#9ad0ff',
+  tick(b, dt) {
+    if (G.startT > 0) return;
+    const L = b.laufWeg; if (!L) return;
+    if (b.x <= L.von) b.laufDir = 1; else if (b.x >= L.bis) b.laufDir = -1;
+    moveBrawler(b, b.laufDir || 1, 0, dt); b.ang = (b.laufDir || 1) > 0 ? 0 : Math.PI;
+  },
+  draw(c, x, y, r, a, t) {
+    c.fillStyle = '#333'; for (const s of [-1, 1]) circ(c, x + s * r * 0.6, y + r * 0.9, r * 0.25);   // Räder
+    PUPPE.draw.call(this, c, x, y, r, a, t);
+  },
+});
+const PUPPE_SCHUSS = Object.assign(Object.create(PUPPE), {
+  name: 'Schieß-Puppe', color: '#ff9a9a',
+  tick(b, dt) {
+    if (G.startT > 0 || !SAVE.puppenSchiessen) return;
+    const p = G.player; b.schussT = (b.schussT == null ? 2 : b.schussT) - dt;
+    if (!p.alive || dist(b, p) > 650 || rayBlock(b.x, b.y, p.x, p.y)) return;
+    b.ang = Math.atan2(p.y - b.y, p.x - b.x);
+    if (b.schussT <= 0) { b.schussT = 2.2; shoot(b, b.ang, { speed: 420, range: 650, dmg: 350, r: 10, color: '#ff4040', isSuper: true }); sndNah(b.x, b.y, 300, 0.1, 'square', 0.04, 200); }
+  },
+  draw(c, x, y, r, a, t) {
+    c.save(); c.translate(x, y); c.rotate(a); c.fillStyle = '#555'; c.fillRect(0, -5, r * 1.5, 10); c.restore();   // kleines Rohr
+    PUPPE.draw.call(this, c, x, y, r, a, t);
+  },
+});
+
 // ---- Knuspi: Zeichen-Helfer + zweite Form ----
 function zeichneKnuspiSchwanz(c, x, y, r, a, t, farbe) {
   const k = a + Math.PI + Math.sin(t * 4) * 0.15, sx = x + Math.cos(k) * r * 0.9, sy = y + Math.sin(k) * r * 0.9;
@@ -1676,13 +1755,24 @@ function makeBrawler(id, team, x, y, isBot, name) {
 function startMatch() {
   if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { } }
   if (AC && AC.state === 'suspended') AC.resume();
-  const mode = SAVE.modus;
-  MAP = spiegeln(KARTEN[mode]); H = MAP.length; W = MAP[0].length;
+  const mode = trainingHeld ? 'training' : SAVE.modus;
+  MAP = mode === 'training' ? KARTE_TRAINING.map(z => z.split('')) : spiegeln(KARTEN[mode]); H = MAP.length; W = MAP[0].length;
   G = { mode, time: 0, brawlers: [], bullets: [], lobs: [], areas: [], gems: [], cubes: [], parts: [], texts: [], feed: [],
         boxes: new Map(), tuerme: [], tresore: [], minen: [], klebs: [], mapV: 0, stats: { kills: 0, schaden: 0, supers: 0, kristalle: 0, tore: 0 }, over: false, endT: 0, startT: 2.5, cam: { x: 0, y: 0 }, shake: 0 };
   const namen = BOT_NAMEN.slice().sort(() => Math.random() - 0.5);
   const freiMachen = (tx, ty) => { MAP[ty][tx] = '.'; };
-  if (mode !== 'sd') {
+  if (mode === 'training') {
+    // Du + viele Puppen
+    const ich = makeBrawler(trainingHeld, 'blau', 12.5 * T, 18.5 * T, false, 'Du'); G.brawlers.push(ich); G.player = ich;
+    const neu = (held, tx, ty, extra) => { const b = makeBrawler('funki', 'rot', (tx + .5) * T, (ty + .5) * T, false, held.name); Object.assign(b, { hero: held, grundHero: held }, extra || {}); G.brawlers.push(b); return b; };
+    neu(PUPPE, 12, 14); neu(PUPPE, 8, 11); neu(PUPPE, 16, 11);
+    neu(PUPPE, 12, 7);                       // hinter der Wand (für Würfe über Wände)
+    neu(PUPPE, 4, 3);                        // im Busch
+    neu(PUPPE_LAUF, 12, 4, { laufWeg: { von: 2.5 * T, bis: 22.5 * T }, laufDir: 1 });
+    neu(PUPPE_LAUF, 12, 16, { laufWeg: { von: 2.5 * T, bis: 9 * T }, laufDir: -1 });
+    neu(PUPPE_SCHUSS, 20, 15); neu(PUPPE_SCHUSS, 20, 8);
+    G.timeLeft = 0; G.tr = { verlauf: [], dps: 0, best: 0 };
+  } else if (mode !== 'sd') {
     const blau = [[12, 31], [10, 31], [14, 31]], rot = [[12, 1], [10, 1], [14, 1]];
     blau.forEach(([tx, ty], i) => {
       freiMachen(tx, ty);
@@ -1722,10 +1812,16 @@ function startMatch() {
     if (b === G.player) { const m = levelMul(b.id); b.staerke *= m; b.dmgMul = b.staerke; b.maxHp = b.hp = Math.round(b.hp * m); }
     if (b.bot) { b.bot.st = st; b.bot.err = rand(st.err[0], st.err[1]); b.bot.sehT = 0; }
   }
+  if (mode === 'training') {
+    // Training: alles zum Ausprobieren – Gadget + Hyper immer da, Puppen ohne Skins
+    for (const b of G.brawlers) if (b !== G.player) { b.skin = null; b.maxHp = b.hp = b.hero.hp; b.staerke = b.dmgMul = 1; }
+    const p = G.player; p.gadgetN = 99; p.hatHyper = true;
+  }
   zeigeSchirm(null);
   document.getElementById('ende').style.display = 'none';
   document.getElementById('raus').style.display = 'block';
   input.mdown = false; input.mv = input.atk = input.sup = null;
+  document.getElementById('raus').textContent = mode === 'training' ? '✖ Training beenden' : '✖ Aufgeben';
 }
 
 // =====================================================================
@@ -1803,7 +1899,7 @@ function tor(team) {
   else snd(200, 0.4, 'triangle', 0.08, 100);
   if (G.tore[team] >= 2) { finish(team === 'blau' ? 'sieg' : 'niederlage'); return; }
   // Anstoß: alle zurück an den Start
-  for (const b of G.brawlers) Object.assign(b, { alive: true, hp: b.maxHp, x: b.spawnX, y: b.spawnY, ammo: 3, revealT: 0, slowT: 0, tarnT: 0, dash: null, jump: null, z: 0, stunT: 0, pumpT: 0, schildT: 0, geistT: 0, r: 21, hero: HEROES[b.id], drohne: null });
+  for (const b of G.brawlers) Object.assign(b, { alive: true, hp: b.maxHp, x: b.spawnX, y: b.spawnY, ammo: 3, revealT: 0, slowT: 0, tarnT: 0, dash: null, jump: null, z: 0, stunT: 0, pumpT: 0, schildT: 0, geistT: 0, r: 21, hero: b.grundHero || HEROES[b.id], drohne: null });
   G.bullets = []; G.lobs = []; G.areas = []; G.tuerme = []; G.minen = []; G.klebs = [];
   Object.assign(G.ball, { x: 12.5 * T, y: 16.5 * T, vx: 0, vy: 0, traeger: null, cd: null, cdT: 0 });
   G.startT = 3;
@@ -2357,7 +2453,7 @@ function update(dt) {
   // ---- Alle Kämpfer ----
   for (const b of G.brawlers) {
     if (!b.alive) {
-      if (G.mode !== 'sd' && !G.over) { b.respawnT -= dt; if (b.respawnT <= 0) { Object.assign(b, { alive: true, hp: b.maxHp, x: b.spawnX, y: b.spawnY, ammo: 3, revealT: 0, slowT: 0, tarnT: 0, dash: null, stunT: 0, pumpT: 0, schildT: 0, geistT: 0, r: 21, hero: HEROES[b.id], drohne: null }); } }
+      if (G.mode !== 'sd' && !G.over) { b.respawnT -= dt; if (b.respawnT <= 0) { Object.assign(b, { alive: true, hp: b.maxHp, x: b.spawnX, y: b.spawnY, ammo: 3, revealT: 0, slowT: 0, tarnT: 0, dash: null, stunT: 0, pumpT: 0, schildT: 0, geistT: 0, r: 21, hero: b.grundHero || HEROES[b.id], drohne: null }); } }
       continue;
     }
     b.atkCd -= dt; b.revealT -= dt; b.slowT -= dt; b.hitFlash -= dt; b.tarnT -= dt; b.stunT = (b.stunT || 0) - dt; b.schildT = (b.schildT || 0) - dt;
@@ -2569,6 +2665,16 @@ function update(dt) {
     if (tr.hp <= 0) finish('sieg'); else if (tb.hp <= 0) finish('niederlage');
     G.timeLeft -= dt;
     if (G.timeLeft <= 0 && !G.over) finish(tr.hp < tb.hp ? 'sieg' : tb.hp < tr.hp ? 'niederlage' : 'unentschieden');
+  }
+  if (G.mode === 'training' && laeuft) {
+    if (p.alive) {
+      p.superC = Math.min(1, p.superC + dt / 4);                            // Super lädt von allein
+      if (!(p.hyperT > 0)) p.hyperC = Math.min(1, (p.hyperC || 0) + dt / 10);
+      p.gadgetN = 99;
+    }
+    const tr = G.tr; tr.verlauf.push([G.time, G.stats.schaden]);
+    while (tr.verlauf.length && tr.verlauf[0][0] < G.time - 3) tr.verlauf.shift();
+    tr.dps = (G.stats.schaden - tr.verlauf[0][1]) / 3; tr.best = Math.max(tr.best, tr.dps);
   }
   if (G.mode === 'sd' && laeuft) {
     if (G.time > 22) G.zone = Math.min(G.zoneMax, G.zone + dt * 6.5);
@@ -3065,7 +3171,12 @@ function render(t) {
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
   const sw = innerWidth, sh = innerHeight;
   c.textAlign = 'center';
-  if (G.mode !== 'sd') {
+  if (G.mode === 'training') {
+    c.fillStyle = 'rgba(0,0,0,.5)'; c.beginPath(); c.roundRect(sw / 2 - 170, 8, 340, 62, 14); c.fill();
+    c.font = 'bold 20px system-ui'; c.fillStyle = '#ffd23f'; c.fillText('🎯 Trainingsplatz · ' + p.hero.name, sw / 2, 33);
+    c.font = 'bold 15px system-ui'; c.fillStyle = '#fff';
+    c.fillText('💥 Schaden: ' + Math.round(G.stats.schaden).toLocaleString('de-DE') + '   ⚡ pro Sek.: ' + Math.round(G.tr.dps) + '   🏅 Rekord: ' + Math.round(G.tr.best), sw / 2, 58);
+  } else if (G.mode !== 'sd') {
     const sym = { gem: '💎', ball: '⚽', kopf: '⭐', tresor: '🔐' }[G.mode];
     const wert = tm => G.mode === 'gem' ? teamGems(tm) : G.mode === 'ball' ? G.tore[tm] : G.mode === 'kopf' ? G.punkte[tm]
       : Math.max(0, Math.ceil(G.tresore.find(s => s.team === tm).hp / 300)) + '%';
@@ -3186,7 +3297,7 @@ requestAnimationFrame(loop);
 //  MENÜ
 // =====================================================================
 const MODI = { gem: '💎 Kristall-Jagd', sd: '☠️ Letzter Überlebender', ball: '⚽ Krawall-Ball', kopf: '⭐ Kopfgeld', tresor: '🔐 Tresor-Knacker' };
-const SCHIRME = ['start', 'heldenSchirm', 'modusSchirm', 'hilfeSchirm', 'wegSchirm', 'aufgabenSchirm', 'passSchirm', 'dropSchirm', 'skinSchirm', 'boosterSchirm', 'ladenSchirm'];
+const SCHIRME = ['start', 'heldenSchirm', 'modusSchirm', 'hilfeSchirm', 'wegSchirm', 'aufgabenSchirm', 'passSchirm', 'dropSchirm', 'skinSchirm', 'boosterSchirm', 'ladenSchirm', 'trainingSchirm'];
 function skinKaufen(id, sk) {
   const s = SKINS[sk];
   if (SAVE[s.geld] < s.preis) { toast('Dir fehlen noch ' + (s.preis - SAVE[s.geld]) + ' ' + GELD[s.geld] + ' für ' + s.name + '.'); snd(200, 0.2, 'triangle', 0.06); return; }
@@ -3815,13 +3926,34 @@ for (let i = 0; i < 25; i++) {
 }
 
 function zumMenu() {
-  G = null;
+  G = null; trainingHeld = null;
   document.getElementById('ende').style.display = 'none';
   document.getElementById('raus').style.display = 'none';
   zeigeSchirm('start');
   baueMenu();
 }
-document.getElementById('los').onclick = () => { if (istHandy) vollbildAn(); startMatch(); };
+document.getElementById('los').onclick = () => { trainingHeld = null; if (istHandy) vollbildAn(); startMatch(); };
+// ---- Trainingsplatz ----
+let trainingHeld = null;
+if (SAVE.puppenSchiessen == null) SAVE.puppenSchiessen = true;
+function baueTraining() {
+  const liste = document.getElementById('trainingListe'); liste.innerHTML = '';
+  for (const id of HELD_IDS) {
+    const h = HEROES[id], hat = SAVE.helden.includes(id);
+    const d = document.createElement('div'); d.className = 'karte' + (id === SAVE.held ? ' aktiv' : '');
+    const cvs = document.createElement('canvas'); cvs.width = 80; cvs.height = 76;
+    zeichneHeld(cvs.getContext('2d'), h, hat ? SAVE.skinWahl[id] : null, 40, 44, 22, Math.PI / 2, 1);
+    d.appendChild(cvs);
+    d.insertAdjacentHTML('beforeend', '<b>' + h.name + '</b><small style="min-height:0">' + h.titel + '</small>' +
+      (hat ? '' : '<small style="min-height:0;color:#7dff8a">🔓 zum Ausprobieren</small>'));
+    d.onclick = () => { trainingHeld = id; if (istHandy) vollbildAn(); startMatch(); };
+    liste.appendChild(d);
+  }
+  document.getElementById('btnPuppenSchuss').textContent = '🎯 Schieß-Puppen: ' + (SAVE.puppenSchiessen ? 'AN' : 'AUS');
+}
+document.getElementById('btnTraining').onclick = () => { zeigeSchirm('trainingSchirm'); baueTraining(); };
+document.getElementById('trainingZurueck').onclick = () => zeigeSchirm('start');
+document.getElementById('btnPuppenSchuss').onclick = () => { SAVE.puppenSchiessen = !SAVE.puppenSchiessen; speichern(); baueTraining(); };
 // ---- Vollbild am Handy (mehr Platz + quer drehen) ----
 function vollbildAn() {
   const el = document.documentElement, f = el.requestFullscreen || el.webkitRequestFullscreen;
@@ -3908,7 +4040,7 @@ document.getElementById('btnStufe').onclick = () => {
 document.getElementById('modusZurueck').onclick = () => zeigeSchirm('start');
 document.getElementById('btnHilfe').onclick = () => zeigeSchirm('hilfeSchirm');
 document.getElementById('hilfeZurueck').onclick = () => zeigeSchirm('start');
-document.getElementById('raus').onclick = () => { if (confirm('Wirklich aufgeben? (Keine Pokale verloren)')) zumMenu(); };
+document.getElementById('raus').onclick = () => { if ((G && G.mode === 'training') || confirm('Wirklich aufgeben? (Keine Pokale verloren)')) zumMenu(); };
 addEventListener('keydown', e => {
   if (!G && e.code === 'Enter' && document.getElementById('start').style.display !== 'none') startMatch();
   if (!G && e.code === 'Escape') zeigeSchirm('start');
