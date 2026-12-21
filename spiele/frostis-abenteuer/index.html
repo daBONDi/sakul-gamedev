@@ -91,7 +91,12 @@ const RADIUS = 0.4;        // so dick ist Frosti
 const GROESSE = 1.6;       // so groß ist Frosti
 const RAND = 228;          // weiter kann man nicht laufen
 const istTouch = 'ontouchstart' in window;
-const SPEICHER = 'frosti-welt-v1';
+let SPEICHER = 'frosti-welt-v1';
+// Zwei Geschichten: 'frosti' (Kapitel 1–7) oder 'flaemmchen' (intern Kapitel 11–16, angezeigt als 1–6)
+let geschichte = 'frosti';
+const flammeGeschichte = () => geschichte === 'flaemmchen';
+const SPEICHER_F = 'flaemmchen-welt-v1';
+const kapNr = () => flammeGeschichte() ? kapitel - 10 : kapitel;
 
 // ===================== Die Welt =====================
 // Wichtige Orte (x = Westen/Osten, z = Norden/Süden, Norden ist minus)
@@ -446,6 +451,14 @@ function baueOpa() {
   g.scale.setScalar(1.6);
   return g;
 }
+function baueFrostherz() {
+  const g = new THREE.Group();
+  const m = new THREE.MeshLambertMaterial({ color: '#6fd6ff', emissive: '#2a7aff' });
+  teil(g, kugelGeo, m, -0.2, 0.12, 0, 0.3); teil(g, kugelGeo, m, 0.2, 0.12, 0, 0.3);
+  const sp = teil(g, kegelGeo, m, 0, -0.27, 0, 0.42, 0.6, 0.24); sp.rotation.z = Math.PI;
+  teil(g, kugelGeo, leucht('#ffffff'), -0.15, 0.22, 0.2, 0.08);
+  return g;
+}
 function baueFeuerball(stark) {
   const g = new THREE.Group();
   teil(g, kugelGeo, leucht('#ff5a1f'), 0, 0, 0, stark ? 0.3 : 0.22);
@@ -619,21 +632,29 @@ kamera.add(pfote, pfoteL);
 // ===== Welche Figur spielst du? Frosti oder Flämmchen (ab Kapitel 6) =====
 let figur = 'frosti';
 const istFlamme = () => figur === 'flaemmchen';
-const kannWechseln = () => kapitel >= 6 && !!flaemmchen;
+const kannWechseln = () => flammeGeschichte() ? kapitel >= 16 : kapitel >= 6 && !!flaemmchen;
 function pfotenFarbe() {
   for (const p of [pfote, pfoteL]) p.children.forEach((c, i) => {
     if (c.material && c.geometry === kugelGeo) c.material = lambert(istFlamme() ? '#ff8a3d' : '#8fd8ff');
     else if (c.material && c.geometry === kegelGeo) c.material = lambert(istFlamme() ? '#ffd23f' : '#ffffff');
   });
 }
-function figurWechseln(still) {
-  if (!kannWechseln()) { if (!still) zeigeMeldung('🔒 Erst musst du Flämmchen retten!', 2.5); return; }
-  figur = istFlamme() ? 'frosti' : 'flaemmchen';
-  // die andere Figur läuft jetzt hinter dir her
+function setzeFigur(f) {
+  figur = f;
   const k = kaefigKrater; k.drache.visible = !istFlamme(); k.frosti.visible = istFlamme();
-  pfotenFarbe(); speichern();
+  pfotenFarbe();
   document.querySelectorAll('[data-k="schuss"]').forEach(b => b.textContent = istFlamme() ? '🔥' : '❄');
   document.getElementById('schildRand').style.boxShadow = istFlamme() ? 'inset 0 0 80px 30px #ff8a3daa' : 'inset 0 0 80px 30px #6fd6ffaa';
+  aermel.forEach(a => a.visible = hatMantel() && !istFlamme());
+}
+function frostiGesund() {
+  const k = kaefigKrater; flaemmchen = k;
+  k.frosti.rotation.set(0, 0, 0); k.frosti.position.set(0, 0, 0);
+}
+function figurWechseln(still) {
+  if (!kannWechseln()) { if (!still) zeigeMeldung(flammeGeschichte() ? '🔒 Frosti ist noch krank!' : '🔒 Erst musst du Flämmchen retten!', 2.5); return; }
+  // die andere Figur läuft jetzt hinter dir her
+  setzeFigur(istFlamme() ? 'frosti' : 'flaemmchen'); speichern();
   if (!still) {
     poff(held.x, held.y + 1, held.z, istFlamme() ? '#ff8a3d' : '#9fe7ff', 40, 5);
     piep(istFlamme() ? 400 : 900, 0.25, 'triangle', 0.08, istFlamme() ? 900 : 400);
@@ -711,7 +732,7 @@ let blickY = 0, blickX = 0;     // blickY = 0 heißt: Frosti schaut nach Norden
 const held = { x: 0, y: 3, z: 8, vx: 0, vy: 0, vz: 0, amBoden: false, leben: 3, schutz: 0, kuehl: 0,
                sicher: new THREE.Vector3(0, 3, 8), sprungGedrueckt: false, doppel: true, lauf: 0 };
 let gegner = [], sachen = [], schuesse = [], feuerbaelle = [];
-const hatMantel = () => kapitel >= 5;
+const hatMantel = () => !flammeGeschichte() && kapitel >= 5;
 
 // ===================== Fähigkeiten =====================
 const FAEHIGKEITEN = [
@@ -740,7 +761,8 @@ function lerne(id) {
 }
 const gerettet = () => kapitel >= 6;
 
-const KAPITEL = ['', 'Opa Frost', 'Die vier Eis-Kristalle', 'Die Vulkan-Burg', 'Opas Plan', 'Der Feuerberg', 'Heimkehr', 'Ende gut, alles gut'];
+const KAPITEL = ['', 'Opa Frost', 'Die vier Eis-Kristalle', 'Die Vulkan-Burg', 'Opas Plan', 'Der Feuerberg', 'Heimkehr', 'Ende gut, alles gut',
+  '', '', '', 'Das gestohlene Frost-Herz', 'Drei Sonnen-Splitter', 'Der Sonnen-Kompass', 'Rußflügel ist zurück', 'Das Frost-Herz', 'Frosti ist wieder gesund'];
 function zielText() {
   return [
     '',
@@ -751,11 +773,18 @@ function zielText() {
     'Geh durch das Hintertor der Burg, steig auf den Vulkan und besiege Rußflügel!',
     'Bring Flämmchen nach Hause zu Opa Frost!',
     'Ihr habt es geschafft! Erkunde die Insel, so lange du willst.',
+    '', '', '',
+    'Sprich mit Opa Frost im Dorf (beim blauen Feuer).',
+    'Hol dir 3 Sonnen-Splitter: Hilf Knut, Rudi und Eule Olga!',
+    'Bring die 3 Sonnen-Splitter zu Opa Frost!',
+    russ.tot ? 'Heb das Frost-Herz auf!' : 'Lauf durch die Burg auf den Vulkan und besiege Rußflügel!',
+    'Bring das Frost-Herz zu Opa Frost!',
+    'Frosti ist gesund! Erkunde die Insel mit ihm. (C = Figur wechseln)',
   ][kapitel];
 }
 function setzeKapitel(n) {
   kapitel = n;
-  zeigeMeldung(`📖 Kapitel ${n}: ${KAPITEL[n]}`, 4.5);
+  zeigeMeldung(`📖 Kapitel ${kapNr()}: ${KAPITEL[n]}`, 4.5);
   [392, 523, 659].forEach((f, i) => setTimeout(() => piep(f, 0.3, 'triangle', 0.08), i * 200));
   speichern();
   aktualisiereMarken();
@@ -851,7 +880,53 @@ const AUFGABEN = [
       danach: 'Ihr zwei seid die tapfersten Drachen der ganzen Insel!' },
     abgabe: () => { kapitel = 7; speichern(); feuerwerkBis = zeit + 12; setTimeout(() => { zustand = 'gewonnen'; zeigeSchirm(); }, 3500); } },
 ];
+// ===== Flämmchens Geschichte (spielt NACH Frostis Abenteuer) =====
+AUFGABEN.push(
+  { id: 'f_opa1', f: true, npc: 'opa', kapitel: 11, sofort: true, text: {
+      neu: `Flämmchen! Gut, dass du da bist! Heute Nacht ist ${fett('Rußflügel')} zurückgekommen und hat das ${fett('Frost-Herz')} aus meinem blauen Feuer gestohlen! Seitdem wird es auf der Insel immer wärmer … und Frosti ist ganz schlapp und krank. Er liegt da drüben. Rußflügel versteckt sich im Rauch über dem Vulkan. Um ihn zu finden, brauche ich ${fett('3 Sonnen-Splitter')} für einen Sonnen-Kompass. ${fett('Knut, Rudi und Eule Olga')} haben je einen. Du bist ein Feuer-Drache, dir macht die Hitze nichts aus. Du schaffst das!`,
+      danach: () => kapitel === 12 ? `Du hast ${splitter()} von 3 Sonnen-Splittern. Schau auf deine Karte (M)!` : 'Du bist so mutig, Flämmchen!' },
+    abgabe: () => setzeKapitel(12) },
+  { id: 'f_knut', f: true, npc: 'knut', kapitel: 12, splitter: true, name: 'Knut schmilzt!', ziel: 8, text: {
+      neu: `Hilfe, Flämmchen! Es ist so warm … ich ${fett('schmelze')}! Bitte bring mir ${fett('8 Kühl-Flocken')} aus dem Schneewald, dann bleibe ich ein Schneemann. Dafür bekommst du meinen Sonnen-Splitter! (Und bitte nicht anpusten! 😅)`,
+      aktiv: a => `Noch ${a.ziel - a.fort} Kühl-Flocken! Auf deiner Karte siehst du hellblaue Punkte.`,
+      fertig: 'Aaah, schön kühl! Danke, Flämmchen! Hier ist mein Sonnen-Splitter. ☀️',
+      danach: 'Ich bin wieder ein ordentlicher Schneemann!' },
+    start: () => {
+      saat = 4242;
+      for (let i = 0; i < 8; i++) {
+        let x, z;
+        do { x = ORTE.knut.x + (rnd() - 0.5) * 150; z = ORTE.knut.z + (rnd() - 0.5) * 110; } while (Math.max(Math.abs(x), Math.abs(z)) > 215);
+        neueSache('kuehl', x, hoehe(x, z) + 1.3, z);
+      }
+    } },
+  { id: 'f_rudi', f: true, npc: 'rudi', kapitel: 12, splitter: true, name: 'Feuer-Schleime am See', ziel: 6, text: {
+      neu: `Flämmchen! Durch die Hitze sind ${fett('rote Feuer-Schleime')} an meinen See gekommen. Sie spucken Feuer! Besiege ${fett('6 Feuer-Schleime')}, dann gebe ich dir einen Sonnen-Splitter.`,
+      aktiv: a => `Noch ${a.ziel - a.fort} Feuer-Schleime! Pass auf, sie spucken!`,
+      fertig: 'Wow, du hast sie alle verjagt! Hier, dein Sonnen-Splitter. ☀️',
+      danach: 'Danke, Flämmchen! Grüß Frosti von mir!' },
+    start: () => { for (let i = 0; i < 6; i++) { const w = i / 6 * Math.PI * 2; neuerSchleim(ORTE.see.x + Math.cos(w) * 22, ORTE.see.z + Math.sin(w) * 22, '#ff4d4d', 'f_rudi'); } } },
+  { id: 'f_olga', f: true, npc: 'olga', kapitel: 12, splitter: true, name: 'Rauch-Fledermäuse', ziel: 5, text: {
+      neu: `Huhu, Flämmchen! Rußflügel hat ${fett('Rauch-Fledermäuse')} geschickt. Sie flattern um meinen Eisturm und lassen mich nicht schlafen! Verjag ${fett('5 Fledermäuse')}, dann bekommst du einen Sonnen-Splitter.`,
+      aktiv: a => `Noch ${a.ziel - a.fort} Fledermäuse! Sie stürzen sich auf dich, spring zur Seite!`,
+      fertig: 'Endlich Ruhe! Huhu, danke! Hier ist dein Sonnen-Splitter. ☀️',
+      danach: 'Huhu! Viel Glück auf dem Vulkan!' },
+    start: () => { for (let i = 0; i < 5; i++) { const w = i / 5 * Math.PI * 2; neueFledermaus(ORTE.turm.x - 18 + Math.cos(w) * 14, ORTE.turm.z + Math.sin(w) * 14).aufgabe = 'f_olga'; } } },
+  { id: 'f_opa2', f: true, npc: 'opa', kapitel: 13, sofort: true, text: {
+      neu: `Drei Sonnen-Splitter! … *klick klack* … Fertig, der ${fett('Sonnen-Kompass')}! Schau, er zeigt zum Vulkan! Rußflügel sitzt oben im ${fett('Krater')}. Lauf durch die Vulkan-Burg und das Hintertor hoch. Sei vorsichtig, meine Kleine!`,
+      danach: () => kapitel === 14 ? 'Rußflügel ist oben im Krater. Du schaffst das!' : 'Ich bin so stolz auf dich!' },
+    abgabe: () => { setzeKapitel(14); russ.tot = false; russZuruecksetzen(); zeigeMeldung('🧭 Der Sonnen-Kompass zeigt zum Vulkan!', 4); } },
+  { id: 'f_opa3', f: true, npc: 'opa', kapitel: 15, sofort: true, text: {
+      neu: 'Das Frost-Herz! Du hast es geschafft! *zisch* … Schau, mein Feuer brennt wieder richtig blau! Und es wird schon kühler … Frosti! Er steht auf!',
+      danach: 'Ihr zwei seid die tapfersten Drachen der ganzen Insel!' },
+    abgabe: () => {
+      kapitel = 16; frostiGesund(); speichern(); feuerwerkBis = zeit + 12;
+      setTimeout(() => zeigeDialog('Frosti', 'Flämmchen!!! Du hast mich gerettet! Diesmal warst DU die Heldin! Ab jetzt erkunden wir die Insel zusammen!'), 1500);
+      setTimeout(() => { zustand = 'gewonnen'; zeigeSchirm(); }, 5000);
+    } },
+);
 for (const a of AUFGABEN) { a.status = 'neu'; a.fort = 0; a.ziel = a.ziel ?? 0; }
+const meine = a => !!a.f === flammeGeschichte();           // gehört die Aufgabe zur gespielten Geschichte?
+const splitter = () => AUFGABEN.filter(a => a.splitter && a.status === 'abgegeben').length;
 const aufgabe = id => AUFGABEN.find(a => a.id === id);
 const kristalle = () => AUFGABEN.filter(a => a.kristall && a.status === 'abgegeben').length;
 const txt = (t, a) => typeof t === 'function' ? t(a) : t;
@@ -864,7 +939,7 @@ function fehlendeZutaten() {
 }
 // Welche Aufgabe hat diese Figur gerade?
 function aktuelleAufgabe(npc) {
-  return AUFGABEN.filter(a => a.npc === npc && a.status !== 'abgegeben').sort((a, b) => a.kapitel - b.kapitel)[0] || null;
+  return AUFGABEN.filter(a => meine(a) && a.npc === npc && a.status !== 'abgegeben').sort((a, b) => a.kapitel - b.kapitel)[0] || null;
 }
 
 const npcs = {};
@@ -895,7 +970,7 @@ function aktualisiereMarken() {
     if (art) { m.material.map = MARKEN[art].tex; m.scale.set(1.4 * MARKEN[art].verhaeltnis, 1.4, 1); m.material.needsUpdate = true; }
   }
   npcs.knut.mesh.getObjectByName('hut').visible = aufgabe('knut').status === 'abgegeben';
-  aermel.forEach(a => a.visible = hatMantel());
+  aermel.forEach(a => a.visible = hatMantel() && !istFlamme());
   zeigeAufgaben();
 }
 
@@ -914,13 +989,16 @@ function fortschritt(id) {
 function sprich(id) {
   const n = NPCS[id], a = aktuelleAufgabe(id);
   if (!a) {
-    const letzte = AUFGABEN.filter(q => q.npc === id).pop();
-    zeigeDialog(n.name, txt(letzte.text.danach, letzte));
+    const letzte = AUFGABEN.filter(q => meine(q) && q.npc === id && q.status === 'abgegeben').pop();
+    zeigeDialog(n.name, letzte ? txt(letzte.text.danach, letzte)
+      : flammeGeschichte() ? (id === 'yeti' ? 'Uff … ist das heiß heute! Ich vermisse den Winter. Hol das Frost-Herz zurück, kleine Feuer-Drachin!' : 'Hallo Flämmchen! Hilf Opa Frost, bitte!')
+      : 'Hallo!');
     return;
   }
   if (a.kapitel > kapitel) {
-    const vorher = AUFGABEN.filter(q => q.npc === id && q.status === 'abgegeben').pop();
+    const vorher = AUFGABEN.filter(q => meine(q) && q.npc === id && q.status === 'abgegeben').pop();
     zeigeDialog(n.name, vorher ? txt(vorher.text.danach, vorher)
+      : flammeGeschichte() ? 'Hallo Flämmchen! Geh erst zu Opa Frost ins Dorf, er weiß, was zu tun ist.'
       : n.spaeter || 'Hallo Frosti! Geh erst zu Opa Frost ins Dorf, er weiß, was zu tun ist.');
     return;
   }
@@ -937,6 +1015,7 @@ function sprich(id) {
     poff(held.x, held.y + 1.5, held.z, '#9fe7ff', 40, 6);
     [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => piep(f, 0.18, 'triangle', 0.1), i * 120));
     if (a.kristall) zeigeMeldung(`💎 Eis-Kristall bekommen! (${kristalle()}/4)`);
+    if (a.splitter) zeigeMeldung(`☀️ Sonnen-Splitter bekommen! (${splitter()}/3)`);
     a.abgabe?.(a);
     speichern();
   }
@@ -946,8 +1025,8 @@ function sprich(id) {
 // ===================== Sachen & Gegner =====================
 function neueSache(art, x, y, z) {
   const mesh = art === 'herz' ? baueHerz() : art === 'feder' ? baueFeder() : art === 'stein' ? baueStein()
-    : art === 'brief' ? baueBrief() : baueFlocke(art === 'gold' ? '#ffd166' : '#ffffff');
-  if (art === 'gold') mesh.scale.setScalar(1.3);
+    : art === 'brief' ? baueBrief() : art === 'frostherz' ? baueFrostherz() : baueFlocke(art === 'gold' ? '#ffd166' : art === 'kuehl' ? '#6fd6ff' : '#ffffff');
+  if (art === 'gold' || art === 'kuehl') mesh.scale.setScalar(1.3);
   mesh.position.set(x, y, z);
   scene.add(mesh);
   const s = { art, mesh, start: new THREE.Vector3(x, y, z) };
@@ -1116,7 +1195,7 @@ function golemZuruecksetzen() {
   burgGolem.mesh.position.set(burgGolem.x, burgGolem.y, burgGolem.z);
 }
 function russZuruecksetzen() {
-  const tot = kapitel >= 6 || russ.tot;
+  const tot = flammeGeschichte() ? (kapitel !== 14 || russ.tot) : (kapitel >= 6 || russ.tot);
   Object.assign(russ, { hp: russ.max, wach: false, winkel: 0, wurf: 2, sturz: 6, treffer: 0, tot, faellt: 0, regen: 3 });
   russ.mesh.visible = !tot;
   russ.mesh.position.set(ORTE.krater.x, KRATER + 14, ORTE.krater.z);
@@ -1130,7 +1209,14 @@ function weltAnpassen() {
   if (kristalle() >= 4 || kapitel >= 4) oeffneTor(tore.vorne, kapitel >= 4);
   if (kapitel >= 5) oeffneTor(tore.hinten, true);
   if (kapitel >= 4) { kaefigBurg.auf = 1; kaefigBurg.drache.visible = false; kaefigBurg.trugbildWeg = true; }
-  if (kapitel >= 6) { kaefigKrater.auf = 1; flaemmchen = kaefigKrater; }
+  if (kapitel >= 6 && !flammeGeschichte()) { kaefigKrater.auf = 1; flaemmchen = kaefigKrater; }
+  if (flammeGeschichte()) {
+    // Frosti liegt krank neben Opa (oder ist schon wieder gesund)
+    const k = kaefigKrater; k.auf = 1; k.gitter.visible = false;
+    k.mesh.position.set(ORTE.opa.x - 5, hoehe(ORTE.opa.x - 5, ORTE.opa.z + 4), ORTE.opa.z + 4);
+    if (kapitel >= 16) frostiGesund();
+    else { flaemmchen = null; k.frosti.rotation.set(Math.PI / 2, 0, 0); k.frosti.position.set(0, 0.7, 0); }
+  }
   if (aufgabe('pingu').status === 'abgegeben') {
     kueken = [0, 1, 2].map(() => { const mesh = bauePinguin(true); scene.add(mesh); return { mesh, daheim: true }; });
   }
@@ -1232,7 +1318,8 @@ function laden() {
     }
     held.leben = maxLeben();
     if (d.figur === 'flaemmchen') figur = 'flaemmchen';
-    if (d.v === 2) kapitel = Math.max(1, Math.min(7, Math.floor(+d.kapitel || 1)));
+    if (flammeGeschichte()) kapitel = Math.max(11, Math.min(16, Math.floor(+d.kapitel || 11)));
+    else if (d.v === 2) kapitel = Math.max(1, Math.min(7, Math.floor(+d.kapitel || 1)));
     else {   // alter Spielstand (vor den Kapiteln)
       aufgabe('opa1').status = 'abgegeben';
       kapitel = d.gerettet === true ? 4 : kristalle() >= 4 ? 3 : 2;
@@ -1246,13 +1333,24 @@ const schirm = document.getElementById('schirm');
 function zeigeSchirm() {
   const knopf = (t, id = 'weiterKnopf', klasse = '') => `<button id="${id}" class="${klasse}">${t}</button>`;
   let html = '';
-  const gespeichert = !!localStorage.getItem(SPEICHER);
+  const gespeichert = !!localStorage.getItem('frosti-welt-v1'), gespeichertF = !!localStorage.getItem(SPEICHER_F);
   if (zustand === 'titel') html = `
     <h1 style="color:#9fe7ff">❄ Frostis Abenteuer 🔥</h1>
-    <p style="font-size:24px">Die große Welt · 7 Kapitel</p>
-    <p>Rette deine Schwester Flämmchen!</p>
+    <p style="font-size:24px">Die große Welt · 2 Geschichten</p>
+    <p style="color:#9fe7ff"><b>❄ Frostis Geschichte</b> (7 Kapitel): Rette deine Schwester Flämmchen!</p>
     <div>${gespeichert ? knopf('Weiterspielen') + knopf('Neues Spiel', 'neuKnopf', 'zwei') : knopf('Start')}</div>
+    <p style="color:#ff8a3d;margin-top:18px"><b>🔥 Flämmchens Geschichte</b> (6 Kapitel): Rußflügel ist zurück – jetzt rettest DU Frosti!</p>
+    <div>${gespeichertF ? knopf('🔥 Weiterspielen', 'flammeKnopf') + knopf('Neues Spiel', 'neuKnopfF', 'zwei') : knopf('🔥 Als Flämmchen starten', 'flammeKnopf')}</div>
     <div><a href="levels.html">🎮 Level-Version</a><a href="2d.html">🕹️ 2D-Version</a></div>`;
+  else if (zustand === 'story' && flammeGeschichte()) html = `
+    <h1 style="color:#ff8a3d">🔥 Flämmchens Geschichte</h1>
+    <p>Seit Frosti Flämmchen vom Vulkan gerettet hat, ist es auf der Frost-Insel wieder friedlich. Doch eines Nachts wird es plötzlich warm … viel zu warm!</p>
+    <p>Am Morgen ist Opas blaues Feuer ganz klein, der Schnee tropft von den Dächern, und <b>Frosti</b> liegt krank im Bett. Ein Eis-Drache verträgt keine Hitze!</p>
+    <p>Aber <b>Flämmchen</b> ist ein Feuer-Drache. Hitze und Lava machen ihr gar nichts aus. Jetzt ist SIE dran! Lauf zu <b>Opa Frost</b>!</p><br>
+    ${istTouch
+      ? '<p>Links wischen: laufen · Rechts wischen: umschauen<br>⬆ springen (2× = Doppelsprung) · 🔥 Feuer-Atem · Karte antippen = groß</p>'
+      : '<p><b>Maus</b>: umschauen · <b>W A S D</b>: laufen · <b>Leertaste</b>: springen (2× = Doppelsprung)<br><b>Linksklick</b> oder <b>X</b>: Feuer-Atem · <b>M</b>: große Karte · <b>Tab</b>: Fähigkeiten</p>'}
+    ${knopf("Los geht's!")}`;
   else if (zustand === 'story') html = `
     <h1 style="color:#ff8a3d">Oh nein!</h1>
     <p>Es ist ein ruhiger Wintermorgen auf der Frost-Insel. Plötzlich bebt die Erde, und der Vulkan im Süden spuckt Rauch.</p>
@@ -1273,7 +1371,14 @@ function zeigeSchirm() {
         <button data-lernen="${f.id}" ${hat || flocken < f.preis ? 'disabled' : ''}>${hat ? '✔ Gelernt' : `Lernen: ${f.preis} ❄️`}</button></div>`;
     }).join('')}</div>
     ${knopf('Zurück zum Spiel (Tab)')}`;
-  else if (zustand === 'pause') html = `<h1>Pause</h1><p>📖 Kapitel ${kapitel}: ${KAPITEL[kapitel]}</p><p>${zielText()}</p>${knopf('Weiter')}`;
+  else if (zustand === 'pause') html = `<h1>Pause</h1><p>📖 Kapitel ${kapNr()}: ${KAPITEL[kapitel]}</p><p>${zielText()}</p>${knopf('Weiter')}`;
+  else if (zustand === 'gewonnen' && flammeGeschichte()) html = `
+    <h1 style="color:#ff8a3d">🔥 ENDE ❄</h1>
+    <p>Flämmchen hat Knut vor dem Schmelzen gerettet, die Feuer-Schleime und Rauch-Fledermäuse verjagt, mit dem Sonnen-Kompass Rußflügel gefunden und ihm das Frost-Herz abgenommen!</p>
+    <p>Opas blaues Feuer brennt wieder, die Insel wird wieder schön kalt, und Frosti ist gesund. Diesmal war <b>Flämmchen</b> die Heldin!</p>
+    <p>Du hast <b>${flocken}</b> Schneeflocken gesammelt.</p>
+    <p>Danke fürs Spielen! Frosti begleitet dich jetzt. Mit ${istTouch ? '🔄' : 'C'} kannst du die Figur wechseln.</p>
+    ${knopf('Weiter erkunden')}`;
   else if (zustand === 'gewonnen') html = `
     <h1 style="color:#ff8a3d">ENDE ❤</h1>
     <p>Frosti hat den Lava-Golem besiegt, sich einen Frost-Mantel verdient, den Vulkan bestiegen und den bösen Asche-Drachen Rußflügel vertrieben.</p>
@@ -1284,11 +1389,17 @@ function zeigeSchirm() {
   schirm.innerHTML = html;
   schirm.classList.toggle('versteckt', zustand === 'spiel');
   document.getElementById('fadenkreuz').classList.toggle('versteckt', zustand !== 'spiel');
-  document.getElementById('weiterKnopf')?.addEventListener('click', weiter);
+  document.getElementById('weiterKnopf')?.addEventListener('click', zustand === 'titel' ? () => geschichteWaehlen('frosti') : weiter);
   schirm.querySelectorAll('[data-lernen]').forEach(b => b.addEventListener('click', () => lerne(b.dataset.lernen)));
+  document.getElementById('flammeKnopf')?.addEventListener('click', () => geschichteWaehlen('flaemmchen'));
   document.getElementById('neuKnopf')?.addEventListener('click', () => {
-    if (!confirm('Wirklich ein neues Spiel anfangen? Dein alter Spielstand wird überschrieben.')) return;
-    localStorage.removeItem(SPEICHER);
+    if (!confirm('Wirklich Frostis Geschichte neu anfangen? Dein alter Spielstand wird überschrieben.')) return;
+    localStorage.removeItem('frosti-welt-v1');
+    location.reload();
+  });
+  document.getElementById('neuKnopfF')?.addEventListener('click', () => {
+    if (!confirm('Wirklich Flämmchens Geschichte neu anfangen? Dein alter Spielstand wird überschrieben.')) return;
+    localStorage.removeItem(SPEICHER_F);
     location.reload();
   });
   if (zustand !== 'spiel' && zustand !== 'pause' && gesperrt()) document.exitPointerLock();
@@ -1297,13 +1408,25 @@ function ladenUmschalten() {
   if (zustand === 'spiel' || zustand === 'pause') { zustand = 'laden'; tasten.schuss = false; zeigeSchirm(); }
   else if (zustand === 'laden') weiter();
 }
+// Neue Flämmchen-Geschichte: die Welt ist so, wie Frosti sie am Ende verlassen hat
+function flammeStart() {
+  kapitel = 11;
+  for (const a of AUFGABEN) if (!a.f) a.status = 'abgegeben';
+  hatStein = true;
+  weltAnpassen(); setzeFigur('flaemmchen');
+}
+function geschichteWaehlen(g) {
+  geschichte = g; SPEICHER = g === 'flaemmchen' ? SPEICHER_F : 'frosti-welt-v1';
+  if (g === 'flaemmchen') for (const a of AUFGABEN) if (!a.f) a.status = 'abgegeben';   // Frostis Abenteuer ist schon vorbei
+  weiter();
+}
 function weiter() {
   starteTon();
   if (zustand === 'titel') {
-    if (laden()) { weltAnpassen(); if (istFlamme()) { if (kannWechseln()) { figur = 'frosti'; figurWechseln(true); } else figur = 'frosti'; } zustand = 'spiel'; zeigeMeldung(`📖 Kapitel ${kapitel}: ${KAPITEL[kapitel]}`, 4); zeigeDialog('Neu!', `Die Gegner sind stärker geworden! Dafür kannst du jetzt mit Schneeflocken neue ${fett('Fähigkeiten')} lernen. Drück ${fett(istTouch ? '⭐' : 'Tab')}!`); }
-    else zustand = 'story';
+    if (laden()) { weltAnpassen(); setzeFigur(flammeGeschichte() ? (istFlamme() || !kannWechseln() ? 'flaemmchen' : 'frosti') : (istFlamme() && kannWechseln() ? 'flaemmchen' : 'frosti')); zustand = 'spiel'; zeigeMeldung(`📖 Kapitel ${kapNr()}: ${KAPITEL[kapitel]}`, 4); }
+    else { zustand = 'story'; if (flammeGeschichte()) flammeStart(); }
   }
-  else if (zustand === 'story') { zustand = 'spiel'; zeigeMeldung('📖 Kapitel 1: Opa Frost', 4); }
+  else if (zustand === 'story') { zustand = 'spiel'; zeigeMeldung(flammeGeschichte() ? '📖 Kapitel 1: Das gestohlene Frost-Herz' : '📖 Kapitel 1: Opa Frost', 4); }
   else if (zustand === 'pause' || zustand === 'gewonnen' || zustand === 'laden') zustand = 'spiel';
   if (zustand === 'spiel') maus();
   zeigeSchirm();
@@ -1314,12 +1437,16 @@ let meldungZeit = 0, dialogZeit = 0;
 function zeigeMeldung(text, dauer = 3) { meldungEl.textContent = text; meldungZeit = dauer; }
 function zeigeDialog(wer, text) { dialogEl.innerHTML = `<span class="wer">${wer}</span>${text}`; dialogZeit = 6 + text.length / 30; }
 function zeigeAufgaben() {
-  let html = `<span class="kapitel">📖 Kapitel ${kapitel}: ${KAPITEL[kapitel]}</span><br><span class="ziel">${zielText()}</span><br>`;
+  let html = `<span class="kapitel">📖 Kapitel ${kapNr()}: ${KAPITEL[kapitel]}</span><br><span class="ziel">${zielText()}</span><br>`;
   for (const a of AUFGABEN) {
-    if (!a.name || a.status === 'neu' || a.kapitel !== kapitel) continue;
+    if (!meine(a) || !a.name || a.status === 'neu' || a.kapitel !== kapitel) continue;
     if (a.status === 'aktiv') html += `• ${a.name} (${a.fort}/${a.ziel})<br>`;
     else if (a.status === 'fertig') html += `<span class="fertig">• ${a.name} ✔ – zurück zu ${NPCS[a.npc].name}!</span><br>`;
     else html += `<span class="erledigt">• ${a.name}</span><br>`;
+  }
+  if (kapitel === 12) {
+    const offen = AUFGABEN.filter(a => a.splitter && a.status === 'neu').length;
+    if (offen) html += `<span style="color:#ccc">${offen}× ! noch nicht gefunden</span><br>`;
   }
   if (kapitel === 2) {
     const offen = AUFGABEN.filter(a => a.kristall && a.status === 'neu').length;
@@ -1337,7 +1464,7 @@ let hudAlt = '', leisteAlt = '';
 function zeigeHud() {
   const imMenue = zustand === 'titel' || zustand === 'story';
   const herzen = imMenue ? '' : '❤️'.repeat(Math.max(0, held.leben)) + '🖤'.repeat(Math.max(0, maxLeben() - held.leben));
-  const zahlen = imMenue ? '' : `${istFlamme() ? '🔥 Flämmchen' : '❄ Frosti'}   ❄️ ${flocken}   💎 ${kristalle()}/4${hatMantel() ? '   🧥' : ''}${kannWechseln() && !istTouch ? '   (C = wechseln)' : ''}`;
+  const zahlen = imMenue ? '' : `${istFlamme() ? '🔥 Flämmchen' : '❄ Frosti'}   ❄️ ${flocken}   ${flammeGeschichte() ? '☀️ ' + splitter() + '/3' : '💎 ' + kristalle() + '/4'}${hatMantel() ? '   🧥' : ''}${kannWechseln() && !istTouch ? '   (C = wechseln)' : ''}`;
   if (herzen + zahlen !== hudAlt) {
     document.getElementById('herzen').textContent = herzen;
     document.getElementById('zahlen').textContent = zahlen;
@@ -1416,7 +1543,7 @@ function zeichneKarte() {
      ['Frostgipfel', -130, -200], ['Yeti-Lichtung', 75, -225], ['Vulkan-Burg', 0, 172], ['Lava-Fluss', -150, 134], ['Vulkan', 50, 270]]
       .forEach(([t, x, z]) => { const [px, py] = zuPx(x, z); kctx.strokeStyle = '#000'; kctx.lineWidth = 3; kctx.strokeText(t, px, py); kctx.fillText(t, px, py); });
   }
-  for (const s of sachen) if (['gold', 'feder', 'stein', 'brief'].includes(s.art)) punkt(s.mesh.position.x, s.mesh.position.z, s.art === 'stein' ? '#7dffb0' : '#ffd166', 4);
+  for (const s of sachen) if (['gold', 'feder', 'stein', 'brief', 'kuehl', 'frostherz'].includes(s.art)) punkt(s.mesh.position.x, s.mesh.position.z, s.art === 'stein' ? '#7dffb0' : s.art === 'kuehl' || s.art === 'frostherz' ? '#6fd6ff' : '#ffd166', s.art === 'frostherz' ? 7 : 4);
   for (const k of kueken) if (!k.folgt && !k.daheim) punkt(k.mesh.position.x, k.mesh.position.z, '#ffffff', 5);
   for (const g of gegner) if (g.aufgabe) punkt(g.x, g.z, '#b26bff', 4);
   if (aufgabe('fische').status === 'aktiv') for (const l of eisloecher) punkt(l.x, l.z, '#6fd6ff', 4);
@@ -1428,6 +1555,8 @@ function zeichneKarte() {
   if (kapitel === 3) punkt(ORTE.burg.x, ORTE.burg.z, '#ff5a1f', 8, '!');
   if (kapitel === 5) punkt(ORTE.krater.x, ORTE.krater.z, '#ff5a1f', 8, '!');
   if (flaemmchen && kapitel === 6) punkt(ORTE.opa.x, ORTE.opa.z, '#ffd166', 9, '!');
+  if (kapitel === 14 && !russ.tot) punkt(ORTE.krater.x, ORTE.krater.z, '#ff5a1f', 8, '!');
+  if (kapitel === 13 || kapitel === 15) punkt(ORTE.opa.x, ORTE.opa.z, '#ffd166', 9, '!');
   const [px, py] = zuPx(held.x, held.z);
   kctx.save(); kctx.translate(px, py); kctx.rotate(-blickY);
   kctx.fillStyle = '#6fd6ff'; kctx.strokeStyle = '#fff'; kctx.lineWidth = 3;
@@ -1481,12 +1610,12 @@ function bewegeHeld(dt) {
     if (d < min && d > 0.0001) { h.x = s.x + dx / d * min; h.z = s.z + dz / d * min; }
   }
   // Grenzen: Ohne Frost-Mantel ist es hinter der Burg viel zu heiß
-  if (h.z > 226 && hatMantel() && Math.abs(h.x) < 40) {
+  if (h.z > 226 && (hatMantel() || istFlamme()) && Math.abs(h.x) < 40) {
     h.x = Math.max(-34, Math.min(34, h.x)); h.z = Math.min(h.z, 292);
   } else {
     const r = Math.max(Math.abs(h.x), Math.abs(h.z));
     if (r > RAND) { h.x *= RAND / r; h.z *= RAND / r; }
-    if (h.z > 226 && !hatMantel()) {
+    if (h.z > 226 && !hatMantel() && !istFlamme()) {
       h.z = 226;
       if (zeit > hitzeGesagt) { zeigeMeldung('🔥 Viel zu heiß! Hier kommst du nicht weiter.'); hitzeGesagt = zeit + 4; }
     }
@@ -1532,7 +1661,7 @@ function inLavaGefallen() {
 }
 function erschoepft() {
   // Kein Game Over: Frosti wacht wieder auf (bei Kapitel 3 und 5 in der Nähe vom Kampf)
-  const [x, z, text] = kapitel === 3 ? [0, 168, 'vor der Vulkan-Burg'] : kapitel === 5 ? [0, 212, 'in der Burg'] : [0, 8, 'im Dorf'];
+  const [x, z, text] = kapitel === 3 ? [0, 168, 'vor der Vulkan-Burg'] : kapitel === 5 || kapitel === 14 ? [0, 212, 'in der Burg'] : [0, 8, 'im Dorf'];
   Object.assign(held, { x, y: hoehe(x, z), z, vx: 0, vy: 0, vz: 0, leben: maxLeben(), schutz: 2 });
   held.sicher.set(x, held.y, z);
   blickY = z > 100 ? Math.PI : 0;
@@ -1736,6 +1865,12 @@ function update(dt) {
       s.weg = true; scene.remove(s.mesh);
       const p = s.mesh.position;
       if (s.art === 'flocke') { flocken++; piep(1400, 0.08, 'sine', 0.07, 2000); poff(p.x, p.y, p.z, '#ffffff', 10, 3); }
+      else if (s.art === 'kuehl') { flocken += 3; fortschritt('f_knut'); piep(1600, 0.15, 'sine', 0.08, 2400); poff(p.x, p.y, p.z, '#6fd6ff', 14, 4); }
+      else if (s.art === 'frostherz') {
+        setzeKapitel(15); zeigeMeldung('💙 Das Frost-Herz! Schnell zurück zu Opa Frost!', 5);
+        zeigeDialog('Flämmchen', 'Ich hab es! Es ist ganz kalt und kribbelt in den Pfoten. Schnell nach Hause zu Frosti!');
+        poff(p.x, p.y, p.z, '#6fd6ff', 50, 6); [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => piep(f, 0.2, 'triangle', 0.1), i * 120));
+      }
       else if (s.art === 'gold') { flocken += 3; fortschritt('knut'); piep(1600, 0.15, 'sine', 0.08, 2400); poff(p.x, p.y, p.z, '#ffd166', 14, 4); }
       else if (s.art === 'feder') { fortschritt('olga'); poff(p.x, p.y, p.z, '#ffd166', 20, 4); }
       else if (s.art === 'stein') {
@@ -1795,6 +1930,7 @@ function update(dt) {
 
   // ----- Kapitel 2 → 3: alle Kristalle -----
   if (kapitel === 2 && kristalle() >= 4) setzeKapitel(3);
+  if (kapitel === 12 && splitter() >= 3) { setzeKapitel(13); zeigeDialog('Flämmchen', 'Alle 3 Sonnen-Splitter! Schnell zu Opa Frost!'); }
 
   // ----- Burgtore -----
   const zumTor = Math.hypot(h.x - ORTE.burg.x, h.z - (ORTE.burg.z - HS));
@@ -1831,9 +1967,19 @@ function update(dt) {
   }
   // ----- Käfig auf dem Vulkan: die echte Flämmchen -----
   const kk = kaefigKrater;
-  if (russ.tot) kk.auf = Math.min(1, kk.auf + dt * 0.5);
+  if (russ.tot && !flammeGeschichte()) kk.auf = Math.min(1, kk.auf + dt * 0.5);
+  // Flämmchens Geschichte: Frosti liegt krank im Dorf
+  if (flammeGeschichte() && !flaemmchen) {
+    const fm = kk.mesh.position, dF = Math.hypot(h.x - fm.x, h.z - fm.z);
+    kk.frosti.position.y = 0.7 + Math.sin(zeit * 1.5) * 0.05;   // atmet schwer
+    if (dF < 4 && !kk.gesagt) {
+      kk.gesagt = true;
+      zeigeDialog('Frosti', kapitel >= 15 ? 'Flämmchen … ist das … das Frost-Herz? Bring es schnell zu Opa …'
+        : '*hust* … Flämmchen … mir ist so warm … alles dreht sich … Hol das Frost-Herz zurück, bitte …');
+    } else if (dF > 8) kk.gesagt = false;
+  }
   kk.gitter.position.y = kk.auf * 6; kk.gitter.visible = kk.auf < 1;
-  kk.hilfe.visible = !russ.tot;
+  kk.hilfe.visible = !russ.tot && !flammeGeschichte();
   if (kapitel === 5 && kk.auf >= 1 && Math.hypot(h.x - kk.mesh.position.x, h.z - kk.mesh.position.z) < 3) {
     flaemmchen = kk;
     setzeKapitel(6);
@@ -1965,7 +2111,7 @@ let meteorUhr = 0;
 const ringMat = new THREE.MeshBasicMaterial({ color: '#ff3b30', transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false });
 function updateMeteore(dt) {
   const h = held;
-  if (kapitel !== 5 || h.z < 228 || Math.hypot(h.x - ORTE.krater.x, h.z - ORTE.krater.z) < 20) return;
+  if ((kapitel !== 5 && kapitel !== 14) || h.z < 228 || Math.hypot(h.x - ORTE.krater.x, h.z - ORTE.krater.z) < 20) return;
   meteorUhr -= dt;
   if (meteorUhr > 0) return;
   meteorUhr = 0.7 + Math.random() * 0.6;
@@ -2008,6 +2154,10 @@ function bossBesiegt(b) {
     piep(120 - i * 15, 0.3, 'sawtooth', 0.12, 40);
   }, i * 180);
   if (b === burgGolem) { b.mesh.visible = false; zeigeMeldung('Geschafft! Der Käfig geht auf!'); }
+  else if (flammeGeschichte()) {
+    b.faellt = 0.001; zeigeMeldung('Rußflügel stürzt ab … und lässt das Frost-Herz fallen!', 4);
+    neueSache('frostherz', ORTE.krater.x + 9, KRATER + 1.5, ORTE.krater.z);
+  }
   else { b.faellt = 0.001; zeigeMeldung('Rußflügel stürzt ab! Schnell, zum Käfig!', 4); }
   zeigeAufgaben();
 }
@@ -2064,6 +2214,11 @@ function updateRuss(dt, mitte) {
   if (!b.wach) {
     m.position.set(mitteK.x + Math.cos(zeit * 0.3) * 6, KRATER + 14 + Math.sin(zeit) * 1, mitteK.z + Math.sin(zeit * 0.3) * 6);
     m.rotation.y = -zeit * 0.3 - Math.PI / 2;
+    if (kapitel === 14 && dK < 26 && h.y > KRATER - 4) {
+      b.wach = true;
+      zeigeDialog('Rußflügel', 'WAS?! Die kleine Feuer-Drachin? Du traust dich hierher zurück? Das Frost-Herz gehört MIR! Ohne Eis wird die Insel endlich schön heiß … für immer! HAHAHA!');
+      piep(70, 1.2, 'sawtooth', 0.12, 40);
+    }
     if (kapitel === 5 && dK < 26 && h.y > KRATER - 4) {
       b.wach = true;
       zeigeDialog('Rußflügel', 'WAS?! Ein kleiner Eis-Drache auf MEINEM Vulkan? Wie bist du durch die Hitze gekommen? Egal … Flämmchen bleibt hier! Ich mache dich zu Pfützenwasser!');
