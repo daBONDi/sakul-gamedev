@@ -63,6 +63,7 @@
     <div class="knopf" data-k="sprint" id="kSprint" style="right: 200px; bottom: 40px;">💨</div>
     <div class="knopf" data-k="welle" id="kWelle" style="right: 110px; bottom: 130px;">🌀</div>
     <div class="knopf" data-k="schild" id="kSchild" style="right: 20px; bottom: 190px;">🛡</div>
+    <div class="knopf" data-k="wechsel" id="kWechsel" style="left: 20px; top: 80px; width: 60px; height: 60px; font-size: 26px; display: none;">🔄</div>
     <div class="knopf" data-k="laden" id="kLaden" style="left: 50%; top: 10px; width: 56px; height: 56px; font-size: 24px; transform: translateX(-50%);">⭐</div>
   </div>
   <canvas id="karte" width="400" height="400"></canvas>
@@ -405,6 +406,7 @@ function oeffneTor(t, sofort) { if (t.offen === 0) t.offen = sofort ? 1 : 0.001;
 function torFertig(t) { t.mesh.position.y = 1; t.max.y = -50; t.min.y = -60; t.schrift.visible = false; }
 
 // ===================== Modelle =====================
+const FROSTI = { koerper: '#8fd8ff', bauch: '#e8fbff', horn: '#ffffff', fluegel: '#bdeeff' };
 const FLAEMMCHEN = { koerper: '#ff8a3d', bauch: '#ffe0a8', horn: '#ffd23f', fluegel: '#ffb36b' };
 const OPA = { koerper: '#b8e4f5', bauch: '#ffffff', horn: '#e0e0e0', fluegel: '#d8eef7' };
 const RUSS = { koerper: '#3a3540', bauch: '#5a5060', horn: '#ff5a1f', fluegel: '#24202a', auge: '#ff3b30' };
@@ -442,6 +444,12 @@ function baueOpa() {
   teil(g, zylGeo, lambert('#6b4a2c'), 0.7, 0.75, 0.55, 0.04, 1.5, 0.04);     // Wanderstock
   teil(g, kugelGeo, leucht('#9fe7ff'), 0.7, 1.55, 0.55, 0.1);
   g.scale.setScalar(1.6);
+  return g;
+}
+function baueFeuerball(stark) {
+  const g = new THREE.Group();
+  teil(g, kugelGeo, leucht('#ff5a1f'), 0, 0, 0, stark ? 0.3 : 0.22);
+  teil(g, kugelGeo, leucht('#ffd23f'), 0, 0, 0, stark ? 0.18 : 0.13);
   return g;
 }
 function baueFlocke(farbe = '#ffffff') {
@@ -576,6 +584,7 @@ function baueKaefig(x, z) {
   k.drache.scale.setScalar(1.3);
   k.drache.rotation.y = Math.PI / 2;
   k.mesh.add(k.drache);
+  k.frosti = baueDrache(FROSTI, false); k.frosti.scale.setScalar(1.3); k.frosti.visible = false; k.mesh.add(k.frosti);
   const stab = new THREE.CylinderGeometry(0.07, 0.07, 3.4, 6);
   for (let i = 0; i < 14; i++) {
     const w = i / 14 * Math.PI * 2;
@@ -607,6 +616,32 @@ const pfoteL = pfote.clone();
 pfote.position.set(0.32, -0.3, -0.55);
 pfoteL.position.set(-0.32, -0.3, -0.55);
 kamera.add(pfote, pfoteL);
+// ===== Welche Figur spielst du? Frosti oder Flämmchen (ab Kapitel 6) =====
+let figur = 'frosti';
+const istFlamme = () => figur === 'flaemmchen';
+const kannWechseln = () => kapitel >= 6 && !!flaemmchen;
+function pfotenFarbe() {
+  for (const p of [pfote, pfoteL]) p.children.forEach((c, i) => {
+    if (c.material && c.geometry === kugelGeo) c.material = lambert(istFlamme() ? '#ff8a3d' : '#8fd8ff');
+    else if (c.material && c.geometry === kegelGeo) c.material = lambert(istFlamme() ? '#ffd23f' : '#ffffff');
+  });
+}
+function figurWechseln(still) {
+  if (!kannWechseln()) { if (!still) zeigeMeldung('🔒 Erst musst du Flämmchen retten!', 2.5); return; }
+  figur = istFlamme() ? 'frosti' : 'flaemmchen';
+  // die andere Figur läuft jetzt hinter dir her
+  const k = kaefigKrater; k.drache.visible = !istFlamme(); k.frosti.visible = istFlamme();
+  pfotenFarbe(); speichern();
+  document.querySelectorAll('[data-k="schuss"]').forEach(b => b.textContent = istFlamme() ? '🔥' : '❄');
+  document.getElementById('schildRand').style.boxShadow = istFlamme() ? 'inset 0 0 80px 30px #ff8a3daa' : 'inset 0 0 80px 30px #6fd6ffaa';
+  if (!still) {
+    poff(held.x, held.y + 1, held.z, istFlamme() ? '#ff8a3d' : '#9fe7ff', 40, 5);
+    piep(istFlamme() ? 400 : 900, 0.25, 'triangle', 0.08, istFlamme() ? 900 : 400);
+    zeigeDialog(istFlamme() ? 'Flämmchen' : 'Frosti', istFlamme()
+      ? 'Juhu, jetzt bin ICH dran! Ich spucke <b style="color:#ff8a3d">Feuerbälle</b> und Lava kitzelt mich nur! 🔥'
+      : 'Und wieder Frosti! Eis-Atem bereit! ❄');
+  }
+}
 // Der Frost-Mantel: ein blauer Ärmel an den Pfoten
 const aermel = [];
 for (const p of [pfote, pfoteL]) {
@@ -1112,6 +1147,7 @@ const TASTEN = {
 };
 addEventListener('keydown', e => {
   if (e.code === 'KeyM' && !e.repeat) kartenGross = !kartenGross;
+  if (e.code === 'KeyC' && !e.repeat && zustand === 'spiel') figurWechseln();
   if (e.code === 'Tab') { e.preventDefault(); if (!e.repeat) ladenUmschalten(); return; }
   const k = TASTEN[e.code];
   if (k) { tasten[k] = true; e.preventDefault(); }
@@ -1168,7 +1204,7 @@ if (istTouch) {
   ['pointerup', 'pointercancel'].forEach(ev => tz.addEventListener(ev, los));
   document.querySelectorAll('#touch .knopf').forEach(b => {
     const k = b.dataset.k;
-    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (k === 'laden') { ladenUmschalten(); return; } tasten[k] = true; });
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (k === 'laden') { ladenUmschalten(); return; } if (k === 'wechsel') { figurWechseln(); return; } tasten[k] = true; });
     ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, () => tasten[k] = false));
   });
 }
@@ -1176,7 +1212,7 @@ if (istTouch) {
 // ===================== Speichern =====================
 function speichern() {
   localStorage.setItem(SPEICHER, JSON.stringify({
-    v: 2, kapitel, flocken, stein: hatStein, kann,
+    v: 2, kapitel, flocken, stein: hatStein, kann, figur,
     fertig: AUFGABEN.filter(a => a.status === 'abgegeben').map(a => a.id),
   }));
 }
@@ -1195,6 +1231,7 @@ function laden() {
       }
     }
     held.leben = maxLeben();
+    if (d.figur === 'flaemmchen') figur = 'flaemmchen';
     if (d.v === 2) kapitel = Math.max(1, Math.min(7, Math.floor(+d.kapitel || 1)));
     else {   // alter Spielstand (vor den Kapiteln)
       aufgabe('opa1').status = 'abgegeben';
@@ -1263,7 +1300,7 @@ function ladenUmschalten() {
 function weiter() {
   starteTon();
   if (zustand === 'titel') {
-    if (laden()) { weltAnpassen(); zustand = 'spiel'; zeigeMeldung(`📖 Kapitel ${kapitel}: ${KAPITEL[kapitel]}`, 4); zeigeDialog('Neu!', `Die Gegner sind stärker geworden! Dafür kannst du jetzt mit Schneeflocken neue ${fett('Fähigkeiten')} lernen. Drück ${fett(istTouch ? '⭐' : 'Tab')}!`); }
+    if (laden()) { weltAnpassen(); if (istFlamme()) { if (kannWechseln()) { figur = 'frosti'; figurWechseln(true); } else figur = 'frosti'; } zustand = 'spiel'; zeigeMeldung(`📖 Kapitel ${kapitel}: ${KAPITEL[kapitel]}`, 4); zeigeDialog('Neu!', `Die Gegner sind stärker geworden! Dafür kannst du jetzt mit Schneeflocken neue ${fett('Fähigkeiten')} lernen. Drück ${fett(istTouch ? '⭐' : 'Tab')}!`); }
     else zustand = 'story';
   }
   else if (zustand === 'story') { zustand = 'spiel'; zeigeMeldung('📖 Kapitel 1: Opa Frost', 4); }
@@ -1300,7 +1337,7 @@ let hudAlt = '', leisteAlt = '';
 function zeigeHud() {
   const imMenue = zustand === 'titel' || zustand === 'story';
   const herzen = imMenue ? '' : '❤️'.repeat(Math.max(0, held.leben)) + '🖤'.repeat(Math.max(0, maxLeben() - held.leben));
-  const zahlen = imMenue ? '' : `❄️ ${flocken}   💎 ${kristalle()}/4${hatMantel() ? '   🧥' : ''}`;
+  const zahlen = imMenue ? '' : `${istFlamme() ? '🔥 Flämmchen' : '❄ Frosti'}   ❄️ ${flocken}   💎 ${kristalle()}/4${hatMantel() ? '   🧥' : ''}${kannWechseln() && !istTouch ? '   (C = wechseln)' : ''}`;
   if (herzen + zahlen !== hudAlt) {
     document.getElementById('herzen').textContent = herzen;
     document.getElementById('zahlen').textContent = zahlen;
@@ -1317,6 +1354,7 @@ function zeigeHud() {
   }
   leiste += `<div class="f"><b>⭐</b>${istTouch ? 'Fähigkeiten' : 'Tab'}</div>`;
   if (leiste !== leisteAlt) { document.getElementById('faehigkeiten').innerHTML = leiste; leisteAlt = leiste; }
+  if (istTouch) document.getElementById('kWechsel').style.display = kannWechseln() ? 'flex' : 'none';
   if (istTouch) for (const [id, el] of [['sprint', 'kSprint'], ['welle', 'kWelle'], ['schild', 'kSchild']]) document.getElementById(el).style.display = kann[id] ? 'flex' : 'none';
   meldungEl.style.opacity = meldungZeit > 0 && zustand === 'spiel' ? 1 : 0;
   dialogEl.style.opacity = dialogZeit > 0 && zustand === 'spiel' ? 1 : 0;
@@ -1501,7 +1539,7 @@ function erschoepft() {
   if (!burgGolem.tot) golemZuruecksetzen();
   if (!russ.tot) russZuruecksetzen();
   feuerWeg();
-  zeigeMeldung('Frosti ist erschöpft … und wacht ' + text + ' wieder auf', 4);
+  zeigeMeldung((istFlamme() ? 'Flämmchen' : 'Frosti') + ' ist erschöpft … und wacht ' + text + ' wieder auf', 4);
   piep(300, 0.6, 'triangle', 0.12, 60);
 }
 
@@ -1541,13 +1579,13 @@ function update(dt) {
     h.schutz = Math.max(h.schutz, 0.35);
     piep(900, 0.15, 'sawtooth', 0.05, 300);
   }
-  if (zeit < sprintBis) poff(h.x, h.y + 0.8, h.z, '#e6fbff', 3, 1, 0);
+  if (zeit < sprintBis) poff(h.x, h.y + 0.8, h.z, istFlamme() ? '#ffb02e' : '#e6fbff', 3, 1, 0);
   // Frost-Welle
   if (kann.welle && tasten.welle && zeit >= bereit.welle) { bereit.welle = zeit + ABKLINGEN.welle; frostWelle(); }
   // Eis-Schild
   if (kann.schild && tasten.schild && zeit >= bereit.schild) {
     bereit.schild = zeit + ABKLINGEN.schild; schildBis = zeit + 4;
-    piep(600, 0.4, 'sine', 0.08, 1200); zeigeMeldung('🛡️ Eis-Schild!', 1.5);
+    piep(600, 0.4, 'sine', 0.08, 1200); zeigeMeldung(istFlamme() ? '🛡️ Feuer-Schild!' : '🛡️ Eis-Schild!', 1.5);
   }
 
   if (tasten.sprung && !h.sprungGedrueckt) {
@@ -1568,7 +1606,7 @@ function update(dt) {
   h.schutz -= dt;
   if (h.amBoden && Math.hypot(h.vx, h.vz) > 1) h.lauf += dt;
   if (h.amBoden && Math.abs(h.z - LAVA_Z) > 10 && Math.hypot(h.x - ORTE.krater.x, h.z - ORTE.krater.z) > 8) h.sicher.set(h.x, h.y, h.z);
-  if (inLava(h.x, h.z, h.y)) inLavaGefallen();
+  if (inLava(h.x, h.z, h.y)) { if (istFlamme()) { if (Math.random() < 0.3) poff(h.x, h.y + 0.2, h.z, '#ffb02e', 1, 1); } else inLavaGefallen(); }
 
   const auge = new THREE.Vector3(h.x, h.y + GROESSE - 0.15, h.z);
   const mitte = new THREE.Vector3(h.x, h.y + GROESSE / 2, h.z);
@@ -1581,22 +1619,22 @@ function update(dt) {
     const richtung = new THREE.Vector3(0, 0, -1).applyEuler(kamera.rotation);
     for (const dreh of kann.dreifach ? [-0.09, 0, 0.09] : [0]) {
       const r = richtung.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), dreh);
-      const mesh = baueFlocke(kann.stark ? '#6fd6ff' : '#bdf3ff'); mesh.scale.setScalar(kann.stark ? 0.65 : 0.45);
+      const mesh = istFlamme() ? baueFeuerball(kann.stark) : baueFlocke(kann.stark ? '#6fd6ff' : '#bdf3ff'); if (!istFlamme()) mesh.scale.setScalar(kann.stark ? 0.65 : 0.45);
       mesh.position.copy(auge).addScaledVector(r, 0.8).add(new THREE.Vector3(0, -0.25, 0));
       scene.add(mesh);
-      schuesse.push({ mesh, v: r.multiplyScalar(34), leben: 1.1, schaden: kann.stark ? 2 : 1 });
+      schuesse.push({ mesh, v: r.multiplyScalar(istFlamme() ? 30 : 34), leben: istFlamme() ? 1.2 : 1.1, schaden: kann.stark ? 2 : 1, feuer: istFlamme() });
     }
     pfote.position.z = -0.75;
-    piep(1200, 0.08, 'triangle', 0.05, 600);
+    if (istFlamme()) piep(300, 0.1, 'sawtooth', 0.05, 150); else piep(1200, 0.08, 'triangle', 0.05, 600);
   }
   for (const s of schuesse) {
     s.mesh.position.addScaledVector(s.v, dt);
     s.mesh.rotation.z += dt * 15;
     s.leben -= dt;
     const p = s.mesh.position;
-    if (Math.random() < 0.4) poff(p.x, p.y, p.z, '#e6fbff', 1, 0.5);
+    if (Math.random() < (s.feuer ? 0.8 : 0.4)) poff(p.x, p.y, p.z, s.feuer ? (Math.random() < 0.5 ? '#ffb02e' : '#ff5a1f') : '#e6fbff', 1, 0.5);
     if (p.y < hoehe(p.x, p.z) || kisten.some(k => kisteDrin(k, p.x, p.z, 0) && p.y > k.min.y && p.y < k.max.y)) {
-      s.leben = 0; poff(p.x, p.y, p.z, '#bdf3ff', 6, 3);
+      s.leben = 0; poff(p.x, p.y, p.z, s.feuer ? '#ff8a3d' : '#bdf3ff', 6, 3);
     }
     for (const g of gegner) {
       if (g.tot || s.leben <= 0) continue;
@@ -1799,7 +1837,7 @@ function update(dt) {
   if (kapitel === 5 && kk.auf >= 1 && Math.hypot(h.x - kk.mesh.position.x, h.z - kk.mesh.position.z) < 3) {
     flaemmchen = kk;
     setzeKapitel(6);
-    zeigeDialog('Flämmchen', 'FROSTI!!! Du hast mich gefunden! Ich wusste, dass du kommst! Bitte lass uns ganz schnell nach Hause zu Opa Frost gehen!');
+    zeigeDialog('Flämmchen', 'FROSTI!!! Du hast mich gefunden! Ich wusste, dass du kommst! Bitte lass uns ganz schnell nach Hause zu Opa Frost gehen! <br><b style="color:#ffd166">Neu: Du kannst jetzt auch Flämmchen spielen! ' + (istTouch ? 'Tipp auf 🔄' : 'Drück C') + '.</b>');
     poff(h.x, h.y + 1.5, h.z, '#ff8a3d', 50, 6);
     [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => piep(f, 0.22, 'triangle', 0.1), i * 140));
   }
@@ -1809,7 +1847,7 @@ function update(dt) {
     if (d > 40) m.position.set(h.x - dx / d * 2.5, 0, h.z - dz / d * 2.5);
     else if (d > 2.5) { const v = Math.min(d - 2.5, TEMPO * 1.1 * dt); m.position.x += dx / d * v; m.position.z += dz / d * v; }
     m.position.y = bodenUnter(m.position.x, m.position.z, h.y + 1) + Math.abs(Math.sin(zeit * 7)) * 0.4;
-    flaemmchen.drache.rotation.y = Math.atan2(-dz, dx);
+    flaemmchen.drache.rotation.y = flaemmchen.frosti.rotation.y = Math.atan2(-dz, dx);
   } else kk.drache.position.y = Math.abs(Math.sin(zeit * 6)) * 0.6;
 }
 
@@ -1832,7 +1870,7 @@ function triffGegner(g, schaden) {
   if (g.tot) return;
   g.hp -= schaden; g.treffer = 0.12;
   const p = gegnerMitte(g);
-  poff(p.x, p.y, p.z, '#bdf3ff', 6, 3);
+  poff(p.x, p.y, p.z, istFlamme() ? '#ff8a3d' : '#bdf3ff', 6, 3);
   if (g.art === 'schleim') {     // kleiner Rückstoß
     const dx = g.x - held.x, dz = g.z - held.z, d = Math.hypot(dx, dz) || 1;
     g.x += dx / d * (g.riese ? 0.5 : 1.2); g.z += dz / d * (g.riese ? 0.5 : 1.2);
@@ -1860,8 +1898,8 @@ function ringWelle(x, y, z, farbe, gross) {
 }
 function frostWelle() {
   const h = held, mitte = new THREE.Vector3(h.x, h.y + 0.8, h.z);
-  ringWelle(h.x, h.y, h.z, '#9fe7ff', 10);
-  poff(h.x, h.y + 0.5, h.z, '#e6fbff', 60, 10, 2);
+  ringWelle(h.x, h.y, h.z, istFlamme() ? '#ff8a3d' : '#9fe7ff', 10);
+  poff(h.x, h.y + 0.5, h.z, istFlamme() ? '#ffb02e' : '#e6fbff', 60, 10, 2);
   piep(200, 0.6, 'sine', 0.1, 1200);
   for (const g of gegner) if (!g.tot && gegnerMitte(g).distanceTo(mitte) < 10) { g.eis = 3; triffGegner(g, 2); }
   for (const b of [burgGolem, russ]) if (b.wach && !b.tot && b.mesh.position.distanceTo(mitte) < 13) {
