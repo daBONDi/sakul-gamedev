@@ -121,6 +121,18 @@
     .karte{width:112px}
   }
   #vollbild{position:fixed;top:8px;right:8px;z-index:5;background:rgba(0,0,0,.45);color:#fff;border:2px solid #fff6;border-radius:10px;padding:.3rem .7rem;font-size:1rem;cursor:pointer;display:none}
+  .ladenTitel{color:#ffd23f;font-weight:bold;font-size:1.1rem;margin:.6rem 0 .1rem;text-align:center}
+  .ladenTitel small{color:#cfc6ff;font-weight:normal;font-size:.8rem}
+  .angebot{position:relative;background:#2b2160;border:4px solid #4b3c9a;border-radius:16px;padding:.5rem;width:140px;text-align:center;cursor:pointer;transition:transform .1s;box-sizing:border-box}
+  .angebot:hover{transform:scale(1.05)}
+  .angebot .gross{font-size:2.6rem;line-height:1.2}
+  .angebot b{display:block;font-size:1rem}
+  .angebot small{display:block;font-size:.72rem;color:#cfc6ff;min-height:2.4em}
+  .angebot.tag{border-color:#7dff8a;background:#1f4a3a}
+  .angebot.geschenk{border-color:#ffd23f;background:#5a4a1a;animation:puls 1s ease-in-out infinite}
+  .angebot.vorbei{opacity:.4;cursor:default;animation:none}
+  .angebot .rabatt{position:absolute;top:-10px;right:-8px;background:#ff4f6a;color:#fff;font-weight:bold;font-size:.8rem;border-radius:10px;padding:.1rem .45rem;transform:rotate(8deg)}
+  .angebot canvas{display:block;margin:auto}
   #toast{position:fixed;left:50%;top:18px;transform:translateX(-50%);background:#000c;color:#fff;padding:.6rem 1.2rem;border-radius:12px;font-size:1.1rem;z-index:9;display:none;text-align:center}
 </style>
 </head>
@@ -152,6 +164,7 @@
     <button class="los klein" id="btnAufgaben">📋 Aufgaben</button>
     <button class="los klein" id="btnPass">🎟️ Pass</button>
     <button class="los klein" id="btnDrops">🌟 Glücks-Sterne</button>
+    <button class="los klein" id="btnLaden">🛒 Laden</button>
   </div>
   <div class="reihe">
     <button class="los klein" id="btnHelden">🦸 Kämpfer</button>
@@ -170,6 +183,18 @@
   <div class="geld"><span>💠 <span id="credits2">0</span></span><span>🪙 <span id="muenzen2">0</span></span><span>🔋 <span id="pp2">0</span></span><span>💚 <span id="smaragde2">0</span></span></div>
   <div class="reihe" id="helden"></div>
   <button class="los" id="heldenFertig">✔ Fertig</button>
+</div>
+
+<!-- ===== LADEN (mit Smaragden einkaufen) ===== -->
+<div id="ladenSchirm" class="schirm" style="display:none">
+  <h2>🛒 Laden</h2>
+  <div class="geld"><span title="Smaragde">💚 <span id="smaragde7">0</span></span><span>🪙 <span id="muenzen7">0</span></span><span>💠 <span id="credits7">0</span></span><span>🔋 <span id="pp7">0</span></span></div>
+  <div class="ladenTitel">⏰ Angebote des Tages <small id="ladenUhr"></small></div>
+  <div class="reihe" id="ladenTag"></div>
+  <div class="ladenTitel">💚 Immer im Laden</div>
+  <div class="reihe" id="ladenImmer"></div>
+  <p class="hilfe">💚 Smaragde bekommst du für Aufgaben, im Pass, aus Glücks-Sternen und jeden Tag im Gratis-Geschenk.</p>
+  <button class="los klein" id="ladenZurueck">⬅ Zurück</button>
 </div>
 
 <!-- ===== SKINS ===== -->
@@ -271,6 +296,7 @@
     🏅 <b>Ränge</b>: jeder Kämpfer sammelt eigene Pokale. Mehr Pokale = höherer Rang (bis Rang 25 = Meister). Jeder neue Rang gibt eine Belohnung!<br>
     ⚡ <b>Booster</b>: machen Gadget, Super und Hyperladung noch stärker (3 pro Kämpfer). Alle 3 = goldenes Leuchten ✨<br><br>
     📱 <b>Handy/Tablet</b> (am besten quer halten!): linker Stick = laufen · rechts ziehen + loslassen = schießen (nur tippen = automatisch zielen) · gelben SUPER-Knopf ziehen = Super zielen (nur tippen = automatisch) · 🧰 grüner Knopf = Gadget · 🔥 = Hyperladung · Fiete: rechts ziehen und halten = Angel aufladen<br><br>
+    🛒 <b>Laden</b>: Kauf dir mit 💚 Smaragden Glücks-Sterne, Münzen, Kämpfer und mehr. Jeden Tag gibt es neue Angebote und ein Gratis-Geschenk!<br><br>
     🌿 Im Busch bist du unsichtbar!<br>
     ⭐ Treffer laden deinen Super auf.<br>
     ❤️ Wer 3 Sekunden nicht kämpft, heilt sich.<br>
@@ -2829,7 +2855,7 @@ requestAnimationFrame(loop);
 //  MENÜ
 // =====================================================================
 const MODI = { gem: '💎 Kristall-Jagd', sd: '☠️ Letzter Überlebender', ball: '⚽ Krawall-Ball', kopf: '⭐ Kopfgeld', tresor: '🔐 Tresor-Knacker' };
-const SCHIRME = ['start', 'heldenSchirm', 'modusSchirm', 'hilfeSchirm', 'wegSchirm', 'aufgabenSchirm', 'passSchirm', 'dropSchirm', 'skinSchirm', 'boosterSchirm'];
+const SCHIRME = ['start', 'heldenSchirm', 'modusSchirm', 'hilfeSchirm', 'wegSchirm', 'aufgabenSchirm', 'passSchirm', 'dropSchirm', 'skinSchirm', 'boosterSchirm', 'ladenSchirm'];
 function skinKaufen(id, sk) {
   const s = SKINS[sk];
   if (SAVE[s.geld] < s.preis) { toast('Dir fehlen noch ' + (s.preis - SAVE[s.geld]) + ' ' + GELD[s.geld] + ' für ' + s.name + '.'); snd(200, 0.2, 'triangle', 0.06); return; }
@@ -2858,6 +2884,100 @@ function baueSkins() {
     };
     liste.appendChild(d);
   }
+}
+// =====================================================================
+//  LADEN 🛒 – mit 💚 Smaragden einkaufen (jeden Tag neue Angebote)
+// =====================================================================
+function heuteText() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+function tagesZufall() {   // gleicher Tag = gleiche Zufallszahlen (damit die Angebote den ganzen Tag gleich bleiben)
+  let h = 7; for (const ch of heuteText()) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return () => { h = (h * 1103515245 + 12345) >>> 0; return (h >>> 8) / 16777216; };
+}
+function ladenStand() {
+  if (!SAVE.laden || SAVE.laden.tag !== heuteText()) {
+    const zr = tagesZufall();
+    // Tages-Kämpfer und Tages-Skin werden morgens ausgewürfelt und gemerkt
+    const helden = HELD_IDS.filter(id => !SAVE.helden.includes(id) && !HEROES[id].nurPass);
+    const skins = []; for (const id of SAVE.helden) for (const sk of SKIN_IDS) if (!hatSkin(id, sk)) skins.push([id, sk]);
+    SAVE.laden = { tag: heuteText(), gekauft: [],
+      held: helden.length ? helden[Math.floor(zr() * helden.length)] : null,
+      skin: skins.length ? skins[Math.floor(zr() * skins.length)] : null,
+      geschenk: [['muenzen', 150], ['drops', 1], ['pp', 80], ['credits', 60]][Math.floor(zr() * 4)] };
+    speichern();
+  }
+  return SAVE.laden;
+}
+const LADEN_IMMER = [
+  { key: 'stern1', icon: '🌟', name: '1 Glücks-Stern', desc: 'Tippen und überraschen lassen!', preis: 3, gib: () => { SAVE.drops += 1; return '🌟 +1 Glücks-Stern!'; } },
+  { key: 'stern5', icon: '🌟', name: '5 Glücks-Sterne', desc: 'Ein ganzer Haufen Sterne', preis: 12, rabatt: '-20%', gib: () => { SAVE.drops += 5; return '🌟 +5 Glücks-Sterne!'; } },
+  { key: 'chaos', icon: '🌀', name: 'Chaos-Kugel', desc: 'Kann sich in viele Belohnungen aufspalten', preis: 8, gib: () => { SAVE.chaos += 1; return '🌀 +1 Chaos-Kugel!'; } },
+  { key: 'muenzen', icon: '🪙', name: '500 Münzen', desc: 'Zum Aufleveln und für Skins', preis: 5, gib: () => { SAVE.muenzen += 500; return '+500 🪙'; } },
+  { key: 'pp', icon: '🔋', name: '250 Power-Punkte', desc: 'Zum Aufleveln', preis: 5, gib: () => { SAVE.pp += 250; return '+250 🔋'; } },
+  { key: 'credits', icon: '💠', name: '300 Credits', desc: 'Für neue Kämpfer', preis: 6, gib: () => { SAVE.credits += 300; return '+300 💠'; } },
+  { key: 'passxp', icon: '🎟️', name: '400 Pass-Punkte', desc: 'Schneller im Pass weiterkommen', preis: 5, gib: () => { SAVE.pass.xp += 400; return '+400 🎟️ Pass-Punkte'; } },
+];
+function heldPreisSmaragd(id) { return Math.max(10, Math.round(HEROES[id].preis / 20)); }
+function skinPreisSmaragd(sk) { const s = SKINS[sk]; return s.geld === 'smaragde' ? Math.max(3, Math.round(s.preis * 0.7)) : Math.max(3, Math.round(s.preis / 40)); }
+function ladenTagesAngebote() {
+  const L = ladenStand(), liste = [];
+  const [gArt, gMenge] = L.geschenk;
+  liste.push({ key: 'geschenk', geschenk: true, icon: '🎁', name: 'Gratis-Geschenk', desc: '💚 2 + ' + gMenge + ' ' + (gArt === 'drops' ? '🌟' : GELD[gArt]), preis: 0,
+    gib: () => { SAVE.smaragde += 2; SAVE[gArt] += gMenge; return '🎁 +2 💚 und +' + gMenge + ' ' + (gArt === 'drops' ? '🌟' : GELD[gArt]) + '!'; } });
+  if (L.held && (!SAVE.helden.includes(L.held) || L.gekauft.includes('held'))) {
+    const h = HEROES[L.held];
+    liste.push({ key: 'held', icon: null, held: L.held, name: h.name, desc: 'Kämpfer: ' + h.titel, preis: heldPreisSmaragd(L.held),
+      gib: () => { if (!SAVE.helden.includes(L.held)) SAVE.helden.push(L.held); SAVE.held = L.held; return '🦸 ' + h.name + ' gehört jetzt dir!'; } });
+  }
+  if (L.skin && SAVE.helden.includes(L.skin[0]) && (!hatSkin(L.skin[0], L.skin[1]) || L.gekauft.includes('skin'))) {
+    const [id, sk] = L.skin;
+    liste.push({ key: 'skin', icon: null, held: id, skin: sk, name: SKINS[sk].name, desc: 'Skin für ' + HEROES[id].name, preis: skinPreisSmaragd(sk), rabatt: 'Angebot!',
+      gib: () => { (SAVE.skins[id] = SAVE.skins[id] || []).push(sk); SAVE.skinWahl[id] = sk; return '👕 ' + HEROES[id].name + ' trägt jetzt ' + SKINS[sk].name + '!'; } });
+  }
+  liste.push({ key: 'mega', icon: '📦', name: 'Mega-Paket', desc: '3 🌟 + 1 🌀 + 500 🪙', preis: 15, rabatt: '-40%',
+    gib: () => { SAVE.drops += 3; SAVE.chaos += 1; SAVE.muenzen += 500; return '📦 +3 🌟, +1 🌀, +500 🪙!'; } });
+  return liste;
+}
+function ladenKaufen(a, tages) {
+  const L = ladenStand();
+  if (tages && L.gekauft.includes(a.key)) return;
+  if (SAVE.smaragde < a.preis) { toast('Dir fehlen noch ' + (a.preis - SAVE.smaragde) + ' 💚 für ' + a.name + '. Mach Aufgaben! 📋'); snd(200, 0.2, 'triangle', 0.06); return; }
+  if (a.preis > 0 && !confirm(a.name + ' kaufen? (💚 ' + a.preis + ')')) return;
+  SAVE.smaragde -= a.preis;
+  const txt = a.gib();
+  if (tages) L.gekauft.push(a.key);
+  speichern(); baueMenu(); toast(txt);
+  [523, 659, 784, 1047].forEach((f, k) => setTimeout(() => snd(f, 0.12, 'sine', 0.07), k * 80));
+}
+function ladenKarte(a, tages) {
+  const weg = tages && ladenStand().gekauft.includes(a.key);
+  const d = document.createElement('div');
+  d.className = 'angebot' + (a.geschenk ? ' geschenk' : tages ? ' tag' : '') + (weg ? ' vorbei' : '');
+  if (a.rabatt && !weg) d.insertAdjacentHTML('beforeend', '<span class="rabatt">' + a.rabatt + '</span>');
+  if (a.held) {
+    const cvs = document.createElement('canvas'); cvs.width = 80; cvs.height = 72;
+    zeichneHeld(cvs.getContext('2d'), HEROES[a.held], a.skin || null, 40, 42, 22, Math.PI / 2, 1);
+    d.appendChild(cvs);
+  } else d.insertAdjacentHTML('beforeend', '<div class="gross">' + a.icon + '</div>');
+  d.insertAdjacentHTML('beforeend', '<b>' + a.name + '</b><small>' + a.desc + '</small>' +
+    (weg ? '<span class="an">✔ Gekauft</span>'
+      : '<button class="kaufen' + (a.preis === 0 ? ' level' : SAVE.smaragde < a.preis ? ' arm' : '') + '">' + (a.preis === 0 ? 'GRATIS!' : '💚 ' + a.preis) + '</button>'));
+  d.onclick = () => ladenKaufen(a, tages);
+  return d;
+}
+function ladenUhr() {
+  const jetzt = new Date(), morgen = new Date(jetzt.getFullYear(), jetzt.getMonth(), jetzt.getDate() + 1);
+  const min = Math.ceil((morgen - jetzt) / 60000);
+  return '(neu in ' + Math.floor(min / 60) + ' Std ' + (min % 60) + ' Min)';
+}
+function baueLaden() {
+  const tag = document.getElementById('ladenTag'), immer = document.getElementById('ladenImmer');
+  tag.innerHTML = ''; immer.innerHTML = '';
+  for (const a of ladenTagesAngebote()) tag.appendChild(ladenKarte(a, true));
+  for (const a of LADEN_IMMER) immer.appendChild(ladenKarte(a, false));
+  document.getElementById('ladenUhr').textContent = ladenUhr();
+  // Lobby-Knopf leuchtet, wenn das Gratis-Geschenk noch wartet
+  const btn = document.getElementById('btnLaden'), gratis = !ladenStand().gekauft.includes('geschenk');
+  btn.classList.toggle('neu', gratis); btn.textContent = gratis ? '🛒 Laden 🎁' : '🛒 Laden';
 }
 function baueBooster() {
   const id = SAVE.held, h = HEROES[id];
@@ -3235,7 +3355,7 @@ function baueMenu() {
   const h = HEROES[SAVE.held];
   document.getElementById('pokale').textContent = SAVE.pokale;
   document.getElementById('pokale3').textContent = SAVE.pokale;
-  for (const k of ['credits', 'muenzen', 'pp', 'smaragde']) for (const n of ['', '2', '3', '4', '5', '6']) { const e = document.getElementById(k + n); if (e) e.textContent = SAVE[k]; }
+  for (const k of ['credits', 'muenzen', 'pp', 'smaragde']) for (const n of ['', '2', '3', '4', '5', '6', '7']) { const e = document.getElementById(k + n); if (e) e.textContent = SAVE[k]; }
   document.getElementById('lobbyName').textContent = h.name;
   document.getElementById('lobbyTitel').textContent = h.titel + ' · Stufe ' + levelVon(SAVE.held);
   document.getElementById('btnLevel').textContent = levelKnopfText(SAVE.held);
@@ -3253,6 +3373,7 @@ function baueMenu() {
   document.getElementById('btnStufe').textContent = 'Gegner: ' + STUFEN[SAVE.stufe].name;
   baueAufgabenUndPass();
   baueSkins();
+  baueLaden();
   // Pokal-Weg: nächste Belohnung
   const weg = document.getElementById('weg'), offen = offeneBelohnungen();
   weg.classList.toggle('gift', offen.length > 0);
@@ -3415,6 +3536,8 @@ document.getElementById('tabChaos').onclick = () => {
 };
 document.getElementById('dropZurueck').onclick = oeffne('start');
 document.getElementById('btnSkins').onclick = oeffne('skinSchirm');
+document.getElementById('btnLaden').onclick = oeffne('ladenSchirm');
+document.getElementById('ladenZurueck').onclick = oeffne('start');
 document.getElementById('skinZurueck').onclick = oeffne('start');
 document.getElementById('skinLinks').onclick = () => skinHeldWechseln(-1);
 document.getElementById('skinRechts').onclick = () => skinHeldWechseln(1);
