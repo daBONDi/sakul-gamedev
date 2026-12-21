@@ -305,6 +305,7 @@
     💎 <b>Pass Plus</b>: eine dritte Belohnungs-Spur im Pass (mit Smaragd-Pass inklusive), 5 Stufen geschenkt, +50 % Pass-Punkte und der exklusive 💎 Diamant-Skin für alle Kämpfer!<br><br>
     🛒 <b>Laden</b>: Kauf dir mit 💚 Smaragden Glücks-Sterne, Münzen, Kämpfer und mehr. Jeden Tag gibt es neue Angebote und ein Gratis-Geschenk!<br><br>
     🐿️ <b>Knuspi:</b> hat 2 Formen! In der Kanone schießt sie weit. Mit dem Super schießt sie sich selbst zum Gegner und wird flink. In der Flitz-Form lädt der Super von allein – damit geht's zurück in die Kanone.<br><br>
+    🍬 <b>Klebi:</b> Kaugummi-Bomben kleben an Wänden und Gegnern und platzen nach 1 Sekunde – der Kreis zeigt, wie lange noch!<br><br>
     🌿 Im Busch bist du unsichtbar!<br>
     ⭐ Treffer laden deinen Super auf.<br>
     ❤️ Wer 3 Sekunden nicht kämpft, heilt sich.<br>
@@ -1371,6 +1372,45 @@ const HEROES = {
     },
   },
 
+  klebi: {
+    name: 'Klebi', titel: 'Kaugummi-Glibber', preis: 900, color: '#ff7ac8',
+    desc: 'Spuckt Kaugummi-Bomben – sie kleben an Wänden UND Gegnern und platzen nach 1 Sekunde! Super: Riesen-Blase fliegt über Wände und platzt in 6 kleine Klebe-Bomben.',
+    hp: 3600, speed: 168, reload: 1.3, range: 440, aiRange: 400, superRange: 480, shotSpeed: 720, superFrei: true,
+    attack(b, a) {
+      shoot(b, a, { speed: 720, range: 440, dmg: 100, r: 9, color: '#ff7ac8', gain: 0, kind: 'kaugummi',
+        onHit: (o, k) => { k.klebAn = o; },                       // trifft einen Gegner → klebt an ihm
+        onEnd: (x, y, k) => {
+          if (k.wand) { const L = Math.hypot(k.vx, k.vy) || 1; x -= k.vx / L * 12; y -= k.vy / L * 12; }   // außen an der Wand kleben
+          klebeBombe(b, x, y, k.klebAn, { t: 1.0, rad: 80, dmg: 1150, gain: 0.22 });
+        } });
+      sndNah(b.x, b.y, 500, 0.1, 'sine', 0.06, 200);
+    },
+    // Super: Riesen-Kaugummiblase über Wände werfen
+    superAtk(b, a, d) {
+      const dd = clamp(d == null ? 350 : d, 100, 480);
+      lob(b, b.x + Math.cos(a) * dd, b.y + Math.sin(a) * dd, { dur: 0.7, color: '#ff9ad8', size: 18,
+        onLand: (x, y) => klebeBombe(b, x, y, null, { t: 0.8, rad: 115, dmg: 1400, gain: 0, gross: true, kinder: 6 }) });
+      sndNah(b.x, b.y, 300, 0.3, 'sine', 0.08, 900);
+    },
+    aiSuper(b, t, d) { return t && d < 470 && d > 120; },
+    draw(c, x, y, r, a, t) {
+      // wabbeliger Glibber-Körper
+      const w = Math.sin(t * 6) * 0.06;
+      c.fillStyle = this.color; c.strokeStyle = 'rgba(0,0,0,.55)'; c.lineWidth = 3;
+      c.beginPath(); c.ellipse(x, y + r * 0.1, r * (1.05 + w), r * (0.95 - w), 0, 0, 7); c.fill(); c.stroke();
+      // Tropfen unten
+      c.beginPath(); c.ellipse(x - r * 0.6, y + r * 0.85, r * 0.2, r * 0.28 + Math.sin(t * 3) * 2, 0, 0, 7); c.fill();
+      // Glanz
+      c.fillStyle = 'rgba(255,255,255,.45)'; c.beginPath(); c.ellipse(x - r * 0.45, y - r * 0.35, r * 0.25, r * 0.14, -0.6, 0, 7); c.fill();
+      augen(c, x, y, r, a, 0.26);
+      // Kaugummiblase vor dem Mund (wird groß und klein)
+      const bl = r * (0.25 + 0.15 * (0.5 + 0.5 * Math.sin(t * 2.5)));
+      const mx = x + Math.cos(a) * r * 0.75, my = y + r * 0.35 + Math.sin(a) * r * 0.3;
+      c.fillStyle = 'rgba(255,170,220,.85)'; c.strokeStyle = '#d0407f'; c.lineWidth = 1.5; c.beginPath(); c.arc(mx, my, bl, 0, 7); c.fill(); c.stroke();
+      c.fillStyle = 'rgba(255,255,255,.7)'; circ(c, mx - bl * 0.35, my - bl * 0.35, bl * 0.22);
+    },
+  },
+
   // ---------------- PASS-KÄMPFER (nur im Smaragd-Pass!) ----------------
   jade: {
     name: 'Jade', titel: 'Smaragd-Drache', preis: 0, nurPass: true, color: '#2ecc71',
@@ -1573,7 +1613,7 @@ function startMatch() {
   const mode = SAVE.modus;
   MAP = spiegeln(KARTEN[mode]); H = MAP.length; W = MAP[0].length;
   G = { mode, time: 0, brawlers: [], bullets: [], lobs: [], areas: [], gems: [], cubes: [], parts: [], texts: [], feed: [],
-        boxes: new Map(), tuerme: [], tresore: [], minen: [], mapV: 0, stats: { kills: 0, schaden: 0, supers: 0, kristalle: 0, tore: 0 }, over: false, endT: 0, startT: 2.5, cam: { x: 0, y: 0 }, shake: 0 };
+        boxes: new Map(), tuerme: [], tresore: [], minen: [], klebs: [], mapV: 0, stats: { kills: 0, schaden: 0, supers: 0, kristalle: 0, tore: 0 }, over: false, endT: 0, startT: 2.5, cam: { x: 0, y: 0 }, shake: 0 };
   const namen = BOT_NAMEN.slice().sort(() => Math.random() - 0.5);
   const freiMachen = (tx, ty) => { MAP[ty][tx] = '.'; };
   if (mode !== 'sd') {
@@ -1634,6 +1674,13 @@ function shoot(b, ang, o) {
 function lob(b, tx, ty, o) {
   G.lobs.push({ sx: b.x, sy: b.y, tx, ty, t: 0, dur: o.dur, owner: b, team: b.team, onLand: o.onLand, color: o.color, size: o.size });
 }
+// Klebi: Kaugummi-Bombe, klebt an Wand/Boden oder an einem Gegner und platzt nach o.t Sekunden
+function klebeBombe(b, x, y, an, o) {
+  const k = { x, y, an: an && an.alive ? an : null, team: b.team, owner: b, t: o.t, max: o.t, rad: o.rad, dmg: o.dmg, gain: o.gain || 0, gross: !!o.gross, kinder: o.kinder || 0 };
+  if (k.an) { k.dx = x - an.x; k.dy = y - an.y; const L = Math.hypot(k.dx, k.dy) || 1; k.dx = k.dx / L * an.r * 0.7; k.dy = k.dy / L * an.r * 0.7; }
+  G.klebs.push(k);
+  sndNah(x, y, 260, 0.08, 'sine', 0.05, 160);
+}
 function explode(x, y, rad, dmg, owner, gain, col) {
   for (const o of G.brawlers) if (o.alive && o.team !== owner.team && Math.hypot(o.x - x, o.y - y) < rad + o.r) {
     damage(o, dmg * owner.dmgMul, owner);
@@ -1691,7 +1738,7 @@ function tor(team) {
   if (G.tore[team] >= 2) { finish(team === 'blau' ? 'sieg' : 'niederlage'); return; }
   // Anstoß: alle zurück an den Start
   for (const b of G.brawlers) Object.assign(b, { alive: true, hp: b.maxHp, x: b.spawnX, y: b.spawnY, ammo: 3, revealT: 0, slowT: 0, tarnT: 0, dash: null, jump: null, z: 0, stunT: 0, pumpT: 0, schildT: 0, geistT: 0, r: 21, hero: HEROES[b.id] });
-  G.bullets = []; G.lobs = []; G.areas = []; G.tuerme = []; G.minen = [];
+  G.bullets = []; G.lobs = []; G.areas = []; G.tuerme = []; G.minen = []; G.klebs = [];
   Object.assign(G.ball, { x: 12.5 * T, y: 16.5 * T, vx: 0, vy: 0, traeger: null, cd: null, cdT: 0 });
   G.startT = 3;
 }
@@ -1801,6 +1848,8 @@ const GADGETS = {
              use(b) { for (let i = 0; i < 3; i++) fischFangen(b); } },
   knuspi:  { name: 'Nuss-Vorrat',     desc: 'Sofort volle Munition – in der Flitz-Form lädt der Super außerdem halb auf.',
              use(b) { b.ammo = 3; if (b.hero.flitz) b.superC = Math.min(1, b.superC + 0.5); funkenAn(b.x, b.y, '#ffcf8a', 16); addText(b.x, b.y - 50, '🌰 NÜSSE!', '#ffcf8a', 20); } },
+  klebi:   { name: 'Kaugummi-Pfütze', desc: 'Klebriger Kaugummi um Klebi herum – Gegner darin werden langsam und nehmen Schaden.',
+             use(b) { G.areas.push({ x: b.x, y: b.y, rad: 130, t: 0, dur: 3, tick: 0, team: b.team, owner: b, type: 'kleber', dps: 300 }); addText(b.x, b.y - 50, 'KLEBRIG!', '#ff7ac8', 20); } },
   jade:    { name: 'Smaragd-Splitter', desc: '12 Smaragd-Splitter fliegen in alle Richtungen.',
              use(b) { for (let i = 0; i < 12; i++) shoot(b, i / 12 * 6.283, { speed: 650, range: 220, dmg: 320, r: 5, color: '#8affc0', kind: 'needle', isSuper: true }); } },
 };
@@ -2359,7 +2408,7 @@ function update(dt) {
       const dx = a.x - b.x, dy = a.y - b.y, L = Math.hypot(dx, dy);
       if (L < a.rad && L > 10) { b.x += dx / L * a.pull * dt; b.y += dy / L * a.pull * dt; resolve(b); }
     }
-    for (const b of G.brawlers) if (b.alive && a.type === 'honig' && b.team !== a.team && Math.hypot(b.x - a.x, b.y - a.y) < a.rad) b.slowT = 0.3;
+    for (const b of G.brawlers) if (b.alive && (a.type === 'honig' || a.type === 'kleber') && b.team !== a.team && Math.hypot(b.x - a.x, b.y - a.y) < a.rad) b.slowT = 0.3;
     if (a.tick <= 0) {
       a.tick = 0.4;
       for (const b of G.brawlers) if (b.alive && Math.hypot(b.x - a.x, b.y - a.y) < a.rad + b.r * 0.5) {
@@ -2393,6 +2442,23 @@ function update(dt) {
     if (m.arm <= 0) for (const o of G.brawlers) if (o.alive && o.team !== m.team && !o.jump && Math.hypot(o.x - m.x, o.y - m.y) < o.r + 40) boom = true;
     if (boom) explode(m.x, m.y, 100, 1500, m.owner, 0, '#ff5050');
     if (boom || m.life <= 0) G.minen.splice(i, 1);
+  }
+  // ---- Kaugummi-Bomben (Klebi) ----
+  for (let i = G.klebs.length - 1; i >= 0; i--) {
+    const k = G.klebs[i]; k.t -= dt;
+    if (k.an) { if (k.an.alive) { k.x = k.an.x + k.dx; k.y = k.an.y + k.dy; } else k.an = null; }   // klebt am Gegner und läuft mit
+    if (k.t <= 0) {
+      G.klebs.splice(i, 1);
+      explode(k.x, k.y, k.rad, k.dmg, k.owner, k.gain, '#ff7ac8');
+      G.parts.push({ ring: true, x: k.x, y: k.y, rad: k.rad, t: 0, max: .3, col: '#ff7ac8' });
+      for (let q = 0; q < (k.gross ? 26 : 12); q++) { const a = rand(0, 6.28), v = rand(80, 260); G.parts.push({ x: k.x, y: k.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, max: .5, col: q % 2 ? '#ff7ac8' : '#ffd0ec', size: rand(4, 9) }); }
+      sndNah(k.x, k.y, k.gross ? 150 : 240, 0.2, 'square', 0.07, 60);
+      // Riesen-Blase platzt in kleine Klebe-Bomben
+      for (let n = 0; n < k.kinder; n++) {
+        const a = n / k.kinder * Math.PI * 2, kx = k.x + Math.cos(a) * 120, ky = k.y + Math.sin(a) * 120;
+        klebeBombe(k.owner, kx, ky, null, { t: 0.7 + n * 0.05, rad: 70, dmg: 650, gain: 0 });
+      }
+    }
   }
   // ---- Kristalle & Kraftwürfel rutschen ----
   for (const g of G.gems.concat(G.cubes)) { g.x += g.vx * dt; g.y += g.vy * dt; resolve(g); const f = Math.pow(0.03, dt); g.vx *= f; g.vy *= f; }
@@ -2677,7 +2743,7 @@ function render(t) {
   for (const a of G.areas) {
     const al = Math.min(1, (a.dur - a.t) * 2);
     c.globalAlpha = al * 0.55;
-    c.fillStyle = a.type === 'honig' ? '#ffb52e' : a.type === 'feuer' ? '#ff5a1a' : a.type === 'strudel' ? '#8a3ad0' : a.type === 'gift' ? '#7ad04a' : a.type === 'gewitter' ? '#4a4a6a' : '#7dff8a';
+    c.fillStyle = a.type === 'kleber' ? '#ff7ac8' : a.type === 'honig' ? '#ffb52e' : a.type === 'feuer' ? '#ff5a1a' : a.type === 'strudel' ? '#8a3ad0' : a.type === 'gift' ? '#7ad04a' : a.type === 'gewitter' ? '#4a4a6a' : '#7dff8a';
     circ(c, a.x, a.y, a.rad);
     if (a.type === 'strudel') {
       c.strokeStyle = 'rgba(30,0,60,.7)'; c.lineWidth = 5;
@@ -2706,6 +2772,16 @@ function render(t) {
     c.beginPath(); c.arc(m.x, m.y - 3, 13, Math.PI, 0); c.closePath(); c.fill();
     c.fillStyle = '#fff'; circ(c, m.x - 5, m.y - 8, 2.5); circ(c, m.x + 4, m.y - 10, 2);
     c.globalAlpha = 1;
+  }
+  // Kaugummi-Bomben
+  for (const k of G.klebs) {
+    const pu = 1 + Math.sin((k.max - k.t) * (k.t < 0.35 ? 40 : 14)) * 0.12, rr = (k.gross ? 22 : 11) * pu;
+    c.fillStyle = 'rgba(255,122,200,.15)'; circ(c, k.x, k.y, k.rad);          // so weit reicht die Explosion
+    c.strokeStyle = k.team === p.team ? 'rgba(120,200,255,.8)' : 'rgba(255,80,80,.8)'; c.lineWidth = 3;
+    c.beginPath(); c.arc(k.x, k.y - (k.an ? 20 : 0), rr + 5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (k.t / k.max)); c.stroke();
+    c.fillStyle = k.t < 0.35 && Math.sin(t * 40) > 0 ? '#fff' : '#ff7ac8'; c.strokeStyle = '#b02a70'; c.lineWidth = 2;
+    c.beginPath(); c.arc(k.x, k.y - (k.an ? 20 : 0), rr, 0, 7); c.fill(); c.stroke();
+    c.fillStyle = 'rgba(255,255,255,.6)'; circ(c, k.x - rr * 0.35, k.y - (k.an ? 20 : 0) - rr * 0.35, rr * 0.25);
   }
   for (const g of G.gems) drawGem(c, g.x, g.y, t);
   for (const q of G.cubes) {
@@ -2834,6 +2910,10 @@ function render(t) {
     } else if (s.kind === 'fireball') {
       const g = c.createRadialGradient(s.x, s.y, 2, s.x, s.y, s.r * 1.5); g.addColorStop(0, '#fff6a0'); g.addColorStop(0.5, '#ff7a1a'); g.addColorStop(1, 'rgba(255,60,0,0)');
       c.fillStyle = g; circ(c, s.x, s.y, s.r * 1.5);
+    } else if (s.kind === 'kaugummi') {
+      c.fillStyle = '#ff7ac8'; c.strokeStyle = '#b02a70'; c.lineWidth = 2; c.beginPath(); c.arc(s.x, s.y, s.r, 0, 7); c.fill(); c.stroke();
+      c.strokeStyle = 'rgba(255,122,200,.5)'; c.lineWidth = 3; c.beginPath(); c.moveTo(s.x, s.y); c.lineTo(s.x - s.vx * 0.03, s.y - s.vy * 0.03); c.stroke();
+      c.fillStyle = 'rgba(255,255,255,.6)'; circ(c, s.x - 3, s.y - 3, 2.5);
     } else if (s.kind === 'nuss') {
       c.save(); c.translate(s.x, s.y); c.rotate(s.left / 30);
       c.fillStyle = '#8a5228'; c.strokeStyle = '#3a1a0a'; c.lineWidth = 2; c.beginPath(); c.ellipse(0, 0, s.r * 1.1, s.r, 0, 0, 7); c.fill(); c.stroke();
