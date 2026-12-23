@@ -12,23 +12,23 @@ const SELTEN = [                    // Seltenheit der Waffen
   { name: 'Gewöhnlich', farbe: 0xb8bec7, mal: 1, gewicht: 42 }, { name: 'Ungewöhnlich', farbe: 0x57cc4b, mal: 1.08, gewicht: 28 }, { name: 'Selten', farbe: 0x3a9bff, mal: 1.16, gewicht: 17 },
   { name: 'Episch', farbe: 0xb14bff, mal: 1.25, gewicht: 9 }, { name: 'Legendär', farbe: 0xffa722, mal: 1.35, gewicht: 4 }];
 const WAFFEN = {
-  pistole: { name: 'Knall-Pistole', bild: '🔫', schaden: 24, takt: .24, magazin: 14, laden: 1.3, muni: 'leicht', streu: .010, weite: 80, ton: [420, .10], gew: 20 },
-  mp: { name: 'Flitz-MP', bild: '⚡', schaden: 15, takt: .085, magazin: 30, laden: 1.9, muni: 'leicht', streu: .026, weite: 55, auto: true, ton: [560, .06], gew: 20 },
-  gewehr: { name: 'Ratter-Gewehr', bild: '🎯', schaden: 28, takt: .17, magazin: 30, laden: 2.2, muni: 'mittel', streu: .012, weite: 140, auto: true, ton: [300, .11], gew: 27 },
-  flinte: { name: 'Wumms-Flinte', bild: '💥', schaden: 11, kugeln: 9, takt: .9, magazin: 5, laden: 2.6, muni: 'schrot', streu: .05, weite: 28, ton: [140, .25], gew: 22 },
-  sniper: { name: 'Adler-Auge', bild: '🔭', schaden: 105, takt: 1.5, magazin: 3, laden: 2.8, muni: 'schwer', streu: .0008, weite: 400, zoom: 16, ton: [200, .4], gew: 8 },
-  rakete: { name: 'Raketen-Rohr', bild: '🚀', schaden: 95, takt: 1.2, magazin: 1, laden: 2.4, muni: 'raketen', streu: .003, weite: 400, rakete: true, ton: [90, .4], gew: 4 },
-  revolver: { name: 'Donner-Revolver', bild: '🤠', schaden: 48, takt: .5, magazin: 6, laden: 1.9, muni: 'mittel', streu: .005, weite: 110, ton: [180, .22], gew: 14 },
-  armbrust: { name: 'Zack-Armbrust', bild: '🏹', schaden: 82, takt: .3, magazin: 1, laden: 1.35, muni: 'schwer', streu: .002, weite: 160, zoom: 30, ton: [950, .07], leise: true, gew: 10 },
-  minigun: { name: 'Rattata-Kanone', bild: '🌪️', schaden: 13, takt: .055, magazin: 90, laden: 4, muni: 'leicht', streu: .034, weite: 70, auto: true, schwer: .72, ton: [380, .06], gew: 6 },      // schwer = man läuft langsamer
-  laser: { name: 'Pieps-Laser', bild: '🔴', schaden: 17, takt: .12, magazin: 25, laden: 1.8, muni: 'energie', streu: .001, weite: 180, auto: true, spur: 0xff3b6b, ton: [1500, .09], gew: 12 },
-  eis: { name: 'Bibber-Blaster', bild: '❄️', schaden: 13, takt: .13, magazin: 24, laden: 1.9, muni: 'energie', streu: .02, weite: 45, auto: true, spur: 0x8be9ff, eis: 1.6, ton: [1100, .1], gew: 12 },     // eis = so lange wird man langsam
-  konfetti: { name: 'Konfetti-Kanone', bild: '🎉', schaden: 5.5, kugeln: 16, takt: 1.05, magazin: 3, laden: 2.4, muni: 'schrot', streu: .075, weite: 20, spur: 0xffffff, konfetti: true, ton: [240, .3], gew: 10 },
-  plopp: { name: 'Plopp-Werfer', bild: '🟢', schaden: 70, takt: .8, magazin: 4, laden: 3, muni: 'raketen', streu: .004, weite: 200, rakete: true, bogen: true, ton: [330, .16], gew: 6 },            // bogen = fliegt im Bogen
+  pistole: { name: 'Knall-Pistole', schaden: 24, takt: .24, magazin: 14, laden: 1.3, muni: 'leicht', streu: .010, weite: 80, ton: [420, .10], gew: 20 },
+  mp: { name: 'Flitz-MP', schaden: 15, takt: .085, magazin: 30, laden: 1.9, muni: 'leicht', streu: .026, weite: 55, auto: true, ton: [560, .06], gew: 20 },
+  gewehr: { name: 'Ratter-Gewehr', schaden: 28, takt: .17, magazin: 30, laden: 2.2, muni: 'mittel', streu: .012, weite: 140, auto: true, ton: [300, .11], gew: 27 },
+  flinte: { name: 'Wumms-Flinte', schaden: 11, kugeln: 9, takt: .9, magazin: 5, laden: 2.6, muni: 'schrot', streu: .05, weite: 28, ton: [140, .25], gew: 22 },
+  sniper: { name: 'Adler-Auge', schaden: 105, takt: 1.5, magazin: 3, laden: 2.8, muni: 'schwer', streu: .0008, weite: 400, zoom: 16, ton: [200, .4], gew: 8 },
+  rakete: { name: 'Raketen-Rohr', schaden: 95, takt: 1.2, magazin: 1, laden: 2.4, muni: 'raketen', streu: .003, weite: 400, rakete: true, ton: [90, .4], gew: 4 },
+  revolver: { name: 'Donner-Revolver', schaden: 48, takt: .5, magazin: 6, laden: 1.9, muni: 'mittel', streu: .005, weite: 110, ton: [180, .22], gew: 14 },
+  armbrust: { name: 'Zack-Armbrust', schaden: 82, takt: .3, magazin: 1, laden: 1.35, muni: 'schwer', streu: .002, weite: 160, zoom: 30, ton: [950, .07], leise: true, gew: 10 },
+  minigun: { name: 'Rattata-Kanone', schaden: 13, takt: .055, magazin: 90, laden: 4, muni: 'leicht', streu: .034, weite: 70, auto: true, schwer: .72, ton: [380, .06], gew: 6 },      // schwer = man läuft langsamer
+  laser: { name: 'Pieps-Laser', schaden: 17, takt: .12, magazin: 25, laden: 1.8, muni: 'energie', streu: .001, weite: 180, auto: true, spur: 0xff3b6b, ton: [1500, .09], gew: 12 },
+  eis: { name: 'Bibber-Blaster', schaden: 13, takt: .13, magazin: 24, laden: 1.9, muni: 'energie', streu: .02, weite: 45, auto: true, spur: 0x8be9ff, eis: 1.6, ton: [1100, .1], gew: 12 },     // eis = so lange wird man langsam
+  konfetti: { name: 'Konfetti-Kanone', schaden: 5.5, kugeln: 16, takt: 1.05, magazin: 3, laden: 2.4, muni: 'schrot', streu: .075, weite: 20, spur: 0xffffff, konfetti: true, ton: [240, .3], gew: 10 },
+  plopp: { name: 'Plopp-Werfer', schaden: 70, takt: .8, magazin: 4, laden: 3, muni: 'raketen', streu: .004, weite: 200, rakete: true, bogen: true, ton: [330, .16], gew: 6 },            // bogen = fliegt im Bogen
 };
 const HEIL = {
-  verband: { name: 'Verband', bild: '🩹', leben: 20, bis: 75, dauer: 2.5, max: 10 }, medkit: { name: 'Medizinkoffer', bild: '🧰', leben: 100, bis: 100, dauer: 6, max: 3 },
-  trank: { name: 'Kleiner Schildtrank', bild: '🧪', schild: 25, bis: 50, dauer: 2, max: 6 }, fass: { name: 'Großer Schildtrank', bild: '🛢️', schild: 50, bis: 100, dauer: 4, max: 2 },
+  verband: { name: 'Verband', leben: 20, bis: 75, dauer: 2.5, max: 10 }, medkit: { name: 'Medizinkoffer', leben: 100, bis: 100, dauer: 6, max: 3 },
+  trank: { name: 'Kleiner Schildtrank', schild: 25, bis: 50, dauer: 2, max: 6 }, fass: { name: 'Großer Schildtrank', schild: 50, bis: 100, dauer: 4, max: 2 },
 };
 const MUNI = { leicht: ['Leichte Munition', 36], mittel: ['Mittlere Munition', 30], schrot: ['Schrot', 10], schwer: ['Schwere Munition', 6], raketen: ['Raketen', 3], energie: ['Energie-Zellen', 40] };
 const STUFEN = { leicht: { name: 'Leicht', fehler: .085, schaden: .4, reaktion: 1.1 }, normal: { name: 'Normal', fehler: .055, schaden: .6, reaktion: .7 }, schwer: { name: 'Schwer', fehler: .034, schaden: .9, reaktion: .4 } };
@@ -61,6 +61,23 @@ Object.assign(sonne.shadow.camera, { left: -55, right: 55, top: 55, bottom: -55,
 szene.add(sonne, sonne.target);
 const { wolken } = W.weltBauen(szene, verschmelze, teil);
 addEventListener('resize', () => { kam.aspect = innerWidth / innerHeight; kam.updateProjectionMatrix(); maler.setSize(innerWidth, innerHeight); });
+
+// ================= Icons: jedes 3D-Modell wird einmal von der Seite fotografiert =================
+const ikonBilder = {}, foto = {};
+function ikonBild(typ, skin = 0) {
+  const k = typ + skin; if (ikonBilder[k]) return ikonBilder[k];
+  if (!foto.maler) {
+    foto.maler = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); foto.maler.setSize(160, 160, false); foto.szene = new THREE.Scene(); foto.kam = new THREE.OrthographicCamera(-1, 1, 1, -1, .1, 20);
+    const l = new THREE.DirectionalLight(0xffffff, 2.6); l.position.set(-2, 4, 5); foto.szene.add(new THREE.HemisphereLight(0xffffff, 0x9aa4c0, 2.6), l);
+  }
+  const m = modell(typ, 0xe8edf2, skin), g = new THREE.Group(), heil = !!HEIL[typ] || typ === 'holz' || typ === 'muni'; m.rotation.set(heil ? .35 : 0, heil ? .4 : -Math.PI / 2 + .3, 0, 'XYZ'); g.add(m); g.rotation.z = heil ? 0 : typ === 'hacke' ? -.5 : .5; foto.szene.add(g);
+  const b = new THREE.Box3().setFromObject(g, true), c = b.getCenter(V()), s = b.getSize(V()), h = Math.max(s.x, s.y) / 2 * 1.1;
+  Object.assign(foto.kam, { left: -h, right: h, top: h, bottom: -h }); foto.kam.position.set(c.x, c.y, c.z + 8); foto.kam.updateProjectionMatrix(); foto.maler.render(foto.szene, foto.kam); foto.szene.remove(g);
+  const roh = atob(foto.maler.domElement.toDataURL('image/png').split(',')[1]), z = new Uint8Array(roh.length); for (let i = 0; i < z.length; i++) z[i] = roh.charCodeAt(i);
+  return ikonBilder[k] = URL.createObjectURL(new Blob([z], { type: 'image/png' }));
+}
+const ikon = (typ, skin = 0) => `<img class="ikon" alt="" src="${ikonBild(typ, skin)}">`;
+const meinIkon = typ => ikon(typ, HEIL[typ] ? 0 : stand.waffenSkins[typ] || 0);
 
 // ================= Töne (alles selbst gemacht mit Web Audio) =================
 let ton = null, rauschen;
@@ -301,7 +318,7 @@ function schade(c, x, von, kopf = false) {
 function scheideAus(c, von) {
   const platz = lebende().length; c.leben = 0; c.zustand = 'tot'; c.platz = platz; c.m.gruppe.visible = false;
   saeule(c.x, c.y, c.z); spritz(c.x, c.y + 1, c.z, KONFETTI, 26, 5); piep(700, .5, .3 * lautBei(c.x, c.z) + (von === ich ? .15 : 0), 'triangle', 1600);
-  if (von && von !== c) { von.kills++; melde(`<b>${von.name}</b> ${WAFFEN[ding(von)?.typ]?.bild || '⛏️'} ${c.name}`, von === ich || c === ich); if (von === ich) gross(`${c.name} ausgeschaltet!`); } else melde(`${c.name} wurde vom Sturm geschnappt`, c === ich);
+  if (von && von !== c) { von.kills++; melde(`<b>${von.name}</b> ${(t => ikon(t, von.bot ? von.waffenSkin : stand.waffenSkins[t] || 0))(WAFFEN[ding(von)?.typ] ? ding(von).typ : 'hacke')} ${c.name}`, von === ich || c === ich); if (von === ich) gross(`${c.name} ausgeschaltet!`); } else melde(`${c.name} wurde vom Sturm geschnappt`, c === ich);
   for (const f of c.faecher) if (f) legeHin(f, c.x, c.y, c.z, 1.3);
   if (c.bot) { const w = c.faecher.find(f => f?.art === 'waffe'); if (w) legeHin(neueMuni(WAFFEN[w.typ].muni), c.x, c.y, c.z, 1.4); if (R() < .6) legeHin(neuesHeil(), c.x, c.y, c.z, 1.5); legeHin({ art: 'holz', anzahl: 50 }, c.x, c.y, c.z, 1.2); }
   if (c === ich) { zuschauer = von && von !== ich ? von : null; ende(false); }
@@ -496,7 +513,7 @@ function ichLauf(dt) {
   // Einsammeln
   naheTruhe = naheBeute = null; let bt = 2.6, bb = 2.1;
   for (const k of truhen) { const e = Math.hypot(k.x - c.x, k.z - c.z); if (!k.offen && e < bt && Math.abs(k.y - c.y) < 1.8) { bt = e; naheTruhe = k; } }
-  for (const k of beute.slice()) { const e = Math.hypot(k.x - c.x, k.z - c.z); if (e > bb || Math.abs(k.y - c.y) > 1.6 || k.sperre > 0) continue; if (e < 1.4 && steckEin(c, k.d)) { melde(`+ ${beschreib(k.d)}`); piep(740, .07, .2, 'triangle', 1100); beuteWeg(k); } else if (k.d.art === 'waffe' || k.d.art === 'heil') { bb = e; naheBeute = k; } }
+  for (const k of beute.slice()) { const e = Math.hypot(k.x - c.x, k.z - c.z); if (e > bb || Math.abs(k.y - c.y) > 1.6 || k.sperre > 0) continue; if (e < 1.4 && steckEin(c, k.d)) { melde(`+ ${ikon(k.d.art === 'holz' ? 'holz' : k.d.art === 'muni' ? 'muni' : k.d.typ)} ${beschreib(k.d)}`); piep(740, .07, .2, 'triangle', 1100); beuteWeg(k); } else if (k.d.art === 'waffe' || k.d.art === 'heil') { bb = e; naheBeute = k; } }
 }
 
 // ================= Kamera =================
@@ -555,14 +572,14 @@ function anzeigen(dt) {
   $('uebrig').textContent = `👥 ${lebende().length}`; $('kills').textContent = `🏆 ${c.kills}`; $('uhr').textContent = sturm.stufe < 0 ? '✈️' : `${sturm.zieht ? '🌀' : '⏱️'} ${minuten(sturm.t)}`;
   while (zeilen[0] && zeit - zeilen[0].z > 7) zeilen.shift(); const zt = zeilen.map(z => `<div>${z.t}</div>`).join(''); if ($('meldungen').innerHTML !== zt) $('meldungen').innerHTML = zt;
   const f = JSON.stringify([c.faecher, c.hand, bauArt]); if (f !== faecherAlt) {
-    faecherAlt = f; $('faecher').innerHTML = [{ hacke: 1 }, ...c.faecher].map((x, i) => { const b = !x ? '' : x.hacke ? '⛏️' : (WAFFEN[x.typ] || HEIL[x.typ]).bild, n = x?.art === 'waffe' ? x.mag : x?.anzahl || ''; return `<div class="fach ${i === c.hand && !bauArt ? 'an' : ''}" ${x?.art === 'waffe' ? `style="background:${hex(SELTEN[x.selten].farbe)}cc"` : ''}><em>${i + 1}</em>${b}<small>${n}</small></div>`; }).join('');
+    faecherAlt = f; $('faecher').innerHTML = [{ hacke: 1 }, ...c.faecher].map((x, i) => { const b = !x ? '' : meinIkon(x.hacke ? 'hacke' : x.typ), n = x?.art === 'waffe' ? x.mag : x?.anzahl || ''; return `<div class="fach ${i === c.hand && !bauArt ? 'an' : ''}" ${x?.art === 'waffe' ? `style="background:${hex(SELTEN[x.selten].farbe)}cc"` : ''}><em>${i + 1}</em>${b}<small>${n}</small></div>`; }).join('');
     $('bauTasten').innerHTML = [['wand', 'Q', 'Wand'], ['rampe', 'C', 'Rampe'], ['boden', 'F', 'Boden']].map(([a, t, n]) => `<span class="${bauArt === a ? 'an' : ''}"><b>${t}</b> ${n}</span>`).join('');
   }
-  $('muni').innerHTML = `${w ? `${d.mag} <small>/ ${c.muni[w.muni]}</small> &nbsp; ` : ''}🪵 ${c.holz}`;
+  $('muni').innerHTML = `${w ? `${d.mag} <small>/ ${c.muni[w.muni]}</small> &nbsp; ` : ''}${ikon('holz')} ${c.holz}`;
   const zoom = c.zielt && w?.zoom && c.zustand !== 'tot'; $('rohr').classList.toggle('weg', !zoom); $('kreuz').classList.toggle('weg', !!zoom || c.zustand !== 'laufen');
   const s = w ? 5 + w.streu * 420 * (c.zielt ? .45 : 1) : 6, k = $('kreuz').children; k[0].style.top = -s - 10 + 'px'; k[1].style.top = s + 'px'; k[2].style.left = -s - 10 + 'px'; k[3].style.left = s + 'px';
   $('sturmBild').classList.toggle('weg', !(c.zustand === 'laufen' && imSturm(c)));
-  let h = ''; if (c.zustand === 'schiff') h = flug.t / flug.dauer > .1 ? '<b>Leertaste</b> Abspringen!' : 'Gleich geht es los …'; else if (c.zustand === 'fall' || c.zustand === 'gleiten') h = 'Lenke mit <b>W A S D</b>'; else if (c.zustand === 'laufen') h = naheTruhe ? '<b>E</b> Truhe öffnen' : naheBeute ? `<b>E</b> ${beschreib(naheBeute.d)}` : imSturm(c) ? 'Du bist im Sturm! Lauf in den weißen Kreis' : c.eis > 0 ? '❄️ Brrr! Du bist langsam' : d?.art === 'heil' && !c.heilt ? '<b>Linksklick</b> Benutzen' : '';
+  let h = ''; if (c.zustand === 'schiff') h = flug.t / flug.dauer > .1 ? '<b>Leertaste</b> Abspringen!' : 'Gleich geht es los …'; else if (c.zustand === 'fall' || c.zustand === 'gleiten') h = 'Lenke mit <b>W A S D</b>'; else if (c.zustand === 'laufen') h = naheTruhe ? '<b>E</b> Truhe öffnen' : naheBeute ? `<b>E</b> ${ikon(naheBeute.d.typ)} ${beschreib(naheBeute.d)}` : imSturm(c) ? 'Du bist im Sturm! Lauf in den weißen Kreis' : c.eis > 0 ? '❄️ Brrr! Du bist langsam' : d?.art === 'heil' && !c.heilt ? '<b>Linksklick</b> Benutzen' : '';
   if ($('hinweis').innerHTML !== h) $('hinweis').innerHTML = h;
   const q = c.laden > 0 && w ? 1 - c.laden / w.laden : c.heilt && d ? c.heilt / HEIL[d.typ].dauer : 0; $('fortschritt').classList.toggle('weg', !q); $('fortschritt').firstChild.style.width = q * 100 + '%';
   const mitte = c.zustand === 'schiff' ? flug.netz.position : c.zustand === 'tot' && zuschauer ? zuschauer : c; maleKarte($('mini'), mitte.x, mitte.z, 1.15, false); if (!$('karte').classList.contains('weg')) maleKarte($('karte'), 0, 0, 760 / 420, true);
@@ -581,7 +598,7 @@ function menuZeigen() {
 const werkListe = ['hacke', ...Object.keys(WAFFEN)]; let werkNr = 3, werkSkin = 0, werkModell = null;
 function werkstatt() {
   const typ = werkListe[werkNr], s = WAFFEN_SKINS[werkSkin], zu = s.level > level(); if (!zu) { stand.waffenSkins[typ] = werkSkin; sichere(); }
-  $('waffeName').textContent = typ === 'hacke' ? '⛏️ Hacke' : `${WAFFEN[typ].bild} ${WAFFEN[typ].name}`; $('wskinName').textContent = zu ? `🔒 ${s.name} (Level ${s.level})` : s.name;
+  $('waffeName').innerHTML = `${ikon(typ, werkSkin)}<br>${typ === 'hacke' ? 'Hacke' : WAFFEN[typ].name}`; $('wskinName').textContent = zu ? `🔒 ${s.name} (Level ${s.level})` : s.name;
   if (werkModell) szene.remove(werkModell); werkModell = modell(typ, 0xb8bec7, werkSkin); werkModell.scale.setScalar(1.55); werkModell.position.set(-9.05, W.hoehe(-9, 22) + 1.45, 22); szene.add(werkModell);
 }
 const werkWaffe = d => { werkNr = (werkNr + d + werkListe.length) % werkListe.length; werkSkin = stand.waffenSkins[werkListe[werkNr]] || 0; werkstatt(); }, werkWechsel = d => { werkSkin = (werkSkin + d + WAFFEN_SKINS.length) % WAFFEN_SKINS.length; werkstatt(); };
@@ -640,4 +657,4 @@ function bild(jetzt) {
 menuZeigen(); werkWaffe(0); requestAnimationFrame(bild);
 try { if (sessionStorage.getItem('battle-roal-nochmal')) { sessionStorage.removeItem('battle-roal-nochmal'); $('los').focus(); } } catch { /* egal */ }
 // Zum Testen in der Browser-Konsole
-window.battleRoal = { WAFFEN, WAFFEN_SKINS, modell, raketen, maler, szene, kamera: kam, alle, taste, maus, sturm, flug, truhen, beute, bauten, W, tick, starte, baue, nimmHand, steckEin, schade, bild, oeffne: truheAuf, legeHin, kamPos: () => kam.position, get ich() { return ich; }, get phase() { return phase; }, set pause(v) { pause = v; }, baumodus(a) { bauArt = a; }, zeichnen(dt = .016) { for (const c of alle) figurZeigen(c, dt); kamera(dt); hudT = 0; anzeigen(dt); zeichneWelt(dt); maler.render(szene, kam); } };
+window.battleRoal = { WAFFEN, WAFFEN_SKINS, modell, raketen, maler, szene, kamera: kam, alle, taste, maus, sturm, flug, truhen, beute, bauten, W, tick, starte, baue, nimmHand, steckEin, schade, bild, oeffne: truheAuf, legeHin, ikonBild, kamPos: () => kam.position, get ich() { return ich; }, get phase() { return phase; }, set pause(v) { pause = v; }, baumodus(a) { bauArt = a; }, zeichnen(dt = .016) { for (const c of alle) figurZeigen(c, dt); kamera(dt); hudT = 0; anzeigen(dt); zeichneWelt(dt); maler.render(szene, kam); } };
