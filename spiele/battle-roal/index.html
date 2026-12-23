@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Battle Roal</title>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #9fdcff; color: #fff; font-family: 'Trebuchet MS', system-ui, sans-serif; user-select: none; }
+  canvas { display: block; }
+  .weg { display: none !important; }
+  button { font: inherit; font-weight: bold; color: #fff; border: 0; cursor: pointer; }
+
+  /* ---------- Menü ---------- */
+  #menu { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: safe center; gap: 14px; padding: 24px 4vw; width: min(480px, 92vw); box-sizing: border-box; overflow-y: auto;
+    background: linear-gradient(90deg, rgba(16,20,60,.88) 70%, transparent); }
+  #menu h1 { margin: 0; font-size: clamp(3rem, 7vw, 5rem); line-height: .9; font-style: italic; font-weight: 900; text-shadow: 4px 4px 0 #e63946; }
+  #stempel { align-self: start; border: 4px solid #ffd23f; color: #ffd23f; font-weight: 900; font-size: 1.25rem; padding: 4px 14px; transform: rotate(-3deg); border-radius: 6px; }
+  .reihe { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .wahl { background: #33408a; padding: 9px 16px; border-radius: 8px; }
+  .wahl.an { background: #ffd23f; color: #14183c; }
+  #skinName { min-width: 190px; text-align: center; font-weight: bold; font-size: 1.15rem; }
+  .gross { background: #e63946; font-size: 1.7rem; font-style: italic; padding: 14px 40px; border-radius: 10px; align-self: start; }
+  .gross:hover, .wahl:hover { filter: brightness(1.15); }
+  .gross:disabled { background: #666c8c; cursor: default; }
+  #steuerung { display: grid; grid-template-columns: auto 1fr; gap: 3px 14px; font-size: .92rem; line-height: 1.4; }
+  #steuerung b { color: #ffd23f; }
+  #xpBalken { height: 10px; background: #33408a; border-radius: 5px; overflow: hidden; } #xpBalken i { display: block; height: 100%; background: #4cc9f0; }
+
+  /* ---------- Anzeigen im Spiel ---------- */
+  #hud { position: fixed; inset: 0; pointer-events: none; text-shadow: 0 2px 3px rgba(0,0,0,.65); }
+  #kreuz { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+  #kreuz i { position: absolute; background: #fff; box-shadow: 0 0 2px #000; }
+  #kreuz i:nth-child(1), #kreuz i:nth-child(2) { width: 2px; height: 10px; left: -1px; } #kreuz i:nth-child(3), #kreuz i:nth-child(4) { width: 10px; height: 2px; top: -1px; }
+  #treffer { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%) rotate(45deg); width: 34px; height: 34px; opacity: 0;
+    background: linear-gradient(currentColor,currentColor) 50% 0/3px 11px no-repeat, linear-gradient(currentColor,currentColor) 50% 100%/3px 11px no-repeat, linear-gradient(currentColor,currentColor) 0 50%/11px 3px no-repeat, linear-gradient(currentColor,currentColor) 100% 50%/11px 3px no-repeat; }
+  #rohr { position: absolute; inset: 0; background: radial-gradient(circle, transparent 0 36vmin, #000 36.4vmin), linear-gradient(#000,#000) center/2px 72vmin no-repeat, linear-gradient(#000,#000) center/72vmin 2px no-repeat; }
+  #rot { position: absolute; inset: 0; opacity: 0; box-shadow: inset 0 0 140px 30px #ff2d2d; }
+  #sturmBild { position: absolute; inset: 0; background: rgba(120,40,200,.32); }
+  #rechts { position: absolute; right: 16px; top: 16px; width: 200px; }
+  #mini { width: 200px; height: 200px; border-radius: 12px; border: 3px solid rgba(255,255,255,.8); display: block; box-sizing: border-box; }
+  #zahlen { display: flex; justify-content: space-between; margin-top: 6px; font-weight: bold; font-size: 1.05rem; }
+  #meldungen { position: absolute; left: 16px; top: 16px; font-size: .95rem; line-height: 1.55; }
+  #mitte { position: absolute; top: 19%; width: 100%; text-align: center; font-size: 1.9rem; font-weight: 900; font-style: italic; opacity: 0; transition: opacity .3s; }
+  #hinweis { position: absolute; top: 60%; width: 100%; text-align: center; font-weight: bold; font-size: 1.15rem; }
+  #hinweis b, #bauTasten b { background: #fff; color: #14183c; border-radius: 5px; padding: 1px 8px; text-shadow: none; }
+  #balken { position: absolute; left: 20px; bottom: 20px; width: min(300px, 28vw); font-weight: bold; }
+  .bal { height: 20px; background: rgba(10,14,40,.6); border-radius: 5px; margin-top: 6px; position: relative; overflow: hidden; }
+  .bal i { position: absolute; inset: 0; width: 100%; } .bal span { position: relative; padding-left: 8px; font-size: .9rem; line-height: 20px; }
+  #tasche { position: absolute; right: 16px; bottom: 16px; text-align: right; }
+  #faecher { display: flex; gap: 6px; justify-content: flex-end; }
+  .fach { width: 58px; height: 58px; border-radius: 9px; background: rgba(10,14,40,.55); border: 3px solid transparent; position: relative; font-size: 1.65rem; display: grid; place-items: center; }
+  .fach.an { border-color: #fff; transform: translateY(-7px); }
+  .fach small { position: absolute; right: 4px; bottom: 0; font-size: .8rem; font-weight: bold; } .fach em { position: absolute; left: 4px; top: 0; font-size: .72rem; font-style: normal; }
+  #muni { font-size: 1.7rem; font-weight: 900; margin-bottom: 10px; }
+  #muni small { font-size: 1rem; }
+  #bauTasten { margin-top: 8px; font-size: .9rem; font-weight: bold; } #bauTasten span { margin-left: 10px; } #bauTasten .an { color: #ffd23f; }
+  #fortschritt { position: absolute; left: 50%; top: 56%; width: 180px; height: 10px; margin-left: -90px; border-radius: 5px; background: rgba(0,0,0,.5); overflow: hidden; } #fortschritt i { display: block; height: 100%; background: #fff; }
+  .schaden { position: absolute; font-weight: 900; font-size: 1.4rem; left: 0; top: 0; }
+  #karte { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); width: min(84vmin, 760px); height: min(84vmin, 760px); border: 4px solid #fff; border-radius: 14px; box-sizing: border-box; }
+
+  .schirm { position: fixed; inset: 0; background: rgba(16,20,60,.72); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; padding: 16px; }
+  .schirm h2 { font-size: clamp(2.2rem, 7vw, 4.6rem); margin: 0; font-style: italic; font-weight: 900; text-shadow: 4px 4px 0 #e63946; }
+  .schirm p { margin: 0; font-size: 1.2rem; line-height: 1.6; } .schirm .gross { align-self: center; }
+  #ende { background: linear-gradient(transparent, rgba(16,20,60,.9) 65%); justify-content: flex-end; padding-bottom: 6vh; }
+  @media (max-width: 900px) { .fach { width: 44px; height: 44px; font-size: 1.2rem; } #rechts, #mini { width: 140px; } #mini { height: 140px; } }
+</style>
+</head>
+<body>
+<div id="hud" class="weg">
+  <div id="sturmBild" class="weg"></div><div id="rot"></div><div id="rohr" class="weg"></div>
+  <div id="kreuz"><i></i><i></i><i></i><i></i></div><div id="treffer"></div>
+  <div id="meldungen"></div><div id="mitte"></div><div id="hinweis"></div>
+  <div id="fortschritt" class="weg"><i></i></div>
+  <div id="rechts"><canvas id="mini" width="200" height="200"></canvas><div id="zahlen"><span id="uhr"></span><span id="uebrig"></span><span id="kills"></span></div></div>
+  <div id="balken"><div class="bal"><i id="schildB" style="background:#3a86ff"></i><span id="schildT"></span></div><div class="bal"><i id="lebenB" style="background:#38b000"></i><span id="lebenT"></span></div></div>
+  <div id="tasche"><div id="muni"></div><div id="faecher"></div><div id="bauTasten"></div></div>
+  <div id="zahlenFlug"></div>
+  <canvas id="karte" class="weg" width="760" height="760"></canvas>
+</div>
+
+<div id="menu">
+  <h1>BATTLE<br>ROAL</h1>
+  <div id="stempel">NICHT FÜR KINDER!</div>
+  <div>24 Spieler springen auf die Insel. Nur einer holt die Krone.</div>
+  <div><div class="reihe" style="justify-content:space-between"><b id="levelT"></b><span id="statT"></span></div><div id="xpBalken"><i></i></div></div>
+  <div class="reihe"><button class="wahl" id="skinL" aria-label="Voriger Skin">◀</button><span id="skinName"></span><button class="wahl" id="skinR" aria-label="Nächster Skin">▶</button></div>
+  <div class="reihe" id="stufen"></div>
+  <button class="gross" id="los">Los geht's</button>
+  <div id="steuerung">
+    <b>W A S D</b><span>Laufen (Shift = rennen)</span><b>Leertaste</b><span>Springen, aus dem Luftschiff hüpfen</span>
+    <b>Maus</b><span>Links schießen, rechts zielen</span><b>1 bis 6</b><span>Hacke und Fächer (oder Mausrad)</span>
+    <b>Q · C · F</b><span>Wand, Rampe, Boden bauen</span><b>E</b><span>Truhe öffnen, Waffe tauschen</span>
+    <b>R · M · B</b><span>Nachladen, große Karte, Tanzen</span>
+  </div>
+</div>
+<div id="pause" class="schirm weg"><h2>Pause</h2><button class="gross" id="weiter">Weiterspielen</button><button class="wahl" id="insMenu">Zurück zum Menü</button></div>
+<div id="ende" class="schirm weg"><h2 id="endeT"></h2><p id="endeS"></p><div class="reihe" style="justify-content:center"><button class="gross" id="nochmal">Nochmal</button><button class="wahl" id="zuschau">Zuschauen</button></div></div>
+<script type="module" src="spiel.js"></script>
+</body>
+</html>
