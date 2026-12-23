@@ -32,8 +32,21 @@ export const SKINS = [
   { name: 'Astro-Alma', level: 6, haut: 0x8d5524, hemd: 0xf1f1f1, hose: 0xdadada, kopf: 'astro' },
   { name: 'Ritter Blech', level: 8, haut: 0xc0c7cf, hemd: 0x9aa5b1, hose: 0x7b8794, kopf: 'ritter' },
   { name: 'Goldkrone', level: 10, haut: 0xffd23f, hemd: 0xffb703, hose: 0x9d4edd, kopf: 'krone' },
+  // Aus dem Battle Pass (siehe pass.js)
+  { name: 'Frosch-Fritz', haut: 0x5fbf3f, hemd: 0xffd166, hose: 0x2a7f62, kopf: 'frosch' },
+  { name: 'Kürbis-Karl', haut: 0xf77f00, hemd: 0x2d2a32, hose: 0x5a3d1e, kopf: 'kuerbis' },
+  { name: 'Pinguin-Paul', haut: 0x22283a, hemd: 0x22283a, hose: 0xf4a300, kopf: 'pinguin' },
+  { name: 'Alien-Ali', haut: 0x9bf06b, hemd: 0x6c4cd6, hose: 0x2f2a55, kopf: 'alien' },
+  { name: 'Zauberer Zack', haut: 0xf2c199, hemd: 0x4527a0, hose: 0x311b72, kopf: 'zauberer' },
+  { name: 'Drachen-Dora', haut: 0xd62839, hemd: 0xa4161a, hose: 0x5c0f14, kopf: 'drache' },
+  // Aus dem Laden (preis in Talern)
+  { name: 'Koch Kalle', preis: 120, haut: 0xc68642, hemd: 0xffffff, hose: 0x444b5a, kopf: 'koch' },
+  { name: 'Panda-Pam', preis: 180, haut: 0xffffff, hemd: 0x2b2b33, hose: 0x2b2b33, kopf: 'panda' },
+  { name: 'Pizza-Pete', preis: 240, haut: 0xffcf5c, hemd: 0xc1272d, hose: 0x3f8f35, kopf: 'pizza' },
+  { name: 'Einhorn-Ella', preis: 350, haut: 0xffffff, hemd: 0xff8fc7, hose: 0xb388eb, kopf: 'einhorn' },
 ];
 
+const dreh90 = [Math.PI / 2, 0, 0];
 function kopfTeile(s) {
   const augen = (f = 0x111111, z = -.215) => [-1, 1].flatMap(q => [teil('box', [.11, .12, .02], [q * .1, .25, z + .008], 0xffffff), teil('box', [.06, .09, .02], [q * .09, .24, z - .006], f), teil('box', [.022, .025, .02], [q * .09 + .015, .27, z - .012], 0xffffff), teil('box', [.13, .025, .025], [q * .1, .335, z], 0x3b2a20, [0, 0, q * -.15])]).concat(teil('box', [.13, .025, .02], [.01, .11, z + .008], 0x7a3b2e));
   const k = (f = s.haut) => teil('box', [.42, .42, .4], [0, .22, 0], f);
@@ -47,11 +60,48 @@ function kopfTeile(s) {
     case 'hai': return [teil('box', [.5, .5, .5], [0, .26, .03], s.haut), teil('box', [.36, .3, .04], [0, .2, -.23], 0xf2c199), ...augen(0x111111, -.255), teil('kegel', [.16, .34], [0, .62, .1], s.haut, [.4, 0, 0]), ...[-.15, -.05, .05, .15].map(x => teil('kegel', [.045, .1], [x, .37, -.24], 0xffffff, [Math.PI, 0, 0]))];
     case 'astro': return [teil('ball', [.33], [0, .26, 0], 0xffffff), teil('box', [.4, .26, .12], [0, .27, -.25], 0xffb703), teil('box', [.42, .06, .1], [0, .43, -.24], 0xcfd8dc)];
     case 'ritter': return [k(), teil('box', [.46, .2, .44], [0, .38, 0], s.hemd), teil('box', [.32, .05, .04], [0, .25, -.2], 0x111111), teil('box', [.05, .22, .42], [0, .56, .02], 0xe63946)];
+    case 'frosch': return [k(), teil('box', [.36, .035, .02], [0, .1, -.205], 0x2a5c1d), ...[-1, 1].flatMap(x => [teil('ball', [.13], [x * .14, .47, -.08], s.haut), teil('ball', [.09], [x * .14, .48, -.15], 0xffffff), teil('ball', [.045], [x * .14, .48, -.225], 0x111111), teil('box', [.07, .04, .02], [x * .15, .16, -.205], 0xff9fae)])];
+    case 'kuerbis': return [teil('ball', [.32], [0, .27, 0], s.haut), ...[-1, 0, 1].map(x => teil('box', [.13, .5, .56], [x * .17, .27, 0], x ? 0xe56f00 : 0xff9225)), teil('zyl', [.04, .06, .16], [0, .58, 0], 0x4f7a28, [.2, 0, .2]), teil('kegel', [.08, .12], [-.12, .34, -.28], 0xffe14d), teil('kegel', [.08, .12], [.12, .34, -.28], 0xffe14d), teil('box', [.32, .07, .04], [0, .15, -.28], 0xffe14d), teil('box', [.05, .045, .05], [-.06, .17, -.285], 0xe56f00), teil('box', [.05, .045, .05], [.08, .13, -.285], 0xe56f00)];
+    case 'pinguin': return [k(), teil('box', [.36, .28, .02], [0, .17, -.2], 0xffffff), ...augen(0x111111, -.225), teil('kegel', [.08, .2], [0, .15, -.3], 0xf4a300, [-Math.PI / 2, 0, 0]), teil('box', [.5, .1, .48], [0, .02, 0], 0xe63946), teil('box', [.1, .26, .05], [.15, -.12, -.24], 0xe63946)];
+    case 'alien': return [teil('ball', [.31], [0, .36, .02], s.haut), teil('box', [.24, .2, .24], [0, .1, 0], s.haut), ...[-1, 1].flatMap(x => [teil('box', [.13, .19, .05], [x * .13, .33, -.26], 0x14141f, [0, 0, x * -.35]), teil('box', [.035, .05, .02], [x * .11, .38, -.29], 0xffffff), teil('zyl', [.015, .015, .24], [x * .13, .72, 0], s.haut, [0, 0, x * -.35]), teil('ball', [.055], [x * .17, .85, 0], 0xff5d8f)]), teil('box', [.1, .025, .02], [0, .1, -.13], 0x3b7a2a)];
+    case 'zauberer': return [k(), ...augen(), teil('zyl', [.42, .42, .04], [0, .43, 0], 0x311b72), teil('kegel', [.27, .7], [0, .78, .03], s.hemd, [.12, 0, 0]), teil('zyl', [.265, .28, .07], [0, .48, 0], 0xffd23f), ...[[.1, .66], [-.09, .75], [.02, .92]].map(([x, y]) => teil('ball', [.035], [x, y, -.16 + (y - .66) * .28], 0xffe98a)), teil('box', [.36, .3, .08], [0, -.02, -.2], 0xffffff), teil('kegel', [.14, .26], [0, -.25, -.2], 0xffffff, [Math.PI, 0, 0])];
+    case 'drache': return [k(), ...augen(0xffd23f), teil('box', [.3, .16, .2], [0, .1, -.27], 0xe5484d), ...[-1, 1].flatMap(x => [teil('ball', [.025], [x * .08, .16, -.38], 0x3a0509), teil('kegel', [.07, .34], [x * .17, .56, .08], 0xffd23f, [.5, 0, x * -.25]), teil('kegel', [.03, .08], [x * .1, .01, -.35], 0xffffff, [Math.PI, 0, 0]), teil('kegel', [.1, .24], [x * .28, .3, .06], 0xa4161a, [0, 0, x * -1.3])]), ...[0, 1, 2].map(i => teil('kegel', [.06, .16], [0, .47 - i * .13, .1 + i * .07], 0xffd23f, [.6 + i * .4, 0, 0]))];
+    case 'koch': return [k(), ...augen(), teil('box', [.2, .05, .04], [0, .15, -.215], 0x2b1a10), teil('zyl', [.23, .22, .2], [0, .5, 0], 0xffffff), teil('ball', [.2], [-.12, .68, 0], 0xffffff), teil('ball', [.2], [.12, .68, .04], 0xf4f4f4), teil('ball', [.19], [0, .74, -.06], 0xffffff)];
+    case 'panda': return [teil('box', [.48, .44, .42], [0, .22, 0], s.haut), ...[-1, 1].flatMap(x => [teil('ball', [.1], [x * .2, .47, .02], 0x22222a), teil('box', [.14, .15, .02], [x * .12, .26, -.215], 0x22222a, [0, 0, x * .3]), teil('box', [.05, .06, .02], [x * .11, .27, -.23], 0xffffff)]), teil('box', [.18, .11, .05], [0, .11, -.22], 0xf1f1f1), teil('box', [.07, .045, .03], [0, .15, -.25], 0x22222a)];
+    case 'pizza': return [teil('kegel', [.42, .62], [0, .3, 0], 0xffcf5c, [Math.PI, Math.PI / 2, 0]).scale(1, 1, .4), teil('box', [.82, .13, .2], [0, .62, 0], 0xb8752f), ...[[-.17, .5], [.16, .46], [0, .18]].map(([x, y]) => teil('zyl', [.065, .065, .04], [x, y, -.15 + (.5 - y) * .12], 0xc1272d, dreh90)), ...[-1, 1].flatMap(x => [teil('ball', [.06], [x * .07, .36, -.14], 0xffffff), teil('ball', [.03], [x * .07, .36, -.195], 0x111111)])];
+    case 'einhorn': return [k(), ...augen(0x7b2cbf), teil('box', [.26, .15, .14], [0, .1, -.25], 0xffd6ea), teil('kegel', [.06, .36], [0, .62, -.1], 0xffd23f, [-.3, 0, 0]), ...[-1, 1].map(x => teil('kegel', [.07, .17], [x * .16, .5, .02], 0xffffff)), ...[0xff5d8f, 0xffca3a, 0x8ac926, 0x4cc9f0, 0xb14bff].map((f, i) => teil('box', [.13, .15, .12], [(i % 2 - .5) * .05, .46 - i * .11, .2 + (i % 2) * .03], f))];
     default: return [k(), ...augen(0x5a189a), teil('zyl', [.24, .22, .1], [0, .46, 0], 0xff9e00), ...[0, 1, 2, 3, 4].map(i => teil('kegel', [.06, .16], [Math.cos(i * 1.257) * .19, .58, Math.sin(i * 1.257) * .19], 0xff9e00))];
   }
 }
 
-export function baueFigur(skin) {
+// ---------- Gleiter und Tänze ----------
+export const GLEITER = [
+  { name: 'Normal', level: 1 }, { name: 'Biene', farben: [0xffd23f, 0x22222a, 0xffd23f, 0x22222a, 0xffd23f], dazu: 'fuehler' }, { name: 'Regenbogen', farben: [0xff4d4d, 0xff9f1c, 0xffe14d, 0x4fd65a, 0x3a9bff] },
+  { name: 'Eisflügel', farben: [0xdff8ff, 0x8be9ff, 0x4fb8e8], fluegel: true }, { name: 'Goldschirm', farben: [0xffc53a, 0xffe58a, 0xffc53a, 0xffe58a, 0xffc53a] }, { name: 'Drachenflügel', farben: [0xa4161a, 0xd62839, 0xff6b35], fluegel: true },
+  { name: 'Melone', preis: 80, farben: [0x2f9e44, 0xff5d73, 0xff5d73, 0xff5d73, 0x2f9e44] }, { name: 'Fledermaus', preis: 160, farben: [0x2b2440, 0x4a3a78, 0x7a5cc0], fluegel: true },
+];
+export const TAENZE = [{ name: 'Winker', level: 1 }, { name: 'Roboter' }, { name: 'Kreisel' }, { name: 'Hampelmann' }, { name: 'Welle' }, { name: 'Kosmonaut' }, { name: 'Hühnchen', preis: 100 }, { name: 'Luftgitarre', preis: 150 }];
+// Körperhaltung für Tanz nr zum Zeitpunkt t: Arme (a), seitlich (z), Beine (b), Oberkörper (o), Höhe (h), Drehung (d)
+export function tanzPose(nr, t) {
+  const s = Math.sin(t), k = Math.cos(t), ruck = Math.round(s * 1.4) / 1.4, p = Math.max;
+  switch (nr) {
+    case 1: return { al: 1.57 * p(0, ruck), ar: 1.57 * p(0, -ruck), zl: -.1, zr: .1, bl: 0, br: 0, ox: 0, oy: ruck * .6, oz: 0, h: Math.abs(ruck) * .05, d: 0 };
+    case 2: return { al: 0, ar: 0, zl: -1.5, zr: 1.5, bl: 0, br: .5, ox: 0, oy: 0, oz: s * .1, h: Math.abs(s) * .1, d: t * 1.3 };
+    case 3: { const q = (s + 1) / 2; return { al: 0, ar: 0, zl: -.2 - q * 2.6, zr: .2 + q * 2.6, bl: q * .5, br: -q * .5, ox: 0, oy: 0, oz: 0, h: q * .3, d: 0 }; }
+    case 4: return { al: .2, ar: .2, zl: -1.5 + s * .7, zr: 1.5 + s * .7, bl: s * .2, br: -s * .2, ox: 0, oy: 0, oz: s * .22, h: Math.abs(k) * .06, d: k * .2 };
+    case 5: return { al: 1 + Math.sin(t * .4) * .8, ar: 1 - Math.sin(t * .4) * .8, zl: -.8, zr: .8, bl: Math.sin(t * .4) * .5, br: -Math.sin(t * .4) * .5, ox: Math.sin(t * .3) * .3, oy: 0, oz: 0, h: .45 + Math.sin(t * .35) * .25, d: t * .22 };
+    case 6: return { al: -.5, ar: -.5, zl: -.9 - Math.abs(s) * .7, zr: .9 + Math.abs(s) * .7, bl: p(0, s) * .8, br: p(0, -s) * .8, ox: -.35 + k * .2, oy: 0, oz: 0, h: Math.abs(s) * .08, d: Math.sin(t * .25) };
+    case 7: return { al: 1.5, ar: .8 + Math.sin(t * 2) * .35, zl: -.35, zr: -.35, bl: .5 + s * .15, br: -.3, ox: .25 + s * .15, oy: .3, oz: s * .1, h: Math.abs(s) * .05, d: s * .25 };
+    default: return { al: 1.6 + s * 1.4, ar: 1.6 - s * 1.4, zl: -.5, zr: .5, bl: p(0, s) * .9, br: p(0, -s) * .9, ox: 0, oy: Math.sin(t / 2) * .6, oz: s * .15, h: Math.abs(s) * .18, d: 0 };
+  }
+}
+export function baueGleiter(nr, hemd) {
+  const g = GLEITER[nr] || GLEITER[0], f = g.farben || [hemd, 0xffffff, hemd, 0xffffff, hemd], stab = [teil('box', [.05, 1.4, .05], [-.35, 2.2, 0], 0x333333, [0, 0, .25]), teil('box', [.05, 1.4, .05], [.35, 2.2, 0], 0x333333, [0, 0, -.25])];
+  if (g.fluegel) return netz([...stab, teil('box', [.3, .16, 1.5], [0, 2.85, 0], f[0]), teil('kegel', [.16, .5], [0, 2.87, -.95], f[0], [-Math.PI / 2, 0, 0]), ...[-1, 1].flatMap(x => [0, 1, 2, 3].flatMap(i => [teil('box', [.6, .07, 1.45 - i * .28], [x * (.4 + i * .52), 2.92 + Math.sin(i * 1.1) * .22, i * .1], f[i % 3], [0, x * -.18, x * (.3 - i * .22)]), teil('kegel', [.12, .4], [x * (.4 + i * .52), 2.88 + Math.sin(i * 1.1) * .22, .85 - i * .04], f[(i + 1) % 3], dreh90)]))]);
+  return netz([...stab, ...[-2, -1, 0, 1, 2].map(i => teil('box', [.62, .1, 1.5], [i * .58, 3 - i * i * .1, 0], f[i + 2], [0, 0, -i * .2])), ...(g.dazu ? [-1, 1].flatMap(x => [teil('box', [.04, .5, .04], [x * .2, 3.25, -.75], 0x22222a, [-.5, 0, x * -.3]), teil('ball', [.09], [x * .28, 3.48, -.88], 0x22222a)]) : [])]);
+}
+
+export function baueFigur(skin, gleiterNr = 0) {
   const f = new THREE.Group(), ober = new THREE.Group(); ober.position.y = .75; f.add(ober);
   const dunkel = new THREE.Color(skin.hemd).multiplyScalar(.72).getHex(), hell = new THREE.Color(skin.hemd).lerp(new THREE.Color(0xffffff), .35).getHex(), hoseD = new THREE.Color(skin.hose).multiplyScalar(.7).getHex();
   const rumpf = netz([teil('box', [.5, .62, .3], [0, .31, 0], skin.hemd), teil('box', [.44, .2, .02], [0, .5, -.155], hell), teil('box', [.025, .5, .02], [0, .33, -.16], dunkel),
@@ -69,15 +119,13 @@ export function baueFigur(skin) {
   const hand = new THREE.Group(); hand.position.set(.2, .48, -.42);
   ober.add(rumpf, kopf, al, ar, hand); f.add(bl, br);
   // Gleiter (Regenschirm aus bunten Streifen)
-  const gleiter = netz([teil('box', [.05, 1.4, .05], [-.35, 2.2, 0], 0x333333, [0, 0, .25]), teil('box', [.05, 1.4, .05], [.35, 2.2, 0], 0x333333, [0, 0, -.25]),
-    ...[-2, -1, 0, 1, 2].map(i => teil('box', [.62, .1, 1.5], [i * .58, 3 - i * i * .1, 0], i % 2 ? 0xffffff : skin.hemd, [0, 0, -i * .2]))]);
+  const gleiter = baueGleiter(gleiterNr, skin.hemd);
   gleiter.visible = false; f.add(gleiter);
   return { gruppe: f, ober, kopf, al, ar, bl, br, hand, gleiter, inHand: null };
 }
 
 // ---------- Waffen-Modelle (zeigen nach -z) ----------
 const metall = 0x3a4250;
-const dreh90 = [Math.PI / 2, 0, 0];
 const MODELLE = {
   hacke: () => [teil('zyl', [.035, .045, .95], [0, .1, 0], 0x8a5a34), teil('zyl', [.05, .05, .2], [0, -.26, 0], 0x33415c), teil('box', [.13, .16, .18], [0, .55, 0], 0x4a5568), teil('box', [.08, .1, .34], [0, .56, -.2], 0xb0bec5, [.12, 0, 0]), teil('box', [.08, .1, .3], [0, .56, .2], 0xb0bec5, [-.12, 0, 0]), teil('kegel', [.075, .26], [0, .53, -.48], 0xeceff1, [-Math.PI / 2 - .2, 0, 0]), teil('box', [.16, .05, .1], [0, .51, .37], 0xeceff1), teil('box', [.14, .03, .2], [0, .6, 0], 0xffd23f)],
   pistole: f => [teil('box', [.09, .12, .44], [0, .05, -.12], metall), teil('box', [.1, .05, .4], [0, .12, -.13], f), teil('zyl', [.03, .03, .07], [0, .07, -.36], 0x111111, dreh90), teil('box', [.085, .23, .11], [0, -.09, .05], 0x222222, [.18, 0, 0]), teil('box', [.095, .03, .1], [0, -.05, .04], f), teil('box', [.02, .02, .13], [0, -.075, -.08], metall), teil('box', [.02, .07, .02], [0, -.045, -.14], metall), teil('box', [.02, .035, .03], [0, .16, -.3], 0xff595e), teil('box', [.05, .035, .03], [0, .16, .04], 0x111111), ...[0, 1, 2].map(i => teil('box', [.106, .04, .012], [0, .12, .03 - i * .025], 0x222222))],
@@ -99,6 +147,7 @@ const MODELLE = {
   trank: () => [teil('zyl', [.07, .13, .1], [0, .1, 0], 0x9be7ff), teil('zyl', [.13, .14, .2], [0, -.04, 0], 0x3ab8f0), teil('zyl', [.146, .146, .06], [0, -.05, 0], 0xffffff), teil('zyl', [.05, .05, .08], [0, .18, 0], 0x9be7ff), teil('zyl', [.045, .055, .07], [0, .25, 0], 0x8a5a34), teil('ball', [.03], [.05, .02, -.11], 0xffffff)],
   fass: () => [teil('zyl', [.2, .17, .18], [0, -.09, 0], 0x4361ee), teil('zyl', [.17, .2, .18], [0, .09, 0], 0x4361ee), teil('zyl', [.21, .21, .04], [0, 0, 0], 0xffd23f), teil('zyl', [.185, .185, .03], [0, -.17, 0], 0xb0bec5), teil('zyl', [.185, .185, .03], [0, .17, 0], 0xb0bec5), teil('zyl', [.07, .07, .1], [0, .23, 0], 0x8a5a34), teil('box', [.13, .13, .03], [0, .01, -.2], 0xffffff, [0, 0, .785]), teil('box', [.07, .07, .03], [0, .01, -.21], 0x4cc9f0, [0, 0, .785])],
   muni: () => [teil('box', [.36, .22, .24], [0, 0, 0], 0x5c6b45), teil('box', [.38, .05, .26], [0, .11, 0], 0x47543a), teil('box', [.12, .025, .04], [0, .17, 0], 0x222222), teil('box', [.02, .05, .04], [-.06, .15, 0], 0x222222), teil('box', [.02, .05, .04], [.06, .15, 0], 0x222222), teil('box', [.2, .1, .01], [0, 0, -.125], 0xffd23f), ...[-.06, 0, .06].map(x => teil('box', [.025, .07, .015], [x, 0, -.13], 0x9c5a2e)), teil('box', [.05, .08, .02], [0, .08, .13], 0xb0bec5)],
+  taler: () => [teil('zyl', [.2, .2, .06], [0, 0, 0], 0xffc53a, dreh90), teil('zyl', [.16, .16, .075], [0, 0, 0], 0xd9962b, dreh90), teil('box', [.18, .05, .09], [0, -.06, 0], 0xffe58a), ...[-1, 0, 1].map(x => teil('kegel', [.035, .13], [x * .065, .02, -.02], 0xffe58a)), ...[-1, 0, 1].map(x => teil('kegel', [.035, .13], [x * .065, .02, .02], 0xffe58a))],
   holz: () => [teil('box', [.6, .1, .16], [0, -.05, -.1], 0xb07b43), teil('box', [.6, .1, .16], [0, -.05, .1], 0xa06a35), teil('box', [.6, .1, .16], [0, .06, 0], 0xc08a50)],
 };
 const lager = {};
@@ -125,6 +174,16 @@ export const WAFFEN_SKINS = [
   { name: 'Regenbogen', level: 8, leuchtet: .3, fliesst: .12, male: g => schraeg(g, ['#ff4d4d', '#ff9f1c', '#ffe14d', '#4fd65a', '#3a9bff', '#a24dff']) },
   { name: 'Pures Gold', level: 10, leuchtet: .3, male: g => { fuell(g, '#ffc53a'); g.fillStyle = '#ffe58a'; for (let i = 0; i < 4; i++) { g.fillRect(0, i * 32, 128, 7); } g.fillStyle = '#d9962b'; for (let i = 0; i < 4; i++) g.fillRect(0, i * 32 + 22, 128, 4); for (let i = 0; i < 6; i++) punkt(g, ...streu(i + 5), 3, '#ffffff'); } },
   { name: 'Neon-Netz', level: 12, leuchtet: .9, fliesst: .06, male: g => { fuell(g, '#0c0c1e'); g.lineWidth = 5; for (let i = 0; i < 4; i++) { g.strokeStyle = '#00f5d4'; g.strokeRect(-9, i * 32 + 10, 150, 32); g.strokeStyle = '#ff2fd0'; g.strokeRect(i * 32 + 10, -9, 32, 150); } } },
+  // Aus dem Battle Pass
+  { name: 'Blitze', male: g => { fuell(g, '#2457d6'); g.fillStyle = '#ffe14d'; for (const [x, y] of [[14, 8], [78, 8], [46, 70], [110, 70], [-18, 70]]) { g.beginPath(); for (const [a, b] of [[18, 0], [2, 28], [14, 28], [6, 52], [30, 20], [17, 20], [27, 0]]) g.lineTo(x + a, y + b); g.fill(); } } },
+  { name: 'Herzen', male: g => { fuell(g, '#ffd6e6'); for (const [x, y] of [[32, 30], [96, 30], [0, 94], [64, 94], [128, 94]]) { g.fillStyle = '#ff2f6d'; g.beginPath(); g.arc(x - 9, y - 6, 11, 0, 7); g.arc(x + 9, y - 6, 11, 0, 7); g.fill(); g.beginPath(); g.moveTo(x - 19, y - 1); g.lineTo(x + 19, y - 1); g.lineTo(x, y + 22); g.fill(); } } },
+  { name: 'Melone', male: g => { fuell(g, '#ff5d73'); g.fillStyle = '#2f9e44'; g.fillRect(0, 0, 128, 24); g.fillStyle = '#e9ffd9'; g.fillRect(0, 24, 128, 9); for (let i = 0; i < 9; i++) { g.fillStyle = '#26141a'; g.beginPath(); g.ellipse(10 + (i * 43) % 118, 52 + i % 3 * 26, 4, 7, 0, 0, 7); g.fill(); } } },
+  { name: 'Drachenhaut', leuchtet: .2, male: g => { fuell(g, '#5c0f14'); for (let j = 4; j >= -1; j--) for (let i = -1; i < 5; i++) { const x = i * 32 + (j % 2 ? 16 : 0), y = j * 32; punkt(g, x + 16, y + 10, 18, '#7d161c'); punkt(g, x + 16, y + 7, 15, '#d62839'); punkt(g, x + 16, y + 1, 6, '#ff8a5c'); } } },
+  { name: 'Gewitter', leuchtet: .8, fliesst: .09, male: g => { fuell(g, '#141a3a'); for (const [w, f] of [[7, '#3b6bff'], [2.5, '#e8f4ff']]) { g.strokeStyle = f; g.lineWidth = w; for (let i = 0; i < 4; i++) { g.beginPath(); for (let k = 0; k <= 8; k++) g.lineTo(i * 32 + 16 + (k % 8 ? Math.sin(k * 7.3 + i * 3) * 13 : 0), k * 16); g.stroke(); } } } },
+  // Aus dem Laden
+  { name: 'Kuh', preis: 60, male: g => { fuell(g, '#ffffff'); for (let i = 0; i < 9; i++) { const [x, y] = streu(i * 2 + 1); punkt(g, x, y, 13, '#23232b'); punkt(g, x + 11, y + 6, 9, '#23232b'); } } },
+  { name: 'Sternchen', preis: 90, leuchtet: .3, male: g => { fuell(g, '#0d6e6e'); g.fillStyle = '#ffe14d'; for (const [x, y] of [[32, 32], [96, 32], [0, 96], [64, 96], [128, 96]]) { g.beginPath(); for (let k = 0; k < 10; k++) { const r = k % 2 ? 7 : 18, w = k * .628 - 1.57; g.lineTo(x + Math.cos(w) * r, y + Math.sin(w) * r); } g.fill(); } } },
+  { name: 'Keks', preis: 130, male: g => { fuell(g, '#d9a05b'); for (let i = 0; i < 40; i++) punkt(g, ...streu(i + 9), 2, '#c08843'); for (let i = 0; i < 12; i++) { const [x, y] = streu(i * 2); punkt(g, x, y, 8, '#4a2a16'); punkt(g, x - 2, y - 2, 3, '#7a4a2c'); } } },
 ];
 const skinMat = nr => {
   const s = WAFFEN_SKINS[nr]; if (s.mat) return s.mat; const t = male(s.male);

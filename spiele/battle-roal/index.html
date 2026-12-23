@@ -66,12 +66,30 @@
   .schaden { position: absolute; font-weight: 900; font-size: 1.4rem; left: 0; top: 0; }
   #karte { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); width: min(84vmin, 760px); height: min(84vmin, 760px); border: 4px solid #fff; border-radius: 14px; box-sizing: border-box; }
 
+  /* ---------- Battle Pass und Laden ---------- */
+  .taler::before, .muenze { content: ''; display: inline-block; width: .95em; height: .95em; margin-right: .35em; border-radius: 50%; vertical-align: -.12em; background: radial-gradient(circle at 38% 35%, #fff3b0 0 18%, #ffc53a 20% 58%, #d9962b 60%); box-shadow: 0 0 0 1px #8a5a14; }
+  .konto { font-size: 1.25rem; }
+  .wahl.gold { background: linear-gradient(#ffd96b, #f2a71b); color: #2b1a00; } .wahl:disabled { background: #444c78; color: #aab; cursor: default; filter: none; }
+  .punkt { background: #e63946; color: #fff; border-radius: 99px; padding: 1px 8px; font-size: .85em; }
+  .seite { position: fixed; inset: 0; box-sizing: border-box; padding: 18px 3vw; display: flex; flex-direction: column; gap: 12px; background: #171c48; overflow: hidden; }
+  .seite header { display: flex; align-items: center; gap: 20px; } .seite h2 { margin: 0; font-size: 2.2rem; font-style: italic; text-shadow: 3px 3px 0 #e63946; } .zurueck { margin-left: auto; }
+  #passBalken { height: 12px; margin-top: 6px; background: #33408a; border-radius: 6px; overflow: hidden; } #passBalken i { display: block; height: 100%; background: #ffc53a; }
+  #passReihe { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 10px; flex: none; }
+  .stufe { flex: none; width: 118px; display: grid; grid-template-rows: 168px 30px 168px; gap: 6px; text-align: center; } .stufe > b { background: #33408a; border-radius: 6px; line-height: 30px; } .stufe.ok > b { background: #ffc53a; color: #2b1a00; }
+  .stufe.titel { width: 74px; align-items: center; font-weight: bold; }
+  .preis { background: #28306b; border: 3px solid #3c478f; border-radius: 10px; padding: 5px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; font-size: .88rem; min-width: 0; }
+  .preis.gold { background: #57431a; border-color: #a87a1e; } .preis.leer { background: none; border: 2px dashed #333d80; } .preis img { width: 78px; height: 78px; object-fit: contain; } .preis small { opacity: .8; font-weight: normal; }
+  .preis em { font-style: normal; font-size: .8rem; opacity: .85; } .preis.geht { border-color: #7dff6b; } .preis.geht em { background: #38b000; opacity: 1; border-radius: 5px; padding: 1px 9px; } .preis.da { opacity: .55; } .preis .muenze { width: 46px; height: 46px; margin: 14px 0 0; }
+  #ladenWaren { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; overflow-y: auto; flex: 1; align-content: start; }
+  .ware { background: #28306b; border-radius: 12px; padding: 10px; display: flex; flex-direction: column; align-items: center; gap: 7px; } .ware img { width: 120px; height: 120px; object-fit: contain; } .ware:not(.meins) img { opacity: .8; } .ware .wahl { padding: 6px 10px; font-size: .92rem; } .ware .kauf { background: #1c7c3c; }
+  .traegt { color: #ffd23f; font-weight: bold; padding: 6px; } .zu { font-size: .88rem; padding: 6px; opacity: .85; }
+
   .schirm { position: fixed; inset: 0; background: rgba(16,20,60,.72); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; padding: 16px; }
   .schirm h2 { font-size: clamp(2.2rem, 7vw, 4.6rem); margin: 0; font-style: italic; font-weight: 900; text-shadow: 4px 4px 0 #e63946; }
   .schirm p { margin: 0; font-size: 1.2rem; line-height: 1.6; } .schirm .gross { align-self: center; }
   #ende { background: linear-gradient(transparent, rgba(16,20,60,.9) 65%); justify-content: flex-end; padding-bottom: 6vh; }
   @media (max-width: 900px) { .fach { width: 44px; height: 44px; font-size: 1.2rem; } #rechts, #mini { width: 140px; } #mini { height: 140px; } }
-  @media (max-height: 760px) { #menu h1 br, #worum { display: none; } #menu h1 { font-size: 2.7rem; word-spacing: .1em; } #stempel { font-size: 1rem; } #los { font-size: 1.4rem; padding: 10px 34px; } }
+  @media (max-height: 760px) { #menu h1 br, #worum { display: none; } #menu h1 { font-size: 2.7rem; word-spacing: .1em; } #stempel { font-size: .85rem; padding: 2px 10px; } #menu { gap: 8px; } #werkstatt > b { display: none; } #waffeName .ikon { height: 40px; width: 40px; } .stufe { grid-template-rows: 146px 26px 146px; } .preis img { width: 60px; height: 60px; } .preis .muenze { margin-top: 4px; } .stufe > b { line-height: 26px; } #los { font-size: 1.4rem; padding: 10px 34px; } }
 </style>
 </head>
 <body>
@@ -80,7 +98,7 @@
   <div id="kreuz"><i></i><i></i><i></i><i></i></div><div id="treffer"></div>
   <div id="meldungen"></div><div id="mitte"></div><div id="hinweis"></div>
   <div id="fortschritt" class="weg"><i></i></div>
-  <div id="rechts"><canvas id="mini" width="200" height="200"></canvas><div id="zahlen"><span id="uhr"></span><span id="uebrig"></span><span id="kills"></span></div></div>
+  <div id="rechts"><canvas id="mini" width="200" height="200"></canvas><div id="zahlen"><span id="uhr"></span><span id="uebrig"></span><span id="kills"></span></div><b class="taler" id="talerT"></b></div>
   <div id="balken"><div class="bal"><i id="schildB" style="background:#3a86ff"></i><span id="schildT"></span></div><div class="bal"><i id="lebenB" style="background:#38b000"></i><span id="lebenT"></span></div></div>
   <div id="tasche"><div id="muni"></div><div id="faecher"></div><div id="bauTasten"></div></div>
   <div id="zahlenFlug"></div>
@@ -92,6 +110,7 @@
   <div id="stempel">NICHT FÜR KINDER!</div>
   <div id="worum">24 Spieler springen auf die Insel. Nur einer holt die Krone.</div>
   <div><div class="reihe" style="justify-content:space-between"><b id="levelT"></b><span id="statT"></span></div><div id="xpBalken"><i></i></div></div>
+  <div class="reihe" id="kasse"><button class="wahl gold" id="passKnopf">Battle Pass</button><button class="wahl" id="ladenKnopf">Laden</button><b class="konto"></b></div>
   <div class="reihe"><button class="wahl" id="skinL" aria-label="Voriger Skin">◀</button><span id="skinName"></span><button class="wahl" id="skinR" aria-label="Nächster Skin">▶</button></div>
   <div id="werkstatt"><b>Waffen-Werkstatt</b>
     <div class="reihe"><button class="wahl" id="waffeL" aria-label="Vorige Waffe">◀</button><span id="waffeName"></span><button class="wahl" id="waffeR" aria-label="Nächste Waffe">▶</button></div>
@@ -105,6 +124,11 @@
     <b>R · M · B</b><span>Nachladen, große Karte, Tanzen</span>
   </div></details>
 </div>
+<div id="pass" class="seite weg"><header><h2>Battle Pass</h2><b class="konto"></b><button class="wahl zurueck">Zurück</button></header>
+  <div><div id="passInfo"></div><div id="passBalken"><i></i></div></div>
+  <div class="reihe"><button class="wahl gold" id="alleHolen"></button><button class="wahl" id="goldKauf"></button></div>
+  <div id="passReihe"></div><small>Taler bekommst du nur durchs Spielen: für Kills, gute Plätze, Siege und aus Truhen. Der Pass läuft nie ab.</small></div>
+<div id="laden" class="seite weg"><header><h2>Laden</h2><b class="konto"></b><button class="wahl zurueck">Zurück</button></header><div class="reihe" id="ladenTabs"></div><div id="ladenWaren"></div></div>
 <div id="pause" class="schirm weg"><h2>Pause</h2><button class="gross" id="weiter">Weiterspielen</button><button class="wahl" id="insMenu">Zurück zum Menü</button></div>
 <div id="ende" class="schirm weg"><h2 id="endeT"></h2><p id="endeS"></p><div class="reihe" style="justify-content:center"><button class="gross" id="nochmal">Nochmal</button><button class="wahl" id="zuschau">Zuschauen</button></div></div>
 <script type="module" src="spiel.js"></script>

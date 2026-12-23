@@ -1,7 +1,8 @@
 // spiel.js – Battle Roal: Regeln, Steuerung, Bots, Bauen, Sturm und Anzeigen
 import * as THREE from 'three';
 import * as W from './welt.js';
-import { SKINS, WAFFEN_SKINS, skinsBewegen, baueFigur, modell, baueTruhe, lichtstrahl, baueLuftschiff, teil, verschmelze } from './figuren.js';
+import { ladenStarten } from './pass.js';
+import { GLEITER, tanzPose, SKINS, WAFFEN_SKINS, skinsBewegen, baueFigur, baueGleiter, modell, baueTruhe, lichtstrahl, baueLuftschiff, teil, verschmelze } from './figuren.js';
 
 // ================= Einstellungen (hier darf man herumprobieren!) =================
 const SPIELER = 24;                 // du + 23 Bots
@@ -44,7 +45,8 @@ const gauss = () => (R() + R() + R() - 1.5) * 1.15;
 const hex = f => '#' + f.toString(16).padStart(6, '0');
 function gewichtet(l, g) { let s = l.reduce((a, x) => a + g(x), 0) * R(); for (const x of l) if ((s -= g(x)) <= 0) return x; return l[0]; }
 const lade = () => { try { return JSON.parse(localStorage.getItem('battle-roal')) || {}; } catch { return {}; } };
-const stand = { xp: 0, siege: 0, kills: 0, spiele: 0, skin: 0, stufe: 'normal', waffenSkins: {}, ...lade() };
+const stand = { xp: 0, siege: 0, kills: 0, spiele: 0, skin: 0, stufe: 'normal', waffenSkins: {}, taler: 0, besitz: [], geholt: [], goldPass: false, gleiter: 0, tanz: 0, ...lade() };
+stand.passXp ??= stand.xp; // wer schon gespielt hat, startet nicht bei null
 const sichere = () => { try { localStorage.setItem('battle-roal', JSON.stringify(stand)); } catch { /* egal */ } };
 const levelVon = xp => Math.floor(Math.sqrt(xp / 60)) + 1, xpFuer = l => 60 * (l - 1) ** 2;
 
@@ -64,13 +66,18 @@ addEventListener('resize', () => { kam.aspect = innerWidth / innerHeight; kam.up
 
 // ================= Icons: jedes 3D-Modell wird einmal von der Seite fotografiert =================
 const ikonBilder = {}, foto = {};
+function posiere(m, p) { m.al.rotation.set(p.al, 0, p.zl); m.ar.rotation.set(p.ar, 0, p.zr); m.bl.rotation.x = p.bl; m.br.rotation.x = p.br; m.ober.rotation.set(p.ox, p.oy, p.oz); }
 function ikonBild(typ, skin = 0) {
   const k = typ + skin; if (ikonBilder[k]) return ikonBilder[k];
   if (!foto.maler) {
     foto.maler = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); foto.maler.setSize(160, 160, false); foto.szene = new THREE.Scene(); foto.kam = new THREE.OrthographicCamera(-1, 1, 1, -1, .1, 20);
     const l = new THREE.DirectionalLight(0xffffff, 2.6); l.position.set(-2, 4, 5); foto.szene.add(new THREE.HemisphereLight(0xffffff, 0x9aa4c0, 2.6), l);
   }
-  const m = modell(typ, 0xe8edf2, skin), g = new THREE.Group(), heil = !!HEIL[typ] || typ === 'holz' || typ === 'muni'; m.rotation.set(heil ? .35 : 0, heil ? .4 : -Math.PI / 2 + .3, 0, 'XYZ'); g.add(m); g.rotation.z = heil ? 0 : typ === 'hacke' ? -.5 : .5; foto.szene.add(g);
+  const g = new THREE.Group();
+  if (typ === 'skin' || typ === 'tanz') { const f = baueFigur(SKINS[typ === 'skin' ? skin : stand.skin]); g.add(f.gruppe); f.hand.visible = false; f.gruppe.rotation.y = Math.PI + .35; if (typ === 'tanz') posiere(f, tanzPose(skin, [1.2, 1.2, 1, 1, .9, 2, 1.4, 1][skin] || 1)); else { f.al.rotation.z = -.25; f.ar.rotation.z = .25; } g.updateMatrixWorld(true); f.gleiter.removeFromParent(); }
+  else if (typ === 'gleiter') { const f = baueGleiter(skin, SKINS[stand.skin].hemd); f.rotation.set(.5, .3, 0); g.add(f); }
+  else { const m = modell(typ, 0xe8edf2, skin), heil = !!HEIL[typ] || ['holz', 'muni', 'taler'].includes(typ); m.rotation.set(heil ? .35 : 0, heil ? .4 : -Math.PI / 2 + .3, 0, 'XYZ'); g.add(m); g.rotation.z = heil ? 0 : typ === 'hacke' ? -.5 : .5; }
+  foto.szene.add(g);
   const b = new THREE.Box3().setFromObject(g, true), c = b.getCenter(V()), s = b.getSize(V()), h = Math.max(s.x, s.y) / 2 * 1.1;
   Object.assign(foto.kam, { left: -h, right: h, top: h, bottom: -h }); foto.kam.position.set(c.x, c.y, c.z + 8); foto.kam.updateProjectionMatrix(); foto.maler.render(foto.szene, foto.kam); foto.szene.remove(g);
   const roh = atob(foto.maler.domElement.toDataURL('image/png').split(',')[1]), z = new Uint8Array(roh.length); for (let i = 0; i < z.length; i++) z[i] = roh.charCodeAt(i);
@@ -152,7 +159,7 @@ let phase = 'menu', pause = false, zeit = 0, ich, zuschauer = null, hatGewonnen 
 const flug = { t: 0, a: V(), b: V(), dauer: 21, netz: baueLuftschiff() }; flug.netz.visible = false; szene.add(flug.netz);
 const lebende = () => alle.filter(c => c.zustand !== 'tot');
 function neueFigur(name, skin, bot) {
-  const m = baueFigur(skin); szene.add(m.gruppe);
+  const m = baueFigur(skin, bot ? (R() < .5 ? Math.floor(R() * GLEITER.length) : 0) : stand.gleiter); szene.add(m.gruppe);
   const c = { name, skin, bot, m, x: 0, y: 0, z: 0, vy: 0, yaw: 0, pitch: 0, leben: 100, schild: 0, faecher: [null, null, null, null, null], hand: 0, muni: { leicht: 0, mittel: 0, schrot: 0, schwer: 0, raketen: 0, energie: 0 },
     holz: START_HOLZ, kills: 0, zustand: 'schiff', amBoden: false, laden: 0, takt: 0, heilt: 0, schwung: 0, geh: 0, tempo: 0, tanz: 0, zielt: false, boden: null, sturmT: 0, eis: 0, waffenSkin: bot && R() < .5 ? Math.floor(R() * WAFFEN_SKINS.length) : 0 };
   alle.push(c); nimmHand(c, 0); return c;
@@ -172,10 +179,11 @@ const scheibe = new THREE.CircleGeometry(.55, 20).rotateX(-Math.PI / 2), scheibe
 const neueWaffe = (glueck = 0) => { const typ = gewichtet(Object.keys(WAFFEN), k => WAFFEN[k].gew); return { art: 'waffe', typ, selten: Math.min(4, SELTEN.indexOf(gewichtet(SELTEN, s => s.gewicht)) + (R() < glueck ? 1 : 0)), mag: WAFFEN[typ].magazin }; };
 const neuesHeil = () => { const typ = gewichtet(['verband', 'medkit', 'trank', 'fass'], k => ({ verband: 4, medkit: 2, trank: 5, fass: 2 })[k]); return { art: 'heil', typ, anzahl: typ === 'verband' ? 5 : typ === 'trank' ? 3 : 1 }; };
 const neueMuni = (typ = wahl(Object.keys(MUNI))) => ({ art: 'muni', typ, anzahl: MUNI[typ][1] });
+const bildVon = d => ['holz', 'muni', 'taler'].includes(d.art) ? d.art : d.typ;
 function legeHin(d, x, y, z, streu = 0) {
   if (streu) { const w = R() * 6.28, h = { x, y, z }; W.schiebe(h, Math.cos(w) * streu, Math.sin(w) * streu); x = h.x; z = h.z; }
   y = W.bodenBei(x, z, y + .3).y;
-  const g = new THREE.Group(), m = modell(d.art === 'holz' ? 'holz' : d.art === 'muni' ? 'muni' : d.typ, d.art === 'waffe' ? SELTEN[d.selten].farbe : 0xffffff);
+  const g = new THREE.Group(), m = modell(bildVon(d), d.art === 'waffe' ? SELTEN[d.selten].farbe : 0xffffff);
   m.position.y = .55; if (d.art === 'waffe') m.scale.setScalar(1.25); g.add(m);
   const f = d.art === 'waffe' ? SELTEN[d.selten].farbe : d.art === 'heil' ? 0x7ae7ff : 0xffe08a;
   scheibenMat[f] ??= new THREE.MeshBasicMaterial({ color: f, transparent: true, opacity: .5, depthWrite: false });
@@ -184,10 +192,11 @@ function legeHin(d, x, y, z, streu = 0) {
   g.position.set(x, y, z); szene.add(g); const b = { d, x, y, z, g, m, sperre: streu ? .6 : 0 }; beute.push(b); return b;
 }
 function beuteWeg(b) { szene.remove(b.g); beute.splice(beute.indexOf(b), 1); }
-const beschreib = d => d.art === 'waffe' ? `${SELTEN[d.selten].name}: ${WAFFEN[d.typ].name}` : d.art === 'heil' ? `${HEIL[d.typ].name} (${d.anzahl})` : d.art === 'holz' ? 'Holz' : MUNI[d.typ][0];
+const beschreib = d => d.art === 'waffe' ? `${SELTEN[d.selten].name}: ${WAFFEN[d.typ].name}` : d.art === 'heil' ? `${HEIL[d.typ].name} (${d.anzahl})` : d.art === 'holz' ? 'Holz' : d.art === 'taler' ? `${d.anzahl} Taler` : MUNI[d.typ][0];
 // Versucht etwas einzustecken. true = geklappt
 function steckEin(c, d) {
   if (d.art === 'holz') { c.holz = Math.min(999, c.holz + d.anzahl); return true; }
+  if (d.art === 'taler') { if (c === ich) { stand.taler += d.anzahl; c.taler = (c.taler || 0) + d.anzahl; sichere(); piep(1319, .12, .25, 'triangle'); piep(1760, .2, .25, 'triangle', 1760, .08); } return true; }
   if (d.art === 'muni') { c.muni[d.typ] += d.anzahl; return true; }
   if (d.art === 'heil') {
     const s = c.faecher.find(f => f?.typ === d.typ && f.anzahl < HEIL[d.typ].max);
@@ -200,7 +209,7 @@ function steckEin(c, d) {
 function truheAuf(t) {
   if (t.offen) return; t.offen = true; t.auf = .001;
   const x = t.x, z = t.z, w = neueWaffe(.45);
-  legeHin(w, x, t.y, z, 1.2); legeHin(neueMuni(WAFFEN[w.typ].muni), x, t.y, z, 1.3); legeHin(neuesHeil(), x, t.y, z, 1.4); legeHin({ art: 'holz', anzahl: 40 }, x, t.y, z, 1.3);
+  legeHin(w, x, t.y, z, 1.2); legeHin(neueMuni(WAFFEN[w.typ].muni), x, t.y, z, 1.3); legeHin(neuesHeil(), x, t.y, z, 1.4); legeHin({ art: 'holz', anzahl: 40 }, x, t.y, z, 1.3); legeHin({ art: 'taler', anzahl: Math.round(zw(3, 8)) }, x, t.y, z, 1.2);
   spritz(x, t.y + .7, z, [0xffd23f, 0xffffff], 18, 3.5); const l = lautBei(x, z); if (l > .3) melodie([523, 659, 784, 1047], .07);
 }
 function beuteVerteilen() {
@@ -320,7 +329,7 @@ function scheideAus(c, von) {
   saeule(c.x, c.y, c.z); spritz(c.x, c.y + 1, c.z, KONFETTI, 26, 5); piep(700, .5, .3 * lautBei(c.x, c.z) + (von === ich ? .15 : 0), 'triangle', 1600);
   if (von && von !== c) { von.kills++; melde(`<b>${von.name}</b> ${(t => ikon(t, von.bot ? von.waffenSkin : stand.waffenSkins[t] || 0))(WAFFEN[ding(von)?.typ] ? ding(von).typ : 'hacke')} ${c.name}`, von === ich || c === ich); if (von === ich) gross(`${c.name} ausgeschaltet!`); } else melde(`${c.name} wurde vom Sturm geschnappt`, c === ich);
   for (const f of c.faecher) if (f) legeHin(f, c.x, c.y, c.z, 1.3);
-  if (c.bot) { const w = c.faecher.find(f => f?.art === 'waffe'); if (w) legeHin(neueMuni(WAFFEN[w.typ].muni), c.x, c.y, c.z, 1.4); if (R() < .6) legeHin(neuesHeil(), c.x, c.y, c.z, 1.5); legeHin({ art: 'holz', anzahl: 50 }, c.x, c.y, c.z, 1.2); }
+  if (c.bot) { const w = c.faecher.find(f => f?.art === 'waffe'); if (w) legeHin(neueMuni(WAFFEN[w.typ].muni), c.x, c.y, c.z, 1.4); if (R() < .6) legeHin(neuesHeil(), c.x, c.y, c.z, 1.5); legeHin({ art: 'holz', anzahl: 50 }, c.x, c.y, c.z, 1.2); if (von === ich) legeHin({ art: 'taler', anzahl: 5 }, c.x, c.y, c.z, 1.1); }
   if (c === ich) { zuschauer = von && von !== ich ? von : null; ende(false); }
   else if (zuschauer === c) zuschauer = von || null;
   const l = lebende(); if (l.length === 1 && l[0] === ich) ende(true);
@@ -376,7 +385,7 @@ function figurZeigen(c, dt) {
   if (c.zustand === 'gleiten') { al = ar = 3; bl = Math.sin(zeit * 3) * .2; br = -bl; m.hand.visible = false; }
   if (c.laden > 0) { al = .8 + Math.sin(zeit * 12) * .3; m.hand.rotation.x = -.5; }
   if (!c.amBoden && c.zustand === 'laufen') { bl = .7; br = -.4; }
-  if (c.tanz) { const t = (c.tanz += dt) * 7; al = 1.6 + Math.sin(t) * 1.4; ar = 1.6 - Math.sin(t) * 1.4; zl = -.5; zr = .5; bl = Math.max(0, Math.sin(t)) * .9; br = Math.max(0, -Math.sin(t)) * .9; m.ober.rotation.set(0, Math.sin(t / 2) * .6, Math.sin(t) * .15); m.gruppe.position.y += Math.abs(Math.sin(t)) * .18; m.hand.visible = false; }
+  if (c.tanz) { const q = tanzPose(c.bot ? 0 : stand.tanz, (c.tanz += dt) * 7); posiere(m, q); m.gruppe.position.y += q.h; m.gruppe.rotation.y += q.d; m.hand.visible = false; return; }
   m.al.rotation.set(al, 0, zl); m.ar.rotation.set(ar, 0, zr); m.bl.rotation.x = bl; m.br.rotation.x = br;
 }
 function ladeUndHeile(c, dt) {
@@ -513,7 +522,7 @@ function ichLauf(dt) {
   // Einsammeln
   naheTruhe = naheBeute = null; let bt = 2.6, bb = 2.1;
   for (const k of truhen) { const e = Math.hypot(k.x - c.x, k.z - c.z); if (!k.offen && e < bt && Math.abs(k.y - c.y) < 1.8) { bt = e; naheTruhe = k; } }
-  for (const k of beute.slice()) { const e = Math.hypot(k.x - c.x, k.z - c.z); if (e > bb || Math.abs(k.y - c.y) > 1.6 || k.sperre > 0) continue; if (e < 1.4 && steckEin(c, k.d)) { melde(`+ ${ikon(k.d.art === 'holz' ? 'holz' : k.d.art === 'muni' ? 'muni' : k.d.typ)} ${beschreib(k.d)}`); piep(740, .07, .2, 'triangle', 1100); beuteWeg(k); } else if (k.d.art === 'waffe' || k.d.art === 'heil') { bb = e; naheBeute = k; } }
+  for (const k of beute.slice()) { const e = Math.hypot(k.x - c.x, k.z - c.z); if (e > bb || Math.abs(k.y - c.y) > 1.6 || k.sperre > 0) continue; if (e < 1.4 && steckEin(c, k.d)) { melde(`+ ${ikon(bildVon(k.d))} ${beschreib(k.d)}`); piep(740, .07, .2, 'triangle', 1100); beuteWeg(k); } else if (k.d.art === 'waffe' || k.d.art === 'heil') { bb = e; naheBeute = k; } }
 }
 
 // ================= Kamera =================
@@ -569,7 +578,7 @@ function anzeigen(dt) {
   for (let i = fliegend.length - 1; i >= 0; i--) { const f = fliegend[i]; f.t += dt; const p = f.p.clone(); p.y += f.t * 1.4; p.project(kam); if (f.t > .9) { f.e.remove(); fliegend.splice(i, 1); continue; } f.e.style.transform = `translate(${(p.x + 1) / 2 * innerWidth}px,${(1 - p.y) / 2 * innerHeight}px)`; f.e.style.opacity = p.z > 1 ? 0 : 1 - f.t; }
   if ((hudT -= dt) > 0) return; hudT = .08; const c = ich, d = ding(c), w = waffe(c);
   $('lebenB').style.width = c.leben + '%'; $('lebenT').textContent = `❤️ ${Math.ceil(c.leben)}`; $('schildB').style.width = c.schild + '%'; $('schildT').textContent = `🛡️ ${Math.ceil(c.schild)}`;
-  $('uebrig').textContent = `👥 ${lebende().length}`; $('kills').textContent = `🏆 ${c.kills}`; $('uhr').textContent = sturm.stufe < 0 ? '✈️' : `${sturm.zieht ? '🌀' : '⏱️'} ${minuten(sturm.t)}`;
+  $('talerT').textContent = stand.taler; $('uebrig').textContent = `👥 ${lebende().length}`; $('kills').textContent = `🏆 ${c.kills}`; $('uhr').textContent = sturm.stufe < 0 ? '✈️' : `${sturm.zieht ? '🌀' : '⏱️'} ${minuten(sturm.t)}`;
   while (zeilen[0] && zeit - zeilen[0].z > 7) zeilen.shift(); const zt = zeilen.map(z => `<div>${z.t}</div>`).join(''); if ($('meldungen').innerHTML !== zt) $('meldungen').innerHTML = zt;
   const f = JSON.stringify([c.faecher, c.hand, bauArt]); if (f !== faecherAlt) {
     faecherAlt = f; $('faecher').innerHTML = [{ hacke: 1 }, ...c.faecher].map((x, i) => { const b = !x ? '' : meinIkon(x.hacke ? 'hacke' : x.typ), n = x?.art === 'waffe' ? x.mag : x?.anzahl || ''; return `<div class="fach ${i === c.hand && !bauArt ? 'an' : ''}" ${x?.art === 'waffe' ? `style="background:${hex(SELTEN[x.selten].farbe)}cc"` : ''}><em>${i + 1}</em>${b}<small>${n}</small></div>`; }).join('');
@@ -587,23 +596,29 @@ function anzeigen(dt) {
 
 // ================= Ablauf =================
 let skinNr = stand.skin; const level = () => levelVon(stand.xp);
+const pass = ladenStarten({
+  stand, sichere, level, bild: (art, nr) => art === 'waffe' ? ikonBild('gewehr', nr) : ikonBild(art, nr),
+  klang: gut => { tonAn(); melodie(gut ? [659, 880, 1175] : [220, 180], .08); },
+  neuMalen: () => { menuZeigen(); werkWaffe(0); },
+  anziehen: (art, nr) => { if (art === 'skin') stand.skin = skinNr = nr; else if (art === 'waffe') for (const t of werkListe) stand.waffenSkins[t] = nr; else stand[art] = nr; sichere(); },
+});
 function menuZeigen() {
-  const l = level(), a = xpFuer(l), b = xpFuer(l + 1), s = SKINS[skinNr], zu = s.level > l;
+  const l = level(), a = xpFuer(l), b = xpFuer(l + 1), s = SKINS[skinNr], zu = pass.gesperrt('skin', skinNr);
   $('levelT').textContent = `Level ${l}`; $('statT').textContent = `👑 ${stand.siege} Siege · 🏆 ${stand.kills} Kills`; $('xpBalken').firstChild.style.width = (stand.xp - a) / (b - a) * 100 + '%';
-  $('skinName').textContent = zu ? `🔒 ${s.name} (Level ${s.level})` : s.name; $('los').disabled = zu; if (!zu) { stand.skin = skinNr; sichere(); }
+  $('skinName').textContent = zu ? `🔒 ${s.name} (${zu})` : s.name; $('los').disabled = !!zu; if (!zu) { stand.skin = skinNr; sichere(); }
   $('stufen').innerHTML = Object.entries(STUFEN).map(([k, v]) => `<button class="wahl ${stand.stufe === k ? 'an' : ''}" data-stufe="${k}">${v.name}</button>`).join('');
   for (const c of alle) szene.remove(c.m.gruppe); alle.length = 0; ich = neueFigur('Du', s, false); Object.assign(ich, { x: -7.7, z: 24, y: W.hoehe(-7.7, 24), yaw: 0, zustand: 'laufen', amBoden: true, tanz: zu ? 0 : .01 });
 }
 // ---------- Waffen-Werkstatt ----------
 const werkListe = ['hacke', ...Object.keys(WAFFEN)]; let werkNr = 3, werkSkin = 0, werkModell = null;
 function werkstatt() {
-  const typ = werkListe[werkNr], s = WAFFEN_SKINS[werkSkin], zu = s.level > level(); if (!zu) { stand.waffenSkins[typ] = werkSkin; sichere(); }
-  $('waffeName').innerHTML = `${ikon(typ, werkSkin)}<br>${typ === 'hacke' ? 'Hacke' : WAFFEN[typ].name}`; $('wskinName').textContent = zu ? `🔒 ${s.name} (Level ${s.level})` : s.name;
+  const typ = werkListe[werkNr], s = WAFFEN_SKINS[werkSkin], zu = pass.gesperrt('waffe', werkSkin); if (!zu) { stand.waffenSkins[typ] = werkSkin; sichere(); }
+  $('waffeName').innerHTML = `${ikon(typ, werkSkin)}<br>${typ === 'hacke' ? 'Hacke' : WAFFEN[typ].name}`; $('wskinName').textContent = zu ? `🔒 ${s.name} (${zu})` : s.name;
   if (werkModell) szene.remove(werkModell); werkModell = modell(typ, 0xb8bec7, werkSkin); werkModell.scale.setScalar(1.55); werkModell.position.set(-9.05, W.hoehe(-9, 22) + 1.45, 22); szene.add(werkModell);
 }
 const werkWaffe = d => { werkNr = (werkNr + d + werkListe.length) % werkListe.length; werkSkin = stand.waffenSkins[werkListe[werkNr]] || 0; werkstatt(); }, werkWechsel = d => { werkSkin = (werkSkin + d + WAFFEN_SKINS.length) % WAFFEN_SKINS.length; werkstatt(); };
 $('waffeL').onclick = () => werkWaffe(-1); $('waffeR').onclick = () => werkWaffe(1); $('wskinL').onclick = () => werkWechsel(-1); $('wskinR').onclick = () => werkWechsel(1);
-$('alleSkin').onclick = () => { if (WAFFEN_SKINS[werkSkin].level > level()) return; for (const t of werkListe) stand.waffenSkins[t] = werkSkin; sichere(); $('alleSkin').textContent = 'Haben jetzt alle!'; setTimeout(() => { $('alleSkin').textContent = 'Für alle Waffen'; }, 1500); };
+$('alleSkin').onclick = () => { if (pass.gesperrt('waffe', werkSkin)) return; for (const t of werkListe) stand.waffenSkins[t] = werkSkin; sichere(); $('alleSkin').textContent = 'Haben jetzt alle!'; setTimeout(() => { $('alleSkin').textContent = 'Für alle Waffen'; }, 1500); };
 $('stufen').onclick = e => { const s = e.target.dataset.stufe; if (s) { stand.stufe = s; sichere(); menuZeigen(); } };
 $('skinL').onclick = () => { skinNr = (skinNr + SKINS.length - 1) % SKINS.length; menuZeigen(); }; $('skinR').onclick = () => { skinNr = (skinNr + 1) % SKINS.length; menuZeigen(); };
 $('los').onclick = () => { tonAn(); fang(); starte(); };
@@ -616,10 +631,10 @@ function starte() {
   beuteVerteilen(); $('menu').classList.add('weg'); $('hud').classList.remove('weg'); phase = 'spiel'; stand.spiele++; sichere(); gross('Such dir einen Landeplatz!'); melodie([392, 523, 659, 784, 659, 784], .12);
 }
 function ende(sieg) {
-  if (phase === 'ende') return; phase = 'ende'; hatGewonnen = sieg; const platz = sieg ? 1 : ich.platz, xp = ich.kills * 25 + (SPIELER - platz) * 5 + (sieg ? 150 : 0), vor = level(); stand.xp += xp; stand.kills += ich.kills; if (sieg) stand.siege++; sichere();
+  if (phase === 'ende') return; phase = 'ende'; hatGewonnen = sieg; const platz = sieg ? 1 : ich.platz, xp = ich.kills * 25 + (SPIELER - platz) * 5 + (sieg ? 150 : 0), vor = level(); const passVor = pass.stufe(), lohn = ich.kills * 5 + SPIELER - platz + (sieg ? 50 : 0); stand.taler += lohn; stand.passXp += xp; stand.xp += xp; stand.kills += ich.kills; if (sieg) stand.siege++; sichere();
   geist.visible = false; bauArt = null; for (const k in taste) taste[k] = false; maus.l = maus.r = false; ich.zielt = false; if (sieg) { ich.tanz = .01; ich.tempo = 0; melodie([523, 523, 523, 659, 784, 0, 659, 784, 1047, 1047], .14); } else melodie([523, 494, 440, 392], .2);
   $('endeT').textContent = sieg ? 'Du holst die Krone! 👑' : `Platz ${platz} von ${SPIELER}`; const neu = [...SKINS, ...WAFFEN_SKINS].filter(s => s.level > vor && s.level <= level()).map(s => s.name);
-  $('endeS').innerHTML = `${ich.kills} Kills · +${xp} XP · Level ${level()}${neu.length ? `<br>Neu freigeschaltet: <b>${neu.join(', ')}</b>` : ''}`; $('zuschau').classList.toggle('weg', sieg); setTimeout(() => { $('ende').classList.remove('weg'); document.exitPointerLock?.(); }, sieg ? 1500 : 900);
+  $('endeS').innerHTML = `${ich.kills} Kills · +${xp} XP · Level ${level()}<br>${ikon('taler')} +${lohn} Taler${ich.taler ? ` und ${ich.taler} gefunden` : ''} · Battle Pass Stufe ${pass.stufe()}${pass.stufe() > passVor ? ' <b>(neue Belohnung!)</b>' : ''}${neu.length ? `<br>Neu freigeschaltet: <b>${neu.join(', ')}</b>` : ''}`; $('zuschau').classList.toggle('weg', sieg); setTimeout(() => { $('ende').classList.remove('weg'); document.exitPointerLock?.(); }, sieg ? 1500 : 900);
 }
 $('nochmal').onclick = () => { try { sessionStorage.setItem('battle-roal-nochmal', '1'); } catch { /* egal */ } location.reload(); };
 $('zuschau').onclick = () => { $('ende').classList.add('weg'); gross('Du schaust zu. Drücke Esc für das Menü.'); fang(); phase = 'zuschauen'; };
@@ -657,4 +672,4 @@ function bild(jetzt) {
 menuZeigen(); werkWaffe(0); requestAnimationFrame(bild);
 try { if (sessionStorage.getItem('battle-roal-nochmal')) { sessionStorage.removeItem('battle-roal-nochmal'); $('los').focus(); } } catch { /* egal */ }
 // Zum Testen in der Browser-Konsole
-window.battleRoal = { WAFFEN, WAFFEN_SKINS, modell, raketen, maler, szene, kamera: kam, alle, taste, maus, sturm, flug, truhen, beute, bauten, W, tick, starte, baue, nimmHand, steckEin, schade, bild, oeffne: truheAuf, legeHin, ikonBild, kamPos: () => kam.position, get ich() { return ich; }, get phase() { return phase; }, set pause(v) { pause = v; }, baumodus(a) { bauArt = a; }, zeichnen(dt = .016) { for (const c of alle) figurZeigen(c, dt); kamera(dt); hudT = 0; anzeigen(dt); zeichneWelt(dt); maler.render(szene, kam); } };
+window.battleRoal = { stand, pass, WAFFEN, WAFFEN_SKINS, modell, raketen, maler, szene, kamera: kam, alle, taste, maus, sturm, flug, truhen, beute, bauten, W, tick, starte, baue, nimmHand, steckEin, schade, bild, oeffne: truheAuf, legeHin, ikonBild, kamPos: () => kam.position, get ich() { return ich; }, get phase() { return phase; }, set pause(v) { pause = v; }, baumodus(a) { bauArt = a; }, zeichnen(dt = .016) { for (const c of alle) figurZeigen(c, dt); kamera(dt); hudT = 0; anzeigen(dt); zeichneWelt(dt); maler.render(szene, kam); } };
