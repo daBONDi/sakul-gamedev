@@ -47,10 +47,11 @@
   #meldungen { position: absolute; left: 16px; top: 16px; font-size: .95rem; line-height: 1.55; }
   #mitte { position: absolute; top: 19%; width: 100%; text-align: center; font-size: 1.9rem; font-weight: 900; font-style: italic; opacity: 0; transition: opacity .3s; }
   #hinweis { position: absolute; top: 60%; width: 100%; text-align: center; font-weight: bold; font-size: 1.15rem; }
-  #hinweis b, #bauTasten b { background: #fff; color: #14183c; border-radius: 5px; padding: 1px 8px; text-shadow: none; }
+  #hinweis b, #bauTasten b, #tierHud b { background: #fff; color: #14183c; border-radius: 5px; padding: 1px 8px; text-shadow: none; }
   #balken { position: absolute; left: 20px; bottom: 20px; width: min(300px, 28vw); font-weight: bold; }
   .bal { height: 20px; background: rgba(10,14,40,.6); border-radius: 5px; margin-top: 6px; position: relative; overflow: hidden; }
   .bal i { position: absolute; inset: 0; width: 100%; } .bal span { position: relative; padding-left: 8px; font-size: .9rem; line-height: 20px; }
+  #tierHud { position: absolute; left: 20px; bottom: 82px; display: flex; align-items: center; gap: 10px; font-weight: bold; line-height: 1.5; } #tierHud .ikon { width: 66px; height: 66px; } #tierHud .muede { opacity: .45; }
   #tasche { position: absolute; right: 16px; bottom: 16px; text-align: right; }
   #faecher { display: flex; gap: 6px; justify-content: flex-end; }
   .fach { width: 58px; height: 58px; border-radius: 9px; background: rgba(10,14,40,.55); border: 3px solid transparent; position: relative; font-size: 1.65rem; display: grid; place-items: center; }
@@ -88,6 +89,7 @@
   #pauseAufgaben .aufgabe { padding: 4px 12px; } #pauseAufgaben .ikon { width: 36px; height: 36px; }
   #kasse .wahl { padding: 9px 11px; }
   #cheat { position: fixed; left: 50%; top: 40%; transform: translate(-50%,-50%) rotate(-3deg); background: #ffc53a; color: #2b1a00; font-size: 2rem; font-weight: 900; font-style: italic; padding: 18px 34px; border-radius: 12px; border: 4px solid #fff; pointer-events: none; text-align: center; }
+  .ware small { text-align: center; min-height: 2.5em; }
   .traegt { color: #ffd23f; font-weight: bold; padding: 6px; } .zu { text-align: center; font-size: .88rem; padding: 6px; opacity: .85; }
 
   .schirm { position: fixed; inset: 0; background: rgba(16,20,60,.72); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; padding: 16px; }
@@ -105,6 +107,7 @@
   <div id="meldungen"></div><div id="mitte"></div><div id="hinweis"></div>
   <div id="fortschritt" class="weg"><i></i></div>
   <div id="rechts"><canvas id="mini" width="200" height="200"></canvas><div id="zahlen"><span id="uhr"></span><span id="uebrig"></span><span id="kills"></span></div><b class="taler" id="talerT"></b></div>
+  <div id="tierHud" class="weg"></div>
   <div id="balken"><div class="bal"><i id="schildB" style="background:#3a86ff"></i><span id="schildT"></span></div><div class="bal"><i id="lebenB" style="background:#38b000"></i><span id="lebenT"></span></div></div>
   <div id="tasche"><div id="muni"></div><div id="faecher"></div><div id="bauTasten"></div></div>
   <div id="zahlenFlug"></div>
@@ -127,7 +130,7 @@
     <b>W A S D</b><span>Laufen (Shift = rennen)</span><b>Leertaste</b><span>Springen, aus dem Luftschiff hüpfen</span>
     <b>Maus</b><span>Links schießen, rechts zielen</span><b>1 bis 6</b><span>Hacke und Fächer (oder Mausrad)</span>
     <b>Q · C · F</b><span>Wand, Rampe, Boden bauen</span><b>E</b><span>Truhe öffnen, Waffe tauschen</span>
-    <b>R · M · B</b><span>Nachladen, große Karte, Tanzen</span>
+    <b>G</b><span>Kraft vom Kuscheltier</span><b>R · M · B</b><span>Nachladen, große Karte, Tanzen</span>
   </div></details>
 </div>
 <div id="pass" class="seite weg"><header><h2>Battle Pass</h2><b class="konto"></b><button class="wahl zurueck">Zurück</button></header>

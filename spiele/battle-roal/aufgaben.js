@@ -14,6 +14,7 @@ const ARTEN = {
   runde: { text: n => `Spiele ${n} Runden zu Ende`, ziele: [2, 3], bild: 'medkit', taler: 15 },
   platz: { text: n => n === 1 ? 'Komm unter die besten 10' : `Komm ${n}-mal unter die besten 10`, ziele: [1, 2], bild: 'rakete', taler: 25 },
   tanz: { text: n => n === 1 ? 'Tanze in einer Runde' : `Tanze in ${n} Runden`, ziele: [1, 2], bild: 'konfetti', taler: 10 },
+  tier: { text: n => `Benutze ${n}-mal eine Kuscheltier-Kraft`, ziele: [2, 3], bild: 'tier', taler: 20 },
   landen: { text: (n, ort) => `Lande hier: ${ort}`, ziele: [1], bild: 'plopp', taler: 15 },
 };
 const XP = 40; // Pass-XP je Aufgabe
