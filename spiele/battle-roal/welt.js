@@ -373,7 +373,7 @@ export function weltBauen(szene, verschmelze, teil) {
   // Pflanzen
   const stamm = 0x7a4a26, kringel = (n, f) => Array.from({ length: n }, (_, i) => f(i * 6.283 / n, i)), form = {
     tanne: [teil('zyl', [.16, .3, 1.8], [0, .8, 0], stamm), ...kringel(4, a => teil('box', [.5, .16, .14], [Math.cos(a) * .3, .12, Math.sin(a) * .3], 0x68401f, [0, -a, -.4])),
-      ...[[1.7, 1.7, 1.9, 0x256b3b], [1.45, 1.6, 2.8, 0x2d7d46], [1.15, 1.5, 3.7, 0x35915a], [.85, 1.35, 4.5, 0x3d9d62], [.5, 1.1, 5.3, 0x49ae70]].flatMap(([r, hh, y, f], k) => [teil('kegel', [r, hh], [0, y, 0], f, [0, k * .7, 0]), ...kringel(6, a => teil('kegel', [r * .2, r * .5], [Math.cos(a + k) * r * .84, y - hh * .5, Math.sin(a + k) * r * .84], f, [0, -a - k, -1.9]))])],
+      ...[[1.7, 1.7, 1.9, 0x256b3b], [1.45, 1.6, 2.8, 0x2d7d46], [1.15, 1.5, 3.7, 0x35915a], [.85, 1.35, 4.5, 0x3d9d62], [.5, 1.1, 5.3, 0x49ae70]].flatMap(([r, hh, y, f], k) => [teil('kegel', [r, hh], [0, y, 0], f, [0, k * .7, 0]), ...kringel(6, a => teil('halm', [r * .2, r * .5], [Math.cos(a + k) * r * .84, y - hh * .5, Math.sin(a + k) * r * .84], f, [0, -a - k, -1.9]))])],
     baum: [teil('zyl', [.18, .34, 2.5], [0, 1.2, 0], stamm), ...kringel(5, a => teil('box', [.55, .18, .16], [Math.cos(a) * .34, .14, Math.sin(a) * .34], 0x68401f, [0, -a, -.4])), teil('zyl', [.07, .11, 1.1], [.4, 2.2, .1], stamm, [0, 0, -.8]), teil('zyl', [.06, .1, 1], [-.35, 2.3, -.1], stamm, [0, 0, .8]),
       teil('ball', [1.35], [0, 3.4, 0], 0x4fa52f), teil('ball', [1], [1, 2.95, .4], 0x5cb338), teil('ball', [.95], [-1, 3.1, -.3], 0x58ad35), teil('ball', [.9], [.1, 3, -1], 0x4fa52f), teil('ball', [.85], [-.2, 2.9, 1], 0x63bb3d), teil('ball', [.9], [.3, 4.3, .2], 0x7bd152), teil('ball', [.7], [-.6, 4.1, .4], 0x72c94a),
       ...kringel(7, (a, i) => teil('ball', [.1], [Math.cos(a) * 1.55, 2.6 + (i % 3) * .5, Math.sin(a) * 1.4], 0xe63946))],
@@ -394,7 +394,7 @@ export function weltBauen(szene, verschmelze, teil) {
   }
   // Gras, Blumen und Pilze (nur zum Anschauen)
   const klein = {
-    gras: [4200, kringel(5, (a, i) => teil('kegel', [.05, .34 + (i % 3) * .1], [Math.cos(a) * .12, .17, Math.sin(a) * .12], i % 2 ? 0x6cc644 : 0x58b03a, [Math.sin(a) * .35, 0, -Math.cos(a) * .35]))],
+    gras: [4200, kringel(5, (a, i) => teil('halm', [.05, .34 + (i % 3) * .1], [Math.cos(a) * .12, .17, Math.sin(a) * .12], i % 2 ? 0x6cc644 : 0x58b03a, [Math.sin(a) * .35, 0, -Math.cos(a) * .35]))],
     blume: [900, [teil('box', [.03, .34, .03], [0, .17, 0], 0x3f8f35), ...kringel(5, a => teil('box', [.11, .03, .09], [Math.cos(a) * .09, .35, Math.sin(a) * .09], 0xffffff, [0, -a, 0])), teil('ball', [.05], [0, .37, 0], 0xffd23f)]],
     pilz: [160, [teil('zyl', [.05, .07, .2], [0, .1, 0], 0xfdf6e3), teil('kegel', [.19, .17], [0, .27, 0], 0xe63946), teil('ball', [.03], [.08, .29, -.05], 0xffffff), teil('ball', [.03], [-.06, .3, .06], 0xffffff)]],
   };

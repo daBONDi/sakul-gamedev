@@ -5,8 +5,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 // Baut ein farbiges Teil. art: box [b,h,t] | ball [r] | zyl [rOben,rUnten,h] | kegel [r,h]
 export function teil(art, m, p, farbe, dreh) {
   let g = art === 'bogen' ? new THREE.CylinderGeometry(m[0], m[0], m[1], 12, 1, false, 0, Math.PI).rotateZ(Math.PI / 2) // halbe Rolle
-    : art === 'box' ? new THREE.BoxGeometry(...m) : art === 'ball' ? new THREE.IcosahedronGeometry(m[0], 1)
-    : art === 'zyl' ? new THREE.CylinderGeometry(m[0], m[1], m[2], 10) : new THREE.ConeGeometry(m[0], m[1], 9);
+    : art === 'box' ? new THREE.BoxGeometry(...m) : art === 'ball' ? new THREE.IcosahedronGeometry(m[0], m[0] < .13 ? 0 : 1)
+    : art === 'zyl' ? new THREE.CylinderGeometry(m[0], m[1], m[2], 10) : art === 'halm' ? new THREE.ConeGeometry(m[0], m[1], 3, 1, true) : new THREE.ConeGeometry(m[0], m[1], 9);
   if (g.index) g = g.toNonIndexed();
   g.deleteAttribute('uv');
   if (dreh) g.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...dreh)));
