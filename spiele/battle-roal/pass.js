@@ -4,6 +4,7 @@ import { SKINS, WAFFEN_SKINS, GLEITER, TAENZE } from './figuren.js';
 export const STUFEN_XP = 100;      // so viele XP braucht eine Pass-Stufe
 export const GOLD_PREIS = 250;     // so viele Taler kostet der Gold-Pass
 export const LISTEN = { skin: SKINS, waffe: WAFFEN_SKINS, gleiter: GLEITER, tanz: TAENZE };
+const CHEAT = 'fortnite';          // im Menü tippen: Gold-Pass gratis!
 const TITEL = { skin: 'Figuren', waffe: 'Waffen-Skins', gleiter: 'Gleiter', tanz: 'Tänze' }, EINS = { skin: 'Figur', waffe: 'Waffen-Skin', gleiter: 'Gleiter', tanz: 'Tanz' };
 // Belohnungen: eine Zahl bedeutet Taler, sonst [Art, Name]
 const FREI = { 1: 20, 3: ['waffe', 'Blitze'], 5: 30, 7: ['tanz', 'Roboter'], 9: 30, 10: ['skin', 'Frosch-Fritz'], 12: 40, 14: ['gleiter', 'Biene'], 16: 40, 18: ['waffe', 'Herzen'], 20: ['skin', 'Kürbis-Karl'], 22: 50, 24: ['tanz', 'Kreisel'], 26: 60, 28: 60, 30: ['gleiter', 'Regenbogen'] };
@@ -68,6 +69,15 @@ export function ladenStarten({ stand, sichere, level, bild, klang, neuMalen, anz
   $('ladenKnopf').onclick = () => { $('laden').classList.remove('weg'); alles(); };
   for (const id of ['pass', 'laden']) $(id).querySelector('.zurueck').onclick = () => { $(id).classList.add('weg'); neuMalen(); };
   addEventListener('keydown', e => { if (e.code === 'Escape') for (const id of ['pass', 'laden']) if (!$(id).classList.contains('weg')) $(id).querySelector('.zurueck').click(); });
+  // Cheatcode: einfach im Menü die Buchstaben nacheinander tippen
+  let getippt = '';
+  addEventListener('keydown', e => {
+    if ($('menu').classList.contains('weg') || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1) return;
+    getippt = (getippt + e.key.toLowerCase()).slice(-CHEAT.length); if (getippt !== CHEAT) return; getippt = '';
+    const neu = !stand.goldPass; stand.goldPass = true; sichere(); klang(true);
+    $('laden').classList.add('weg'); $('aufgaben').classList.add('weg'); $('passKnopf').click();
+    $('cheat').textContent = neu ? 'Cheat aktiviert! Gold-Pass gratis!' : 'Du hast den Gold-Pass schon!'; $('cheat').classList.remove('weg'); setTimeout(() => $('cheat').classList.add('weg'), 3000);
+  });
   alles();
   return { gesperrt, alles, stufe, hole };
 }
