@@ -6,7 +6,7 @@ import { SKINS, baueFigur, modell, baueTruhe, baueLuftschiff, teil, verschmelze 
 // ================= Einstellungen (hier darf man herumprobieren!) =================
 const SPIELER = 24;                 // du + 23 Bots
 const TEMPO = 5.6, RENNEN = 8, SPRUNG = 8.2, SCHWERKRAFT = 21;
-const BOT_GEGEN_BOT = .3;            // so viel Schaden machen Bots untereinander (1 = voll)
+const BOT_GEGEN_BOT = .13;           // so viel Schaden machen Bots untereinander (1 = voll)
 const START_HOLZ = 50, BAU_KOSTEN = 10, BAU_HP = 150;
 const SELTEN = [                    // Seltenheit der Waffen
   { name: 'Gewöhnlich', farbe: 0xb8bec7, mal: 1, gewicht: 42 }, { name: 'Ungewöhnlich', farbe: 0x57cc4b, mal: 1.08, gewicht: 28 }, { name: 'Selten', farbe: 0x3a9bff, mal: 1.16, gewicht: 17 },
@@ -301,7 +301,9 @@ function scheideAus(c, von) {
 }
 function hacke(c) {
   c.schwung = 1; c.takt = .45; c.tanz = 0;
-  const o = c === ich ? kam.position.clone().addScaledVector(blick(), kamAbstand) : auge(c), d = blickVon(c), f = trefferFigur(o, d, 3.2, c), h = W.strahl(o, d, 3.2);
+  const o = c === ich ? kam.position.clone().addScaledVector(blick(), kamAbstand) : auge(c), d = blickVon(c), f = trefferFigur(o, d, 3.2, c); let h = W.strahl(o, d, 3.2);
+  // Zielhilfe: knapp daneben? Dann nimm, was direkt vor der Figur steht
+  if (!h.obj && !f.wer) for (const w of [0, .25, -.25, .5, -.5, .75, -.75]) { const a = V(c.x, c.y + 1, c.z), e = V(-Math.sin(c.yaw + w), 0, -Math.cos(c.yaw + w)), g = W.strahl(a, e, 2.3); if (g.obj) { o.copy(a); d.copy(e); h = g; break; } }
   zisch(2500, .08, .12);
   if (f.wer && f.t <= h.t) { schade(f.wer, 20, c); return; }
   if (!h.obj) return;
@@ -374,7 +376,7 @@ function sturmLauf(dt) {
 // ================= Bots =================
 function botStart(c) {
   const o = wahl(W.ORTE), a = R() * 6.28, d = R() * 34; c.b = { t: R() * .3, ziel: null, zielT: 0, feind: null, sieht: 0, um: 0, umT: 0, sprung: 0, hak: 0, fund: zw(4, 11), heil: 0, wandT: 0, seite: 1, seiteT: 0, landung: { x: o.x + Math.cos(a) * d, z: o.z + Math.sin(a) * d } };
-  if (W.hoehe(c.b.landung.x, c.b.landung.z) < 1) c.b.landung = { x: zw(-60, 60), z: zw(-60, 60) };
+  if (R() < .45) c.b.landung = { x: zw(-130, 130), z: zw(-130, 130) }; if (W.hoehe(c.b.landung.x, c.b.landung.z) < 1) c.b.landung = { x: zw(-60, 60), z: zw(-60, 60) };
   const dx = flug.b.x - flug.a.x, dz = flug.b.z - flug.a.z; c.b.absprung = klemm(((c.b.landung.x - flug.a.x) * dx + (c.b.landung.z - flug.a.z) * dz) / (dx * dx + dz * dz) - .04 + zw(-.04, .04), .14, .86);
 }
 function neuesZiel(c) {
@@ -383,9 +385,9 @@ function neuesZiel(c) {
   for (let i = 0; i < 12; i++) { const w = R() * 6.28, d = Math.sqrt(R()) * s.r * .8, x = s.x + Math.cos(w) * d, z = s.z + Math.sin(w) * d; b.ziel = { x, z }; if (W.hoehe(x, z) > 1 && (Math.hypot(x - c.x, z - c.z) < 90 || i > 6)) return; }
 }
 function botDenkt(c) {
-  const b = c.b; b.feind = null; let best = 48;
+  const b = c.b; b.feind = null; const viele = lebende().length > 8; let best = 48;
   for (const f of alle) {
-    if (f === c || f.zustand !== 'laufen') continue; const d = Math.hypot(f.x - c.x, f.y - c.y, f.z - c.z) * (f === c.gegner && zeit - c.getroffen < 4 ? .5 : 1); if (d >= best) continue;
+    if (f === c || f.zustand !== 'laufen') continue; const d = Math.hypot(f.x - c.x, f.y - c.y, f.z - c.z) * (f === c.gegner && zeit - c.getroffen < 4 ? .5 : 1); if (d >= best || (viele && f.bot && d > 22)) continue; // am Anfang lassen sich Bots eher in Ruhe
     const o = auge(c), r = V(f.x - c.x, f.y - c.y - .3, f.z - c.z), l = r.length(); r.divideScalar(l);
     // Von hinten bemerken Bots dich erst, wenn du nah bist
     if (l > 12 && f !== c.gegner && r.x * -Math.sin(c.yaw) + r.z * -Math.cos(c.yaw) < -.1) continue;
@@ -616,4 +618,4 @@ function bild(jetzt) {
 menuZeigen(); requestAnimationFrame(bild);
 try { if (sessionStorage.getItem('battle-roal-nochmal')) { sessionStorage.removeItem('battle-roal-nochmal'); $('los').focus(); } } catch { /* egal */ }
 // Zum Testen in der Browser-Konsole
-window.battleRoal = { alle, taste, maus, sturm, flug, truhen, beute, bauten, W, tick, starte, baue, nimmHand, steckEin, schade, bild, get ich() { return ich; }, get phase() { return phase; }, set pause(v) { pause = v; }, baumodus(a) { bauArt = a; }, zeichnen(dt = .016) { for (const c of alle) figurZeigen(c, dt); kamera(dt); hudT = 0; anzeigen(dt); zeichneWelt(dt); maler.render(szene, kam); } };
+window.battleRoal = { alle, taste, maus, sturm, flug, truhen, beute, bauten, W, tick, starte, baue, nimmHand, steckEin, schade, bild, kamPos: () => kam.position, get ich() { return ich; }, get phase() { return phase; }, set pause(v) { pause = v; }, baumodus(a) { bauArt = a; }, zeichnen(dt = .016) { for (const c of alle) figurZeigen(c, dt); kamera(dt); hudT = 0; anzeigen(dt); zeichneWelt(dt); maler.render(szene, kam); } };
