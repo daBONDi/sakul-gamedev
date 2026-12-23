@@ -10,6 +10,7 @@ import { GLEITER, tanzPose, SKINS, WAFFEN_SKINS, skinsBewegen, baueFigur, baueGl
 const SPIELER = 24;                 // du + 23 Bots
 const TEMPO = 5.6, RENNEN = 8, SPRUNG = 8.2, SCHWERKRAFT = 21;
 const BOT_GEGEN_BOT = .13;           // so viel Schaden machen Bots untereinander (1 = voll)
+const HAUS_HAELT = .45;             // so viel Wand muss ein Stockwerk noch haben, sonst stürzt es ein (0.45 = 45 Prozent)
 const START_HOLZ = 50, BAU_KOSTEN = 10, BAU_HP = 150;
 const SELTEN = [                    // Seltenheit der Waffen
   { name: 'Gewöhnlich', farbe: 0xb8bec7, mal: 1, gewicht: 42 }, { name: 'Ungewöhnlich', farbe: 0x57cc4b, mal: 1.08, gewicht: 28 }, { name: 'Selten', farbe: 0x3a9bff, mal: 1.16, gewicht: 17 },
@@ -275,14 +276,58 @@ function baue(c, art) {
   if (art === 'rampe') Object.assign(o, { rampe: true, achse: p.quer ? 'x' : 'z', dir: p.dir, y0: p.ebene, y1: p.ebene + HOCH });
   W.fuegeEin(o); bauten.set(p.schluessel, o); if (c === ich) aufgaben.zaehle('bauen'); const l = lautBei(p.x, p.z); piep(180, .09, .3 * l, 'square', 90); piep(320, .06, .2 * l, 'square', 200, .05); return true;
 }
-function beschaedige(o, wieviel) {
+function beschaedige(o, wieviel, von = null, ort = null) {
   if (!o || o.weg || o.hp > 1e8) return;
   o.hp -= wieviel; if (o.mesh && o.hp < BAU_HP / 2) o.mesh.material = bauMatKaputt;
   if (o.hp > 0) return;
+  zerstoere(o, von, ort); if (o.haus) pruefeHaus(o.haus, von);
+}
+function zerstoere(o, von, ort) {
   W.nimmRaus(o); W.versteckeInstanz(o); if (o.mesh) { szene.remove(o.mesh); bauten.delete(o.schluessel); }
-  const x = (o.x0 + o.x1) / 2, y = (o.y0 + o.y1) / 2, z = (o.z0 + o.z1) / 2; spritz(x, y, z, o.farbe, 16, 4, .25); zisch(900, .25, .35 * lautBei(x, z));
-  for (const b of beute) if (Math.abs(b.x - x) < 6 && Math.abs(b.z - z) < 6) { b.y = W.bodenBei(b.x, b.z, b.y).y; b.g.position.y = b.y; }
-  for (const t of truhen) if (Math.abs(t.x - x) < 8 && Math.abs(t.z - z) < 8) { t.y = W.bodenBei(t.x, t.z, t.y).y; t.g.position.y = t.y; }
+  const x = (o.x0 + o.x1) / 2, y = (o.y0 + o.y1) / 2, z = (o.z0 + o.z1) / 2; spritz(x, y, z, o.farbe, 6, 4, .2); zisch(900, .25, .35 * lautBei(x, z)); zerbrich(o, von, ort);
+  for (const b of beute) if (b.x > o.x0 - 1.5 && b.x < o.x1 + 1.5 && b.z > o.z0 - 1.5 && b.z < o.z1 + 1.5) { b.y = W.bodenBei(b.x, b.z, b.y).y; b.g.position.y = b.y; }
+  for (const t of truhen) if (t.x > o.x0 - 1.5 && t.x < o.x1 + 1.5 && t.z > o.z0 - 1.5 && t.z < o.z1 + 1.5) { t.y = W.bodenBei(t.x, t.z, t.y).y; t.g.position.y = t.y; }
+}
+
+// ================= Haus-Physik: Einstürzen und Trümmer =================
+const TR = 600, truemmer = [], trNetz = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial(), TR); let trNr = 0, wackeln = 0;
+for (let i = 0; i < TR; i++) { truemmer.push({ an: false }); trNetz.setMatrixAt(i, new THREE.Matrix4().makeScale(0, 0, 0)); trNetz.setColorAt(i, new THREE.Color(1, 1, 1)); }
+trNetz.castShadow = trNetz.receiveShadow = true; trNetz.frustumCulled = false; szene.add(trNetz);
+const qx = new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), Math.PI / 2), qz = new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), Math.PI / 2), qH = new THREE.Quaternion(), oben = V(0, 1, 0), vH = V();
+// Ein Teil zerbricht in Brocken, die wegfliegen, sich drehen, aufprallen und liegen bleiben
+function zerbrich(o, von, ort) {
+  const g = [o.x1 - o.x0, o.rampe ? .2 : o.y1 - o.y0, o.z1 - o.z0]; let teiler = 1.7; const n = () => g.map(v => Math.max(1, Math.round(v / teiler))); while (n().reduce((a, b) => a * b) > 14) teiler *= 1.15; const m = n(), f = new THREE.Color(o.farbe);
+  for (let i = 0; i < m[0]; i++) for (let j = 0; j < m[1]; j++) for (let k = 0; k < m[2]; k++) {
+    const x = o.x0 + (i + .5) / m[0] * g[0], z = o.z0 + (k + .5) / m[2] * g[2], y = o.rampe ? W.rampenHoehe(o, x, z) : o.y0 + (j + .5) / m[1] * g[1], v = V((R() - .5) * 2.4, R() * 1.5, (R() - .5) * 2.4);
+    if (ort) { const d = V(x - ort.x, y - ort.y, z - ort.z), l = Math.max(1, d.length()); v.addScaledVector(d.normalize(), 13 / l); v.y += 3.5 / l; }
+    const s = [g[0] / m[0], g[1] / m[1], g[2] / m[2]].map(a => a * zw(.82, .98)), klein = Math.min(...s);
+    truemmer[trNr] = { an: true, p: V(x, y, z), v, s, h: klein / 2, r: Math.min(1, Math.max(...s) / 2) * .6, q: new THREE.Quaternion(), w: V((R() - .5) * 5, (R() - .5) * 3, (R() - .5) * 5), ruht: false, t: zw(7, 11), von, flach: s[1] === klein ? null : s[0] === klein ? qz : qx };
+    trNetz.setColorAt(trNr, fH.copy(f).multiplyScalar(zw(.82, 1.08))); trNr = (trNr + 1) % TR;
+  }
+  trNetz.instanceColor.needsUpdate = true;
+}
+const einsturz = []; // Teile, die gleich herunterkrachen
+function pruefeHaus(h, von) {
+  const l = W.wackelt(h, HAUS_HAELT); if (!l.length) return; const unten = Math.min(...l.map(o => o.y0)); for (const o of l) { o.faellt = true; einsturz.push({ o, von, t: .15 + (o.y0 - unten) * .07 + R() * .2 }); }
+  if (l.length < 12) return;
+  const [x, z, b, t] = h.rechteck, mx = x + b / 2, mz = z + t / 2, laut = lautBei(mx, mz); zisch(420, 2.4, .9 * laut); piep(60, 1.6, .5 * laut, 'sawtooth', 28); wackeln = Math.max(wackeln, laut * 1.3);
+  for (let i = 0; i < 9; i++) blase(x + R() * b, unten + zw(.5, 2.5), z + R() * t, 0xb9ae9c, zw(3, 5.5), zw(1.3, 2.4)); if (von === ich) gross('Das Haus stürzt ein!');
+  if (!h.stuecke.some(o => o.art !== 'fest' && !o.faellt && !o.weg)) { const g = kartenBild.getContext('2d'); g.fillStyle = '#8d867a'; g.fillRect(x + 210, z + 210, b, t); } // auch auf der Karte ist es weg
+}
+function truemmerLauf(dt) {
+  for (let i = einsturz.length - 1; i >= 0; i--) if ((einsturz[i].t -= dt) <= 0) { const e = einsturz[i]; einsturz.splice(i, 1); if (!e.o.weg) zerstoere(e.o, e.von); }
+  let neu = false;
+  truemmer.forEach((b, i) => {
+    if (!b.an) return; neu = true; b.t -= dt; if (b.t <= 0) b.an = false;
+    if (!b.ruht) {
+      b.v.y -= SCHWERKRAFT * dt; b.p.addScaledVector(b.v, dt); const w = b.w.length(); if (w > .01) b.q.premultiply(qH.setFromAxisAngle(vH.copy(b.w).divideScalar(w), w * dt));
+      if (b.v.y < -5) for (const c of alle) if (c.zustand === 'laufen' && !(c.schutt > zeit) && Math.abs(c.x - b.p.x) < b.r + .3 && Math.abs(c.z - b.p.z) < b.r + .3 && b.p.y > c.y && b.p.y < c.y + 2.1) { c.schutt = zeit + .35; c.verschuettet = zeit; schade(c, 12, b.von === c ? null : b.von); }
+      const g = W.bodenBei(b.p.x, b.p.z, b.p.y - b.h).y;
+      if (b.p.y - b.h <= g) { b.p.y = g + b.h; if (b.v.y < -4) { b.v.set(b.v.x * .55, b.v.y * -.28, b.v.z * .55); b.w.multiplyScalar(.6); if (R() < .15) spritz(b.p.x, g + .1, b.p.z, 0xb9ae9c, 2, 1.5, .15); } else { b.ruht = true; const e = new THREE.Euler().setFromQuaternion(b.q, 'YXZ'); b.ziel = new THREE.Quaternion().setFromAxisAngle(oben, e.y); if (b.flach) b.ziel.multiply(b.flach); } }
+    } else { b.q.slerp(b.ziel, Math.min(1, dt * 9)); if ((i + Math.floor(zeit * 60)) % 10 === 0 && b.p.y - b.h > W.bodenBei(b.p.x, b.p.z, b.p.y - b.h).y + .15) { b.ruht = false; b.v.set(0, 0, 0); } }
+    const k = b.an ? Math.min(1, b.t) : 0; mH.position.copy(b.p); mH.quaternion.copy(b.q); mH.scale.set(b.s[0] * k, b.s[1] * k, b.s[2] * k); mH.updateMatrix(); trNetz.setMatrixAt(i, mH.matrix);
+  });
+  if (neu) trNetz.instanceMatrix.needsUpdate = true; mH.rotation.set(0, 0, 0);
 }
 
 // ================= Kämpfen =================
@@ -309,13 +354,13 @@ function schiesse(c, richtung) {
     const r = richtung.clone(); r.x += gauss() * s; r.y += gauss() * s; r.z += gauss() * s; r.normalize();
     const h = W.strahl(o, r, w.weite * 1.6), f = trefferFigur(o, r, h.t, c), e = o.clone().addScaledVector(r, f.t); spur(m, e, w.konfetti ? wahl(KONFETTI) : w.spur);
     if (f.wer) { const kopf = e.y > f.wer.y + 1.4; let x = w.schaden * SELTEN[d.selten].mal * (kopf ? (w.kugeln ? 1.3 : 1.75) : 1); if (f.t > w.weite) x *= .5; const a = summe.get(f.wer) || { x: 0, kopf: false }; a.x += x; a.kopf ||= kopf; summe.set(f.wer, a); }
-    else if (!h.nichts) { spritz(e.x, e.y, e.z, h.obj ? h.obj.farbe : 0x9ccc65, 2, 1.6, .08); if (h.obj) beschaedige(h.obj, w.schaden * .8); }
+    else if (!h.nichts) { spritz(e.x, e.y, e.z, h.obj ? h.obj.farbe : 0x9ccc65, 2, 1.6, .08); if (h.obj) beschaedige(h.obj, w.schaden * .8, c); }
   }
   for (const [wer, a] of summe) { if (w.eis) { wer.eis = w.eis; spritz(wer.x, wer.y + 1, wer.z, [0xffffff, 0x8be9ff], 4, 2, .12); } schade(wer, a.x, c, a.kopf); }
 }
 function knall(p, von, schaden, sanft) { // sanft = tut dir selbst nicht weh
   blase(p.x, p.y, p.z, 0xffa722, 5); blase(p.x, p.y, p.z, 0xffffff, 2.8, .25); spritz(p.x, p.y, p.z, [0xff595e, 0xffca3a, 0x555555], 30, 8, .25); zisch(1500, .8, .9 * lautBei(p.x, p.z) + .05);
-  for (const o of W.inDerNaehe(p.x, p.z, 5)) { const d = Math.hypot(klemm(p.x, o.x0, o.x1) - p.x, klemm(p.y, o.y0, o.y1) - p.y, klemm(p.z, o.z0, o.z1) - p.z); if (d < 3.6) beschaedige(o, 260); }
+  for (const o of W.inDerNaehe(p.x, p.z, 5)) { const d = Math.hypot(klemm(p.x, o.x0, o.x1) - p.x, klemm(p.y, o.y0, o.y1) - p.y, klemm(p.z, o.z0, o.z1) - p.z); if (d < 3.6) beschaedige(o, 260, von, p); }
   for (const c of alle) { if (c.zustand === 'tot' || c.zustand === 'schiff' || (sanft && c === von)) continue; const d = Math.hypot(c.x - p.x, c.y + 1 - p.y, c.z - p.z); if (d < 5.5) schade(c, schaden * (1 - d / 7), von); }
 }
 function schade(c, x, von, kopf = false) {
@@ -331,7 +376,7 @@ function scheideAus(c, von) {
   const platz = lebende().length; c.leben = 0; c.zustand = 'tot'; c.platz = platz; c.m.gruppe.visible = false;
   saeule(c.x, c.y, c.z); spritz(c.x, c.y + 1, c.z, KONFETTI, 26, 5); piep(700, .5, .3 * lautBei(c.x, c.z) + (von === ich ? .15 : 0), 'triangle', 1600);
   if (von === ich && c !== ich) aufgaben.zaehle('kill');
-  if (von && von !== c) { von.kills++; melde(`<b>${von.name}</b> ${(t => ikon(t, von.bot ? von.waffenSkin : stand.waffenSkins[t] || 0))(WAFFEN[ding(von)?.typ] ? ding(von).typ : 'hacke')} ${c.name}`, von === ich || c === ich); if (von === ich && !(grossT > 3)) gross(`${c.name} ausgeschaltet!`); } else melde(`${c.name} wurde vom Sturm geschnappt`, c === ich);
+  if (von && von !== c) { von.kills++; melde(`<b>${von.name}</b> ${(t => ikon(t, von.bot ? von.waffenSkin : stand.waffenSkins[t] || 0))(WAFFEN[ding(von)?.typ] ? ding(von).typ : 'hacke')} ${c.name}`, von === ich || c === ich); if (von === ich && !(grossT > 3)) gross(`${c.name} ausgeschaltet!`); } else melde(zeit - (c.verschuettet ?? -9) < 1 ? `${c.name} wurde vom Haus verschüttet` : `${c.name} wurde vom Sturm geschnappt`, c === ich);
   for (const f of c.faecher) if (f) legeHin(f, c.x, c.y, c.z, 1.3);
   if (c.bot) { const w = c.faecher.find(f => f?.art === 'waffe'); if (w) legeHin(neueMuni(WAFFEN[w.typ].muni), c.x, c.y, c.z, 1.4); if (R() < .6) legeHin(neuesHeil(), c.x, c.y, c.z, 1.5); legeHin({ art: 'holz', anzahl: 50 }, c.x, c.y, c.z, 1.2); if (von === ich) legeHin({ art: 'taler', anzahl: 5 }, c.x, c.y, c.z, 1.1); }
   if (c === ich) { zuschauer = von && von !== ich ? von : null; ende(false); }
@@ -347,7 +392,7 @@ function hacke(c) {
   if (f.wer && f.t <= h.t) { schade(f.wer, 20, c); return; }
   if (!h.obj) return;
   const p = o.addScaledVector(d, h.t); spritz(p.x, p.y, p.z, h.obj.farbe, 7, 3); piep(h.obj.art === 'fels' ? 600 : 220, .08, .35, 'square', 110);
-  if (h.obj.hp < 1e8) { const n = h.obj.holz || 5; c.holz = Math.min(999, c.holz + n); if (c === ich) { flugzahlPos(p, `+${n} Holz`, '#ffe0a3'); aufgaben.zaehle('holz', n); } beschaedige(h.obj, 50); }
+  if (h.obj.hp < 1e8) { const n = h.obj.holz || 5; c.holz = Math.min(999, c.holz + n); if (c === ich) { flugzahlPos(p, `+${n} Holz`, '#ffe0a3'); aufgaben.zaehle('holz', n); } beschaedige(h.obj, 50, c); }
 }
 const blickVon = c => V(-Math.sin(c.yaw) * Math.cos(c.pitch), Math.sin(c.pitch), -Math.cos(c.yaw) * Math.cos(c.pitch));
 const blick = () => blickVon(ich);
@@ -591,7 +636,7 @@ function kamera(dt) {
     const h = W.strahl(p, b.clone().negate(), ab + .3); ab = Math.max(.1, Math.min(ab, h.t - .3));
   }
   kamAbstand = ab < kamAbstand ? ab : kamAbstand + (ab - kamAbstand) * Math.min(1, dt * 9);
-  kam.position.copy(p).addScaledVector(b, -kamAbstand); kam.lookAt(kam.position.clone().add(b)); kam.fov += (fov - kam.fov) * Math.min(1, dt * 14); kam.updateProjectionMatrix();
+  kam.position.copy(p).addScaledVector(b, -kamAbstand); if (wackeln > 0) { wackeln = Math.max(0, wackeln - dt * .7); kam.position.x += (R() - .5) * wackeln * .35; kam.position.y += (R() - .5) * wackeln * .35; } kam.lookAt(kam.position.clone().add(b)); kam.fov += (fov - kam.fov) * Math.min(1, dt * 14); kam.updateProjectionMatrix();
   if (ich.zustand === 'laufen') ich.m.gruppe.visible = kamAbstand > .8;
 }
 
@@ -706,7 +751,7 @@ function tick(dt) {
   if (phase === 'spiel') ichLauf(dt); else if (hatGewonnen) bewege(ich, dt, 0, 0, 0, false);
   for (const c of alle) if (c.bot && c.zustand !== 'schiff' && c.zustand !== 'tot') botLauf(c, dt);
   for (let i = raketen.length - 1; i >= 0; i--) { const r = raketen[i]; r.v.y -= r.fall * dt; const s = r.v.length() * dt, d = r.v.clone().normalize(), h = W.strahl(r.p, d, s), f = trefferFigur(r.p, d, h.t, r.von); r.t += dt; if (f.wer || !h.nichts || r.t > 6) { r.p.addScaledVector(d, f.t); szene.remove(r.n); raketen.splice(i, 1); knall(r.p, r.von, r.schaden, r.feuer); } else { r.p.addScaledVector(d, s); r.n.rotation.x += dt * 9; r.n.position.copy(r.p); spritz(r.p.x, r.p.y, r.p.z, r.feuer ? [0xff7b2e, 0xffe14d] : r.fall ? 0x7dff6b : 0xdddddd, 1, .5, .2); } }
-  sturmLauf(dt);
+  sturmLauf(dt); truemmerLauf(dt);
   for (const b of beute) b.sperre -= dt;
   maus.klick = false;
 }
@@ -727,4 +772,4 @@ function bild(jetzt) {
 menuZeigen(); werkWaffe(0); requestAnimationFrame(bild);
 try { if (sessionStorage.getItem('battle-roal-nochmal')) { sessionStorage.removeItem('battle-roal-nochmal'); $('los').focus(); } } catch { /* egal */ }
 // Zum Testen in der Browser-Konsole
-window.battleRoal = { nester, tier, nimmTier, stand, aufgaben, pass, WAFFEN, WAFFEN_SKINS, modell, raketen, maler, szene, kamera: kam, alle, taste, maus, sturm, flug, truhen, beute, bauten, W, tick, starte, baue, nimmHand, steckEin, schade, bild, oeffne: truheAuf, legeHin, ikonBild, kamPos: () => kam.position, get ich() { return ich; }, get phase() { return phase; }, set pause(v) { pause = v; }, baumodus(a) { bauArt = a; }, zeichnen(dt = .016) { for (const c of alle) figurZeigen(c, dt); kamera(dt); hudT = 0; anzeigen(dt); zeichneWelt(dt); maler.render(szene, kam); } };
+window.battleRoal = { beschaedige, knall, truemmer, einsturz, nester, tier, nimmTier, stand, aufgaben, pass, WAFFEN, WAFFEN_SKINS, modell, raketen, maler, szene, kamera: kam, alle, taste, maus, sturm, flug, truhen, beute, bauten, W, tick, starte, baue, nimmHand, steckEin, schade, bild, oeffne: truheAuf, legeHin, ikonBild, kamPos: () => kam.position, get ich() { return ich; }, get phase() { return phase; }, set pause(v) { pause = v; }, baumodus(a) { bauArt = a; }, zeichnen(dt = .016) { for (const c of alle) figurZeigen(c, dt); kamera(dt); hudT = 0; anzeigen(dt); zeichneWelt(dt); maler.render(szene, kam); } };

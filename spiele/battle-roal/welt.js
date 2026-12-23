@@ -176,19 +176,21 @@ export function strahl(o, d, max) {
 
 // ---------- Kisten-Bauer: alle Quader landen in EINEM Netz, das ist schnell ----------
 const quader = [];
+export const haeuser = []; let dasHaus = null, derStock = 0; // für die Haus-Physik: welches Teil gehört zu welchem Haus und Stockwerk
+const merke = o => { if (dasHaus) { o.haus = dasHaus; o.stock = derStock; dasHaus.stuecke.push(o); } };
 const q0 = new THREE.Quaternion(), hilf = new THREE.Object3D();
 function box(x0, y0, z0, x1, y1, z1, farbe, extra = {}) {
   const o = { x0, y0, z0, x1, y1, z1, hp: 220, art: 'haus', holz: 6, farbe, ...extra };
   hilf.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); hilf.quaternion.copy(q0); hilf.scale.set(x1 - x0, y1 - y0, z1 - z0); hilf.updateMatrix();
   o.m = hilf.matrix.clone(); quader.push(o);
-  if (!extra.deko) fuegeEin(o);
+  if (!extra.deko) { fuegeEin(o); merke(o); }
   return o;
 }
 function treppe(x0, x1, z0, z1, y0, y1, farbe) {
   const o = { rampe: true, achse: 'x', dir: 1, x0, x1, z0, z1, y0, y1, hp: 220, art: 'haus', holz: 6, farbe };
   const l = Math.hypot(x1 - x0, y1 - y0);
   hilf.position.set((x0 + x1) / 2, (y0 + y1) / 2 - .1, (z0 + z1) / 2); hilf.rotation.set(0, 0, Math.atan2(y1 - y0, x1 - x0)); hilf.scale.set(l, .18, z1 - z0); hilf.updateMatrix();
-  o.m = hilf.matrix.clone(); hilf.rotation.set(0, 0, 0); quader.push(o); fuegeEin(o);
+  o.m = hilf.matrix.clone(); hilf.rotation.set(0, 0, 0); quader.push(o); fuegeEin(o); merke(o);
 }
 // Wand mit Löchern (Türen und Fenster). loch = [von, bis, unten, oben]
 function wand(achse, fest, a0, a1, y, h, farbe, loecher = [], aussen = 1, laden = 0x3d5a80) {
@@ -220,10 +222,11 @@ const STOCK = 3.2;
 function haus(x, z, w, d, stock, farbe, dach) {
   const x0 = x - w / 2, x1 = x + w / 2, z0 = z - d / 2, z1 = z + d / 2;
   const b = hoehe(x, z) + .12;
-  box(x0 - .3, b - 2, z0 - .3, x1 + .3, b, z1 + .3, 0x9a9488, { hp: 1e9, art: 'fest' });
+  dasHaus = { stuecke: [], stock, rechteck: [x0, z0, w, d] }; haeuser.push(dasHaus); let teppichAuf = null; derStock = 0;
+  teppichAuf = box(x0 - .3, b - 2, z0 - .3, x1 + .3, b, z1 + .3, 0x9a9488, { hp: 1e9, art: 'fest' });
   const hx0 = x0 + 1.3, hx1 = hx0 + 5.2, hz = z1 - 2.1;   // Loch für die Treppe
   for (let s = 0; s < stock; s++) {
-    const y = b + s * STOCK, hell = new THREE.Color(farbe).offsetHSL(0, 0, s % 2 ? .04 : 0).getHex();
+    derStock = s; const y = b + s * STOCK, hell = new THREE.Color(farbe).offsetHSL(0, 0, s % 2 ? .04 : 0).getHex();
     const fen = m => [m - .8, m + .8, 1, 2.3], tuer = m => [m - 1, m + 1, 0, 2.5];
     const mx = x, mz = z0 + (hz - z0) / 2 + .3;
     wand('x', z0, x0, x1, y, STOCK, hell, s ? [fen(x0 + w * .28), fen(x0 + w * .72)] : [fen(x0 + w * .2), tuer(mx), fen(x0 + w * .82)], -1, dach);
@@ -232,7 +235,7 @@ function haus(x, z, w, d, stock, farbe, dach) {
     wand('z', x1, z0, z1, y, STOCK, hell, [s ? fen(mz) : tuer(mz)], 1, dach);
     // Decke mit Treppenloch
     const yo = y + STOCK, f = s === stock - 1 ? dach : 0xb98a5a;
-    box(x0, yo - .22, z0, x1, yo, hz, f); box(x0, yo - .22, hz, hx0, yo, z1, f); box(hx1, yo - .22, hz, x1, yo, z1, f);
+    const decke = box(x0, yo - .22, z0, x1, yo, hz, f); decke.anhang = []; teppichAuf.anhang ??= []; box(x0, yo - .22, hz, hx0, yo, z1, f); box(hx1, yo - .22, hz, x1, yo, z1, f);
     treppe(hx0, hx1, hz + .05, z1 - .15, y, yo, 0x8a5a34);
     // Möbel und Beute
     if (zuf() < .8) { // Sofa oder Bett mit Kissen
@@ -240,9 +243,9 @@ function haus(x, z, w, d, stock, farbe, dach) {
       if (s % 2) { d(sx - .02, y + .5, sz + .5, sx + 1.12, y + .6, sz + 1.82, 0xffffff); d(sx + .15, y + .5, sz + .06, sx + .95, y + .68, sz + .42, 0xfff3d6); d(sx, y + .3, sz - .08, sx + 1.1, y + 1.05, sz, 0x8a5a34); }
       else { d(sx, y + .5, sz, sx + .3, y + 1.05, sz + 1.8, f); d(sx, y + .5, sz, sx + 1.1, y + .75, sz + .22, f); d(sx, y + .5, sz + 1.58, sx + 1.1, y + .75, sz + 1.8, f); d(sx + .3, y + .5, sz + .3, sx + .5, y + .85, sz + .75, 0xffd23f); d(sx + .3, y + .5, sz + 1.05, sx + .5, y + .85, sz + 1.5, 0xffffff); }
     }
-    const zeug = (...a) => box(...a, { deko: true });
+    const zeugAn = o => (...a) => o.anhang.push(box(...a, { deko: true })); let zeug = zeugAn(teppichAuf);
     zeug(x - 1.7, y + .005, z0 + 1.6, x + 1.7, y + .025, z0 + 4, 0xfdf6e3); zeug(x - 1.5, y + .02, z0 + 1.8, x + 1.5, y + .04, z0 + 3.8, dach); // Teppich
-    zeug(x - .03, y + 2.55, z0 + 2.77, x + .03, y + 2.98, z0 + 2.83, 0x333333); zeug(x - .22, y + 2.35, z0 + 2.58, x + .22, y + 2.57, z0 + 3.02, 0xffe98a); // Lampe
+    zeug = zeugAn(decke); teppichAuf = decke; zeug(x - .03, y + 2.55, z0 + 2.77, x + .03, y + 2.98, z0 + 2.83, 0x333333); zeug(x - .22, y + 2.35, z0 + 2.58, x + .22, y + 2.57, z0 + 3.02, 0xffe98a); // Lampe
     truhenStellen.push({ x: x1 - 1.1, y, z: z0 + 1.1, c: .62 });
     lootStellen.push({ x: x + zw(-2, 2), y, z: z0 + zw(1.5, 3.5) });
     if (zuf() < .6) lootStellen.push({ x: x0 + 2.2, y, z: z + zw(-1, .5) });
@@ -255,6 +258,9 @@ function haus(x, z, w, d, stock, farbe, dach) {
   const sch = box(x0 + .5, y, z0 + .5, x0 + 1.4, y + 1.7, z0 + 1.4, 0xb5654a, { hp: 120 }); sch.anhang = [box(x0 + .4, y + 1.7, z0 + .4, x0 + 1.5, y + 1.9, z0 + 1.5, 0x6d6a66, { deko: true }), box(x0 + .49, y + .8, z0 + .49, x0 + 1.41, y + .88, z0 + 1.41, 0xe0b8a0, { deko: true })];
   truhenStellen.push({ x: x - 1, y, z: z0 + 2, c: .5 });
   gebaeude.push([x0, z0, w, d, dach]);
+  // Tragende Wandstücke = die vom Boden bis zur Decke gehen
+  dasHaus.stuecke.forEach(o => { o.traegt = !o.rampe && o.art === 'haus' && Math.abs(o.y1 - o.y0 - STOCK) < .05 ? Math.max(o.x1 - o.x0, o.z1 - o.z0) : 0; });
+  dasHaus.ganz = Array.from({ length: stock }, (_, s) => dasHaus.stuecke.reduce((a, o) => a + (o.stock === s ? o.traegt : 0), 0)); dasHaus = null;
 }
 export const gebaeude = [];
 
@@ -413,6 +419,18 @@ export function weltBauen(szene, verschmelze, teil) {
   for (let i = 0; i < 14; i++) { const w = new THREE.Mesh(wg, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .85, fog: false })); w.position.set(zw(-260, 260), zw(125, 160), zw(-260, 260)); w.scale.set(zw(1, 2), .6, zw(1, 1.6)); wolken.add(w); }
   szene.add(wolken);
   return { wasser, wolken };
+}
+// Welche Teile eines Hauses halten nicht mehr? Es fällt um, wenn zu wenig Wand trägt oder ein Teil in der Luft hängt
+export function wackelt(haus, mindest) {
+  const da = haus.stuecke.filter(o => !o.weg && !o.faellt), fallen = new Set();
+  for (let s = 0; s < haus.stock; s++) {
+    const rest = da.reduce((a, o) => a + (o.stock === s ? o.traegt : 0), 0);
+    if (rest < haus.ganz[s] * mindest) { for (const o of da) if (o.stock >= s && o.art !== 'fest') fallen.add(o); break; }
+  }
+  const offen = da.filter(o => o.art === 'fest'), haelt = new Set(offen), e = .06;
+  while (offen.length) { const a = offen.pop(); for (const o of da) if (!haelt.has(o) && !fallen.has(o) && a.x0 <= o.x1 + e && a.x1 >= o.x0 - e && a.y0 <= o.y1 + e && a.y1 >= o.y0 - e && a.z0 <= o.z1 + e && a.z1 >= o.z0 - e) { haelt.add(o); offen.push(o); } }
+  for (const o of da) if (!haelt.has(o)) fallen.add(o);
+  return [...fallen];
 }
 const nullM = new THREE.Matrix4().makeScale(0, 0, 0);
 export function versteckeInstanz(o) { o.anhang?.forEach(versteckeInstanz); if (o.netz) { o.netz.setMatrixAt(o.nr, nullM); o.netz.instanceMatrix.needsUpdate = true; } }
