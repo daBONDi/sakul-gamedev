@@ -354,6 +354,28 @@ export function farbeAmBoden(x, z, y, steil) {
   return [.4 + n, .74 + n * .9, .33];
 }
 
+// Wind und Wellen: die Grafikkarte verbiegt Bäume, Gras und Wasser
+export const windZeit = { value: 0 };
+function windMat(staerke) {
+  const m = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), k = { value: staerke };
+  m.onBeforeCompile = s => { s.uniforms.uZeit = windZeit; s.uniforms.uWind = k; s.vertexShader = 'uniform float uZeit; uniform float uWind;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    vec3 ort = instanceMatrix[3].xyz; float hh = max(0., transformed.y), boe = .6 + .4 * sin(uZeit * .5 + ort.x * .03);
+    transformed.x += sin(uZeit * 1.7 + ort.x * .35 + ort.z * .2) * hh * hh * uWind * boe; transformed.z += cos(uZeit * 1.3 + ort.z * .3) * hh * hh * uWind * .7 * boe;`); };
+  return m;
+}
+function wasserMat() {
+  const m = new THREE.MeshLambertMaterial({ color: 0x2f9be0, transparent: true, opacity: .8, flatShading: true });
+  m.onBeforeCompile = s => {
+    s.uniforms.uZeit = windZeit;
+    s.vertexShader = 'uniform float uZeit; varying vec2 vOrt;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vOrt = position.xy; transformed.z += (sin(uZeit * 1.1 + position.x * .11) + cos(uZeit * .9 + position.y * .13)) * .11 - .1;`);
+    s.fragmentShader = 'uniform float uZeit; varying vec2 vOrt;\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      float wl = sin(vOrt.x * .55 + uZeit * 1.2 + sin(vOrt.y * .21) * 2.) + sin(vOrt.y * .62 - uZeit + sin(vOrt.x * .17) * 2.) + sin((vOrt.x + vOrt.y) * .27 + uZeit * .7);
+      diffuseColor.rgb += smoothstep(2.05, 2.6, wl) * .4;`);
+  };
+  return m;
+}
+
 export function weltBauen(szene, verschmelze, teil) {
   const matFlach = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
   // Boden
@@ -368,7 +390,7 @@ export function weltBauen(szene, verschmelze, teil) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
   const boden = new THREE.Mesh(g, matFlach); boden.receiveShadow = true; szene.add(boden);
-  const wasser = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), new THREE.MeshLambertMaterial({ color: 0x2f9be0, transparent: true, opacity: .78 }));
+  const wasser = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600, 130, 130), wasserMat());
   wasser.rotation.x = -Math.PI / 2; szene.add(wasser);
 
   // Quader (Häuser, Container, Autos ...)
@@ -389,7 +411,7 @@ export function weltBauen(szene, verschmelze, teil) {
   };
   const fT = new THREE.Color();
   for (const art in pflanzen) {
-    const l = pflanzen[art], m = new THREE.InstancedMesh(verschmelze(form[art]), matFlach, l.length);
+    const l = pflanzen[art], m = new THREE.InstancedMesh(verschmelze(form[art]), art === 'fels' ? matFlach : art === 'busch' ? windMat(.05) : windMat(.0045), l.length);
     l.forEach((p, i) => {
       hilf.position.set(p.x, p.y - .15, p.z); hilf.rotation.set(0, i * 1.7, 0); hilf.scale.setScalar(p.s); hilf.updateMatrix(); m.setMatrixAt(i, hilf.matrix); m.setColorAt(i, fT.setHSL(.12 + (i % 7) * .03, .25, .86 + (i % 5) * .03));
       if (art === 'busch') return;
@@ -405,7 +427,7 @@ export function weltBauen(szene, verschmelze, teil) {
     pilz: [160, [teil('zyl', [.05, .07, .2], [0, .1, 0], 0xfdf6e3), teil('kegel', [.19, .17], [0, .27, 0], 0xe63946), teil('ball', [.03], [.08, .29, -.05], 0xffffff), teil('ball', [.03], [-.06, .3, .06], 0xffffff)]],
   };
   for (const art in klein) {
-    const [n, form2] = klein[art], m = new THREE.InstancedMesh(verschmelze(form2), matFlach, n); let i = 0;
+    const [n, form2] = klein[art], m = new THREE.InstancedMesh(verschmelze(form2), windMat(.4), n); let i = 0;
     for (let v = 0; v < n * 6 && i < n; v++) {
       const x = zw(-180, 180), z = zw(-180, 180), y = hoehe(x, z); if (y < 2 || y > 22 || gebaeude.some(b => x > b[0] - 1 && x < b[0] + b[2] + 1 && z > b[1] - 1 && z < b[1] + b[3] + 1) || ORTE.some(o => o.r > 20 && Math.hypot(x - o.x, z - o.z) < o.r * .46)) continue;
       hilf.position.set(x, y - .02, z); hilf.rotation.set(0, zuf() * 6, 0); hilf.scale.setScalar(zw(.8, 1.6)); hilf.updateMatrix(); m.setMatrixAt(i, hilf.matrix); m.setColorAt(i, art === 'blume' ? fT.set([0xff8fb3, 0xffffff, 0xffe066, 0xb9a1ff, 0xff9b6a][i % 5]) : fT.set(0xffffff)); i++;
