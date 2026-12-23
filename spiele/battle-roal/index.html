@@ -68,6 +68,7 @@
   .schirm p { margin: 0; font-size: 1.2rem; line-height: 1.6; } .schirm .gross { align-self: center; }
   #ende { background: linear-gradient(transparent, rgba(16,20,60,.9) 65%); justify-content: flex-end; padding-bottom: 6vh; }
   @media (max-width: 900px) { .fach { width: 44px; height: 44px; font-size: 1.2rem; } #rechts, #mini { width: 140px; } #mini { height: 140px; } }
+  @media (max-height: 760px) { #menu h1 br, #worum { display: none; } #menu h1 { font-size: 2.7rem; word-spacing: .1em; } #stempel { font-size: 1rem; } #los { font-size: 1.4rem; padding: 10px 34px; } }
 </style>
 </head>
 <body>
@@ -84,9 +85,9 @@
 </div>
 
 <div id="menu">
-  <h1>BATTLE<br>ROAL</h1>
+  <h1>BATTLE <br>ROAL</h1>
   <div id="stempel">NICHT FÜR KINDER!</div>
-  <div>24 Spieler springen auf die Insel. Nur einer holt die Krone.</div>
+  <div id="worum">24 Spieler springen auf die Insel. Nur einer holt die Krone.</div>
   <div><div class="reihe" style="justify-content:space-between"><b id="levelT"></b><span id="statT"></span></div><div id="xpBalken"><i></i></div></div>
   <div class="reihe"><button class="wahl" id="skinL" aria-label="Voriger Skin">◀</button><span id="skinName"></span><button class="wahl" id="skinR" aria-label="Nächster Skin">▶</button></div>
   <div id="werkstatt"><b>Waffen-Werkstatt</b>
