@@ -545,7 +545,7 @@ function tierKraft() {
   if (t.name === 'Flitzi') c.flink = 8;
   if (t.name === 'Pieksi') c.stachel = 10;
   if (t.name === 'Gucki') c.radar = 12;
-  if (t.name === 'Tinti') { let n = 0; for (const f of alle) if (f !== c && f.zustand === 'laufen' && Math.hypot(f.x - c.x, f.y - c.y, f.z - c.z) < 20) { f.tinte = 5; f.eis = Math.max(f.eis, 0); n++; } for (let i = 0; i < 7; i++) blase(c.x + zw(-7, 7), c.y + zw(.5, 3), c.z + zw(-7, 7), 0x2b1a55, zw(4, 7), zw(1.4, 2.6)); zisch(700, .8, .5); gross(n ? `${n} Gegner sehen nichts mehr!` : 'Kein Gegner in der Nähe'); }
+  if (t.name === 'Tinti') { let n = 0; for (const f of alle) if (f !== c && f.zustand === 'laufen' && Math.hypot(f.x - c.x, f.y - c.y, f.z - c.z) < 20) { f.tinte = 5; f.eis = Math.max(f.eis, 0); n++; } for (let i = 0; i < 7; i++) blase(c.x + zw(-7, 7), c.y + zw(.5, 3), c.z + zw(-7, 7), 0x2b1a55, zw(4, 7), zw(1.4, 2.6)); zisch(700, .8, .5); gross(n ? `${n} Gegner ${n === 1 ? "sieht" : "sehen"} nichts mehr!` : 'Kein Gegner in der Nähe'); }
   if (t.name === 'Glücksi') { legeHin({ art: 'taler', anzahl: 6 }, c.x, c.y, c.z, 1.6); legeHin({ art: 'heil', typ: 'trank', anzahl: 1 }, c.x, c.y, c.z, 1.6); }
   if (t.name === 'Buhu') { c.unsichtbar = 7; durchsichtig(true); }
   tier.pause = t.pause; tier.hops = 1; aufgaben.zaehle('tier'); spritz(c.x, c.y + 1, c.z, [t.farbe, 0xffffff], 20, 3); melodie([659, 988, 1319], .07);
