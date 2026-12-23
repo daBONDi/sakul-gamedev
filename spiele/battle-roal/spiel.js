@@ -259,7 +259,27 @@ function bauPlan(c, art) {
   }
   p.unten = p.ebene;
   if (art === 'wand') { const e = quer ? [0, 1.9] : [1.9, 0], t = Math.min(W.hoehe(p.x - e[0], p.z - e[1]), W.hoehe(p.x + e[0], p.z + e[1]), W.hoehe(p.x, p.z)) - .1; if (t < p.unten && t > p.unten - 3) p.unten = t; }
-  p.geht = c.holz >= BAU_KOSTEN && !bauten.has(p.schluessel); return p;
+  p.haelt = gehalten(bauKasten(p)); p.geht = c.holz >= BAU_KOSTEN && !bauten.has(p.schluessel) && p.haelt; return p;
+}
+// Wie viel Platz nimmt ein Bauteil ein?
+function bauKasten(p) {
+  const h = RAST / 2, w = p.art === 'wand';
+  return { x0: p.x - (w && p.quer ? .1 : h), x1: p.x + (w && p.quer ? .1 : h), z0: p.z - (w && !p.quer ? .1 : h), z1: p.z + (w && !p.quer ? .1 : h), ...(w ? { y0: p.unten, y1: p.ebene + HOCH } : p.art === 'rampe' ? { y0: p.ebene, y1: p.ebene + HOCH } : { y0: p.ebene - .15, y1: p.ebene + .05 }) };
+}
+const beruehrt = (a, b, e = .12) => a.x0 <= b.x1 + e && a.x1 >= b.x0 - e && a.y0 <= b.y1 + e && a.y1 >= b.y0 - e && a.z0 <= b.z1 + e && a.z1 >= b.z0 - e;
+// Steht es fest auf der Erde oder an einem Haus, Felsen, Auto ...?
+function verankert(k) {
+  for (const x of [k.x0, (k.x0 + k.x1) / 2, k.x1]) for (const z of [k.z0, (k.z0 + k.z1) / 2, k.z1]) if (W.hoehe(x, z) >= k.y0 - 1) return true;
+  return W.inDerNaehe((k.x0 + k.x1) / 2, (k.z0 + k.z1) / 2, 2.4).some(o => !['bau', 'baum', 'tanne', 'palme'].includes(o.art) && !o.faellt && beruehrt(k, o)); // Bäume halten keinen Turm
+}
+const gehalten = k => verankert(k) || W.inDerNaehe((k.x0 + k.x1) / 2, (k.z0 + k.z1) / 2, 2.4).some(o => o.art === 'bau' && !o.faellt && beruehrt(k, o));
+// Was keine Verbindung mehr zum Boden hat, stürzt ab
+function pruefeBauten(von) {
+  const da = [...bauten.values()].filter(o => !o.faellt), offen = da.filter(verankert), haelt = new Set(offen);
+  while (offen.length) { const a = offen.pop(); for (const o of da) if (!haelt.has(o) && beruehrt(a, o)) { haelt.add(o); offen.push(o); } }
+  const l = da.filter(o => !haelt.has(o)); if (!l.length) return; const unten = Math.min(...l.map(o => o.y0)); let laut = 0;
+  for (const o of l) { o.faellt = true; einsturz.push({ o, von, t: .12 + (o.y0 - unten) * .06 + R() * .15 }); laut = Math.max(laut, lautBei(o.x0, o.z0)); }
+  zisch(500, 1, .5 * laut); if (l.length > 5) { wackeln = Math.max(wackeln, laut * .6); if (von === ich) gross('Der Turm stürzt ein!'); }
 }
 function stelleBau(m, p) {
   m.geometry = bauForm[p.art]; m.scale.set(1, 1, 1); m.rotation.set(0, 0, 0);
@@ -270,10 +290,7 @@ function stelleBau(m, p) {
 function baue(c, art) {
   const p = bauPlan(c, art); if (!p.geht) return false;
   c.holz -= BAU_KOSTEN; const m = new THREE.Mesh(bauForm[art], bauMat); m.castShadow = m.receiveShadow = true; stelleBau(m, p); szene.add(m);
-  const o = { art: 'bau', hp: BAU_HP, holz: 3, farbe: 0xc8935a, ebene: p.ebene, schluessel: p.schluessel, mesh: m }, h = RAST / 2;
-  if (art === 'wand') Object.assign(o, { x0: p.x - (p.quer ? .1 : h), x1: p.x + (p.quer ? .1 : h), z0: p.z - (p.quer ? h : .1), z1: p.z + (p.quer ? h : .1), y0: p.unten, y1: p.ebene + HOCH });
-  else Object.assign(o, { x0: p.x - h, x1: p.x + h, z0: p.z - h, z1: p.z + h, y0: p.ebene - .15, y1: p.ebene + .05 });
-  if (art === 'rampe') Object.assign(o, { rampe: true, achse: p.quer ? 'x' : 'z', dir: p.dir, y0: p.ebene, y1: p.ebene + HOCH });
+  const o = { art: 'bau', hp: BAU_HP, holz: 3, farbe: 0xc8935a, ebene: p.ebene, schluessel: p.schluessel, mesh: m, ...bauKasten(p), ...(art === 'rampe' ? { rampe: true, achse: p.quer ? 'x' : 'z', dir: p.dir } : {}) };
   W.fuegeEin(o); bauten.set(p.schluessel, o); if (c === ich) aufgaben.zaehle('bauen'); const l = lautBei(p.x, p.z); piep(180, .09, .3 * l, 'square', 90); piep(320, .06, .2 * l, 'square', 200, .05); return true;
 }
 function beschaedige(o, wieviel, von = null, ort = null) {
@@ -283,14 +300,14 @@ function beschaedige(o, wieviel, von = null, ort = null) {
   zerstoere(o, von, ort); if (o.haus) pruefeHaus(o.haus, von);
 }
 function zerstoere(o, von, ort) {
-  W.nimmRaus(o); W.versteckeInstanz(o); if (o.mesh) { szene.remove(o.mesh); bauten.delete(o.schluessel); }
+  pruefeVon = von || true; W.nimmRaus(o); W.versteckeInstanz(o); if (o.mesh) { szene.remove(o.mesh); bauten.delete(o.schluessel); }
   const x = (o.x0 + o.x1) / 2, y = (o.y0 + o.y1) / 2, z = (o.z0 + o.z1) / 2; spritz(x, y, z, o.farbe, 6, 4, .2); zisch(900, .25, .35 * lautBei(x, z)); zerbrich(o, von, ort);
   for (const b of beute) if (b.x > o.x0 - 1.5 && b.x < o.x1 + 1.5 && b.z > o.z0 - 1.5 && b.z < o.z1 + 1.5) { b.y = W.bodenBei(b.x, b.z, b.y).y; b.g.position.y = b.y; }
   for (const t of truhen) if (t.x > o.x0 - 1.5 && t.x < o.x1 + 1.5 && t.z > o.z0 - 1.5 && t.z < o.z1 + 1.5) { t.y = W.bodenBei(t.x, t.z, t.y).y; t.g.position.y = t.y; }
 }
 
 // ================= Haus-Physik: Einstürzen und Trümmer =================
-const TR = 600, truemmer = [], trNetz = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial(), TR); let trNr = 0, wackeln = 0;
+const TR = 600, truemmer = [], trNetz = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial(), TR); let trNr = 0, wackeln = 0, pruefeVon = null;
 for (let i = 0; i < TR; i++) { truemmer.push({ an: false }); trNetz.setMatrixAt(i, new THREE.Matrix4().makeScale(0, 0, 0)); trNetz.setColorAt(i, new THREE.Color(1, 1, 1)); }
 trNetz.castShadow = trNetz.receiveShadow = true; trNetz.frustumCulled = false; szene.add(trNetz);
 const qx = new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), Math.PI / 2), qz = new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), Math.PI / 2), qH = new THREE.Quaternion(), oben = V(0, 1, 0), vH = V();
@@ -316,6 +333,7 @@ function pruefeHaus(h, von) {
 }
 function truemmerLauf(dt) {
   for (let i = einsturz.length - 1; i >= 0; i--) if ((einsturz[i].t -= dt) <= 0) { const e = einsturz[i]; einsturz.splice(i, 1); if (!e.o.weg) zerstoere(e.o, e.von); }
+  if (pruefeVon) { const v = pruefeVon; pruefeVon = null; if (bauten.size) pruefeBauten(v === true ? null : v); }
   let neu = false;
   truemmer.forEach((b, i) => {
     if (!b.an) return; neu = true; b.t -= dt; if (b.t <= 0) b.an = false;
@@ -376,7 +394,7 @@ function scheideAus(c, von) {
   const platz = lebende().length; c.leben = 0; c.zustand = 'tot'; c.platz = platz; c.m.gruppe.visible = false;
   saeule(c.x, c.y, c.z); spritz(c.x, c.y + 1, c.z, KONFETTI, 26, 5); piep(700, .5, .3 * lautBei(c.x, c.z) + (von === ich ? .15 : 0), 'triangle', 1600);
   if (von === ich && c !== ich) aufgaben.zaehle('kill');
-  if (von && von !== c) { von.kills++; melde(`<b>${von.name}</b> ${(t => ikon(t, von.bot ? von.waffenSkin : stand.waffenSkins[t] || 0))(WAFFEN[ding(von)?.typ] ? ding(von).typ : 'hacke')} ${c.name}`, von === ich || c === ich); if (von === ich && !(grossT > 3)) gross(`${c.name} ausgeschaltet!`); } else melde(zeit - (c.verschuettet ?? -9) < 1 ? `${c.name} wurde vom Haus verschüttet` : `${c.name} wurde vom Sturm geschnappt`, c === ich);
+  if (von && von !== c) { von.kills++; melde(`<b>${von.name}</b> ${(t => ikon(t, von.bot ? von.waffenSkin : stand.waffenSkins[t] || 0))(WAFFEN[ding(von)?.typ] ? ding(von).typ : 'hacke')} ${c.name}`, von === ich || c === ich); if (von === ich && !(grossT > 3)) gross(`${c.name} ausgeschaltet!`); } else melde(zeit - (c.verschuettet ?? -9) < 1 ? `${c.name} wurde verschüttet` : `${c.name} wurde vom Sturm geschnappt`, c === ich);
   for (const f of c.faecher) if (f) legeHin(f, c.x, c.y, c.z, 1.3);
   if (c.bot) { const w = c.faecher.find(f => f?.art === 'waffe'); if (w) legeHin(neueMuni(WAFFEN[w.typ].muni), c.x, c.y, c.z, 1.4); if (R() < .6) legeHin(neuesHeil(), c.x, c.y, c.z, 1.5); legeHin({ art: 'holz', anzahl: 50 }, c.x, c.y, c.z, 1.2); if (von === ich) legeHin({ art: 'taler', anzahl: 5 }, c.x, c.y, c.z, 1.1); }
   if (c === ich) { zuschauer = von && von !== ich ? von : null; ende(false); }
@@ -604,7 +622,7 @@ function ichLauf(dt) {
   if (c.zustand !== 'laufen') return;
   // Bauen
   geist.visible = !!bauArt;
-  if (bauArt) { const p = bauPlan(c, bauArt); stelleBau(geist, p); geist.material.color.setHex(p.geht ? 0x4cc9f0 : 0xff4d4d); if (maus.l && c.takt <= 0 && p.geht) { baue(c, bauArt); c.takt = .13; } if (maus.klick && c.holz < BAU_KOSTEN) gross('Zu wenig Holz! Hacke Bäume um.'); }
+  if (bauArt) { const p = bauPlan(c, bauArt); stelleBau(geist, p); geist.material.color.setHex(p.geht ? 0x4cc9f0 : 0xff4d4d); if (maus.l && c.takt <= 0 && p.geht) { baue(c, bauArt); c.takt = .13; } if (maus.klick && c.holz < BAU_KOSTEN) gross('Zu wenig Holz! Hacke Bäume um.'); else if (maus.klick && !p.haelt && !p.geht) gross('Das hält hier nicht, es schwebt in der Luft'); }
   else if (d?.art === 'heil') {
     const h = HEIL[d.typ], voll = h.leben ? c.leben >= h.bis : c.schild >= h.bis;
     if (maus.klick && voll) gross(h.leben ? 'Dein Leben ist dafür schon voll genug' : 'Dein Schild ist dafür schon voll genug'); if (maus.klick && !voll && !c.heilt) c.heilt = .001;
