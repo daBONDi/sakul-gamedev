@@ -82,6 +82,11 @@
   .preis em { font-style: normal; font-size: .8rem; opacity: .85; } .preis.geht { border-color: #7dff6b; } .preis.geht em { background: #38b000; opacity: 1; border-radius: 5px; padding: 1px 9px; } .preis.da { opacity: .55; } .preis .muenze { width: 46px; height: 46px; margin: 14px 0 0; }
   #ladenWaren { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; overflow-y: auto; flex: 1; align-content: start; }
   .ware { background: #28306b; border-radius: 12px; padding: 10px; display: flex; flex-direction: column; align-items: center; gap: 7px; } .ware img { width: 120px; height: 120px; object-fit: contain; } .ware:not(.meins) img { opacity: .8; } .ware .wahl { padding: 6px 10px; font-size: .92rem; } .ware .kauf { background: #1c7c3c; }
+  #aufgabenListe, #pauseAufgaben { display: grid; gap: 10px; width: min(620px, 92vw); overflow-y: auto; }
+  .aufgabe { display: flex; align-items: center; gap: 14px; background: #28306b; border: 3px solid transparent; border-radius: 12px; padding: 9px 14px; text-align: left; } .aufgabe > div { flex: 1; } .aufgabe > span { text-align: right; white-space: nowrap; } .aufgabe .ikon { width: 52px; height: 52px; flex: none; }
+  .aufgabe.bonus { background: #57431a; } .aufgabe.fertig { border-color: #58d13c; } .aBalken { height: 9px; background: #141a48; border-radius: 5px; margin: 5px 0 3px; overflow: hidden; } .aBalken i { display: block; height: 100%; background: #58d13c; }
+  #pauseAufgaben .aufgabe { padding: 4px 12px; } #pauseAufgaben .ikon { width: 36px; height: 36px; }
+  #kasse .wahl { padding: 9px 11px; }
   .traegt { color: #ffd23f; font-weight: bold; padding: 6px; } .zu { text-align: center; font-size: .88rem; padding: 6px; opacity: .85; }
 
   .schirm { position: fixed; inset: 0; background: rgba(16,20,60,.72); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; padding: 16px; }
@@ -110,7 +115,7 @@
   <div id="stempel">NICHT FÜR KINDER!</div>
   <div id="worum">24 Spieler springen auf die Insel. Nur einer holt die Krone.</div>
   <div><div class="reihe" style="justify-content:space-between"><b id="levelT"></b><span id="statT"></span></div><div id="xpBalken"><i></i></div></div>
-  <div class="reihe" id="kasse"><button class="wahl gold" id="passKnopf">Battle Pass</button><button class="wahl" id="ladenKnopf">Laden</button><b class="konto"></b></div>
+  <div class="reihe" id="kasse"><button class="wahl gold" id="passKnopf">Battle Pass</button><button class="wahl" id="ladenKnopf">Laden</button><button class="wahl" id="aufgabenKnopf">Aufgaben</button><b class="konto"></b></div>
   <div class="reihe"><button class="wahl" id="skinL" aria-label="Voriger Skin">◀</button><span id="skinName"></span><button class="wahl" id="skinR" aria-label="Nächster Skin">▶</button></div>
   <div id="werkstatt"><b>Waffen-Werkstatt</b>
     <div class="reihe"><button class="wahl" id="waffeL" aria-label="Vorige Waffe">◀</button><span id="waffeName"></span><button class="wahl" id="waffeR" aria-label="Nächste Waffe">▶</button></div>
@@ -129,7 +134,8 @@
   <div class="reihe"><button class="wahl gold" id="alleHolen"></button><button class="wahl" id="goldKauf"></button></div>
   <div id="passReihe"></div><small>Taler bekommst du nur durchs Spielen: für Kills, gute Plätze, Siege und aus Truhen. Der Pass läuft nie ab.</small></div>
 <div id="laden" class="seite weg"><header><h2>Laden</h2><b class="konto"></b><button class="wahl zurueck">Zurück</button></header><div class="reihe" id="ladenTabs"></div><div id="ladenWaren"></div></div>
-<div id="pause" class="schirm weg"><h2>Pause</h2><button class="gross" id="weiter">Weiterspielen</button><button class="wahl" id="insMenu">Zurück zum Menü</button></div>
+<div id="aufgaben" class="seite weg"><header><h2>Aufgaben für heute</h2><b class="konto"></b><button class="wahl zurueck">Zurück</button></header><div id="aufgabenListe"></div><small>Morgen warten 3 neue Aufgaben. Wenn du mal einen Tag nicht spielst, ist das gar nicht schlimm.</small></div>
+<div id="pause" class="schirm weg"><h2>Pause</h2><div id="pauseAufgaben"></div><button class="gross" id="weiter">Weiterspielen</button><button class="wahl" id="insMenu">Zurück zum Menü</button></div>
 <div id="ende" class="schirm weg"><h2 id="endeT"></h2><p id="endeS"></p><div class="reihe" style="justify-content:center"><button class="gross" id="nochmal">Nochmal</button><button class="wahl" id="zuschau">Zuschauen</button></div></div>
 <script type="module" src="spiel.js"></script>
 </body>

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import * as W from './welt.js';
 import { ladenStarten } from './pass.js';
+import { aufgabenStarten } from './aufgaben.js';
 import { GLEITER, tanzPose, SKINS, WAFFEN_SKINS, skinsBewegen, baueFigur, baueGleiter, modell, baueTruhe, lichtstrahl, baueLuftschiff, teil, verschmelze } from './figuren.js';
 
 // ================= Einstellungen (hier darf man herumprobieren!) =================
@@ -270,7 +271,7 @@ function baue(c, art) {
   if (art === 'wand') Object.assign(o, { x0: p.x - (p.quer ? .1 : h), x1: p.x + (p.quer ? .1 : h), z0: p.z - (p.quer ? h : .1), z1: p.z + (p.quer ? h : .1), y0: p.unten, y1: p.ebene + HOCH });
   else Object.assign(o, { x0: p.x - h, x1: p.x + h, z0: p.z - h, z1: p.z + h, y0: p.ebene - .15, y1: p.ebene + .05 });
   if (art === 'rampe') Object.assign(o, { rampe: true, achse: p.quer ? 'x' : 'z', dir: p.dir, y0: p.ebene, y1: p.ebene + HOCH });
-  W.fuegeEin(o); bauten.set(p.schluessel, o); const l = lautBei(p.x, p.z); piep(180, .09, .3 * l, 'square', 90); piep(320, .06, .2 * l, 'square', 200, .05); return true;
+  W.fuegeEin(o); bauten.set(p.schluessel, o); if (c === ich) aufgaben.zaehle('bauen'); const l = lautBei(p.x, p.z); piep(180, .09, .3 * l, 'square', 90); piep(320, .06, .2 * l, 'square', 200, .05); return true;
 }
 function beschaedige(o, wieviel) {
   if (!o || o.weg || o.hp > 1e8) return;
@@ -320,14 +321,15 @@ function schade(c, x, von, kopf = false) {
   if (von?.bot) x *= c === ich ? STUFEN[stand.stufe].schaden : BOT_GEGEN_BOT;
   x = Math.max(1, Math.round(x)); let rest = x; const hatteSchild = c.schild > 0;
   if (von) { const s = Math.min(c.schild, rest); c.schild -= s; rest -= s; } c.leben -= rest; c.getroffen = zeit; if (von) c.gegner = von; c.heilt = c === ich ? c.heilt : 0;
-  if (von === ich && c !== ich) { flugzahl(c, x, kopf ? '#ffd23f' : hatteSchild ? '#6cc7ff' : '#fff'); trefferZeig(kopf); piep(kopf ? 1300 : 850, .07, .3, 'triangle'); if (hatteSchild && c.schild <= 0) zisch(6000, .2, .4); }
+  if (von === ich && c !== ich) { flugzahl(c, x, kopf ? '#ffd23f' : hatteSchild ? '#6cc7ff' : '#fff'); trefferZeig(kopf); piep(kopf ? 1300 : 850, .07, .3, 'triangle'); if (hatteSchild && c.schild <= 0) zisch(6000, .2, .4); aufgaben.zaehle('schaden', Math.min(x, x + Math.ceil(c.leben))); if (kopf) aufgaben.zaehle('kopf'); }
   if (c === ich) { $('rot').style.opacity = klemm(.3 + x / 60, 0, .9); rotT = 1; piep(150, .12, .35, 'sawtooth', 70); }
   if (c.leben <= 0) scheideAus(c, von);
 }
 function scheideAus(c, von) {
   const platz = lebende().length; c.leben = 0; c.zustand = 'tot'; c.platz = platz; c.m.gruppe.visible = false;
   saeule(c.x, c.y, c.z); spritz(c.x, c.y + 1, c.z, KONFETTI, 26, 5); piep(700, .5, .3 * lautBei(c.x, c.z) + (von === ich ? .15 : 0), 'triangle', 1600);
-  if (von && von !== c) { von.kills++; melde(`<b>${von.name}</b> ${(t => ikon(t, von.bot ? von.waffenSkin : stand.waffenSkins[t] || 0))(WAFFEN[ding(von)?.typ] ? ding(von).typ : 'hacke')} ${c.name}`, von === ich || c === ich); if (von === ich) gross(`${c.name} ausgeschaltet!`); } else melde(`${c.name} wurde vom Sturm geschnappt`, c === ich);
+  if (von === ich && c !== ich) aufgaben.zaehle('kill');
+  if (von && von !== c) { von.kills++; melde(`<b>${von.name}</b> ${(t => ikon(t, von.bot ? von.waffenSkin : stand.waffenSkins[t] || 0))(WAFFEN[ding(von)?.typ] ? ding(von).typ : 'hacke')} ${c.name}`, von === ich || c === ich); if (von === ich && !(grossT > 3)) gross(`${c.name} ausgeschaltet!`); } else melde(`${c.name} wurde vom Sturm geschnappt`, c === ich);
   for (const f of c.faecher) if (f) legeHin(f, c.x, c.y, c.z, 1.3);
   if (c.bot) { const w = c.faecher.find(f => f?.art === 'waffe'); if (w) legeHin(neueMuni(WAFFEN[w.typ].muni), c.x, c.y, c.z, 1.4); if (R() < .6) legeHin(neuesHeil(), c.x, c.y, c.z, 1.5); legeHin({ art: 'holz', anzahl: 50 }, c.x, c.y, c.z, 1.2); if (von === ich) legeHin({ art: 'taler', anzahl: 5 }, c.x, c.y, c.z, 1.1); }
   if (c === ich) { zuschauer = von && von !== ich ? von : null; ende(false); }
@@ -343,7 +345,7 @@ function hacke(c) {
   if (f.wer && f.t <= h.t) { schade(f.wer, 20, c); return; }
   if (!h.obj) return;
   const p = o.addScaledVector(d, h.t); spritz(p.x, p.y, p.z, h.obj.farbe, 7, 3); piep(h.obj.art === 'fels' ? 600 : 220, .08, .35, 'square', 110);
-  if (h.obj.hp < 1e8) { const n = h.obj.holz || 5; c.holz = Math.min(999, c.holz + n); if (c === ich) flugzahlPos(p, `+${n} 🪵`, '#ffe0a3'); beschaedige(h.obj, 50); }
+  if (h.obj.hp < 1e8) { const n = h.obj.holz || 5; c.holz = Math.min(999, c.holz + n); if (c === ich) { flugzahlPos(p, `+${n} Holz`, '#ffe0a3'); aufgaben.zaehle('holz', n); } beschaedige(h.obj, 50); }
 }
 const blickVon = c => V(-Math.sin(c.yaw) * Math.cos(c.pitch), Math.sin(c.pitch), -Math.cos(c.yaw) * Math.cos(c.pitch));
 const blick = () => blickVon(ich);
@@ -357,7 +359,7 @@ function bewege(c, dt, wx, wz, tempo, springen) {
     c.vx += (wx * (g ? 13 : 17) - c.vx) * dt * 2; c.vz += (wz * (g ? 13 : 17) - c.vz) * dt * 2; c.vy += ((g ? -6.5 : -27) - c.vy) * dt * 3;
     W.schiebe(c, c.vx * dt, c.vz * dt); const b = W.bodenBei(c.x, c.z, c.y); c.y += c.vy * dt;
     if (!g && c.y < h + 38) { c.zustand = 'gleiten'; c.m.gleiter.visible = true; zisch(800, .4, .3 * lautBei(c.x, c.z)); }
-    if (c.y <= b.y) { c.y = b.y; c.zustand = 'laufen'; c.m.gleiter.visible = false; c.vy = 0; c.amBoden = true; spritz(c.x, c.y, c.z, 0xffffff, 10, 2.5); }
+    if (c.y <= b.y) { c.y = b.y; c.zustand = 'laufen'; c.m.gleiter.visible = false; c.vy = 0; c.amBoden = true; spritz(c.x, c.y, c.z, 0xffffff, 10, 2.5); if (c === ich) { const o = W.ORTE.find(o => Math.hypot(o.x - c.x, o.z - c.z) < Math.max(26, o.r * 1.2)); if (o) aufgaben.zaehle('landen', 1, o.name); } }
     c.tempo = 0; return;
   }
   const imWasser = c.y < -.35 && W.hoehe(c.x, c.z) < -.4; if (imWasser) tempo *= .6;
@@ -476,7 +478,7 @@ addEventListener('keydown', e => {
   if (ich.zustand !== 'laufen') return;
   const n = /^Digit([1-6])$/.exec(e.code); if (n) { bauArt = null; nimmHand(ich, n[1] - 1); }
   const a = { KeyQ: 'wand', KeyC: 'rampe', KeyF: 'boden' }[e.code]; if (a) { bauArt = bauArt === a ? null : a; ich.heilt = 0; }
-  if (e.code === 'KeyR') nachladen(ich); if (e.code === 'KeyE') benutze(); if (e.code === 'KeyB') { ich.tanz = ich.tanz ? 0 : .01; if (ich.tanz) melodie([523, 0, 659, 523, 784, 0, 659, 784], .13); }
+  if (e.code === 'KeyR') nachladen(ich); if (e.code === 'KeyE') benutze(); if (e.code === 'KeyB') { ich.tanz = ich.tanz ? 0 : .01; if (ich.tanz && !ich.hatGetanzt) { ich.hatGetanzt = true; aufgaben.zaehle('tanz'); } if (ich.tanz) melodie([523, 0, 659, 523, 784, 0, 659, 784], .13); }
 });
 addEventListener('keyup', e => { taste[e.code] = false; });
 addEventListener('blur', () => { for (const k in taste) taste[k] = false; maus.l = maus.r = false; });
@@ -485,14 +487,14 @@ addEventListener('mouseup', e => { if (e.button === 0) maus.l = false; if (e.but
 addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('mousemove', e => { if (phase !== 'spiel' || pause || !document.pointerLockElement) return; const s = .0023 * kam.fov / 62; ich.yaw -= klemm(e.movementX, -250, 250) * s; ich.pitch = klemm(ich.pitch - klemm(e.movementY, -250, 250) * s, -1.35, 1.35); });
 addEventListener('wheel', e => { if (phase !== 'spiel' || pause || ich.zustand !== 'laufen') return; bauArt = null; nimmHand(ich, (ich.hand + (e.deltaY > 0 ? 1 : 5)) % 6); });
-document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && phase === 'spiel') { pause = true; maus.l = maus.r = false; $('pause').classList.remove('weg'); } });
+document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && phase === 'spiel') { pause = true; maus.l = maus.r = false; $('pauseAufgaben').innerHTML = aufgaben.html(); $('pause').classList.remove('weg'); } });
 async function fang() { try { await maler.domElement.requestPointerLock(); } catch { /* Browser will gerade nicht – einfach nochmal klicken */ } }
 $('weiter').onclick = async () => { await fang(); if (!document.pointerLockElement) return; pause = false; $('pause').classList.add('weg'); };
 $('insMenu').onclick = () => location.reload();
 
 let naheTruhe = null, naheBeute = null;
 function benutze() {
-  if (naheTruhe) return truheAuf(naheTruhe);
+  if (naheTruhe) { aufgaben.zaehle('truhe'); return truheAuf(naheTruhe); }
   if (naheBeute) { const b = naheBeute; if (steckEin(ich, b.d)) { beuteWeg(b); return; } if (!ich.hand) return gross('Wähle erst ein Fach zum Tauschen (2 bis 6)'); const alt = ding(ich); ich.faecher[ich.hand - 1] = b.d; beuteWeg(b); nimmHand(ich, ich.hand); if (alt) legeHin(alt, ich.x, ich.y, ich.z, 1.1); piep(600, .08, .2, 'triangle', 900); }
 }
 function absprung(c) { const p = flug.netz.position; c.x = p.x + zw(-2, 2); c.z = p.z + zw(-2, 2); c.y = p.y - 2; c.vx = c.vz = 0; c.vy = -8; c.zustand = 'fall'; if (c === ich) zisch(1200, .6, .4); }
@@ -511,7 +513,7 @@ function ichLauf(dt) {
   else if (d?.art === 'heil') {
     const h = HEIL[d.typ], voll = h.leben ? c.leben >= h.bis : c.schild >= h.bis;
     if (maus.klick && voll) gross(h.leben ? 'Dein Leben ist dafür schon voll genug' : 'Dein Schild ist dafür schon voll genug'); if (maus.klick && !voll && !c.heilt) c.heilt = .001;
-    if (c.heilt && (c.heilt += dt) >= h.dauer) { c.heilt = 0; if (h.leben) c.leben = Math.min(h.bis, c.leben + h.leben); else c.schild = Math.min(h.bis, c.schild + h.schild); melodie([660, 880], .08); if (--d.anzahl <= 0) { c.faecher[c.hand - 1] = null; nimmHand(c, c.hand); } }
+    if (c.heilt && (c.heilt += dt) >= h.dauer) { c.heilt = 0; if (h.leben) c.leben = Math.min(h.bis, c.leben + h.leben); else c.schild = Math.min(h.bis, c.schild + h.schild); melodie([660, 880], .08); aufgaben.zaehle('heilen'); if (--d.anzahl <= 0) { c.faecher[c.hand - 1] = null; nimmHand(c, c.hand); } }
   } else if (w) {
     if ((w.auto ? maus.l : maus.klick) && c.takt <= 0 && c.laden <= 0) {
       if (d.mag > 0) { const b = blick(), o = kam.position.clone().addScaledVector(b, kamAbstand), h = Math.min(W.strahl(o, b, 400).t, trefferFigur(o, b, 400, c).t); schiesse(c, o.addScaledVector(b, Math.max(h, 1.5)).sub(auge(c)).normalize()); c.pitch = klemm(c.pitch + (w.kugeln || w.zoom ? .03 : .005), -1.35, 1.35); }
@@ -602,6 +604,7 @@ const pass = ladenStarten({
   neuMalen: () => { menuZeigen(); werkWaffe(0); },
   anziehen: (art, nr) => { if (art === 'skin') stand.skin = skinNr = nr; else if (art === 'waffe') for (const t of werkListe) stand.waffenSkins[t] = nr; else stand[art] = nr; sichere(); },
 });
+const aufgaben = aufgabenStarten({ stand, sichere, ikon, geaendert: () => pass.alles(), melden: t => { gross(t); grossT = 4; melde(t, true); melodie([784, 988, 1175, 1568], .09); } });
 function menuZeigen() {
   const l = level(), a = xpFuer(l), b = xpFuer(l + 1), s = SKINS[skinNr], zu = pass.gesperrt('skin', skinNr);
   $('levelT').textContent = `Level ${l}`; $('statT').textContent = `👑 ${stand.siege} Siege · 🏆 ${stand.kills} Kills`; $('xpBalken').firstChild.style.width = (stand.xp - a) / (b - a) * 100 + '%';
@@ -628,13 +631,13 @@ function starte() {
   const w = R() * 6.28, s = zw(-35, 35), q = V(-Math.sin(w), 0, Math.cos(w)).multiplyScalar(s); flug.a.set(-Math.cos(w) * 235, 88, -Math.sin(w) * 235).add(q); flug.b.set(Math.cos(w) * 235, 88, Math.sin(w) * 235).add(q); flug.t = 0; flug.netz.visible = true; flug.netz.position.copy(flug.a); flug.netz.lookAt(flug.b); flug.netz.rotateY(Math.PI);
   ich.yaw = Math.atan2(-(flug.b.x - flug.a.x), -(flug.b.z - flug.a.z)); ich.pitch = -.35; kamAbstand = 30;
   const namen = NAMEN.slice().sort(() => R() - .5); for (let i = 1; i < SPIELER; i++) botStart(neueFigur(namen[i], wahl(SKINS), true));
-  beuteVerteilen(); $('menu').classList.add('weg'); $('hud').classList.remove('weg'); phase = 'spiel'; stand.spiele++; sichere(); gross('Such dir einen Landeplatz!'); melodie([392, 523, 659, 784, 659, 784], .12);
+  beuteVerteilen(); $('menu').classList.add('weg'); $('hud').classList.remove('weg'); phase = 'spiel'; aufgaben.neueRunde(); stand.spiele++; sichere(); gross('Such dir einen Landeplatz!'); melodie([392, 523, 659, 784, 659, 784], .12);
 }
 function ende(sieg) {
-  if (phase === 'ende') return; phase = 'ende'; hatGewonnen = sieg; const platz = sieg ? 1 : ich.platz, xp = ich.kills * 25 + (SPIELER - platz) * 5 + (sieg ? 150 : 0), vor = level(); const passVor = pass.stufe(), lohn = ich.kills * 5 + SPIELER - platz + (sieg ? 50 : 0); stand.taler += lohn; stand.passXp += xp; stand.xp += xp; stand.kills += ich.kills; if (sieg) stand.siege++; sichere();
+  if (phase === 'ende') return; phase = 'ende'; hatGewonnen = sieg; const platz = sieg ? 1 : ich.platz, xp = ich.kills * 25 + (SPIELER - platz) * 5 + (sieg ? 150 : 0), vor = level(); const passVor = pass.stufe(); aufgaben.zaehle('runde'); if (platz <= 10) aufgaben.zaehle('platz'); const lohn = ich.kills * 5 + SPIELER - platz + (sieg ? 50 : 0); stand.taler += lohn; stand.passXp += xp; stand.xp += xp; stand.kills += ich.kills; if (sieg) stand.siege++; sichere();
   geist.visible = false; bauArt = null; for (const k in taste) taste[k] = false; maus.l = maus.r = false; ich.zielt = false; if (sieg) { ich.tanz = .01; ich.tempo = 0; melodie([523, 523, 523, 659, 784, 0, 659, 784, 1047, 1047], .14); } else melodie([523, 494, 440, 392], .2);
   $('endeT').textContent = sieg ? 'Du holst die Krone! 👑' : `Platz ${platz} von ${SPIELER}`; const neu = [...SKINS, ...WAFFEN_SKINS].filter(s => s.level > vor && s.level <= level()).map(s => s.name);
-  $('endeS').innerHTML = `${ich.kills} Kills · +${xp} XP · Level ${level()}<br>${ikon('taler')} +${lohn} Taler${ich.taler ? ` und ${ich.taler} gefunden` : ''} · Battle Pass Stufe ${pass.stufe()}${pass.stufe() > passVor ? ' <b>(neue Belohnung!)</b>' : ''}${neu.length ? `<br>Neu freigeschaltet: <b>${neu.join(', ')}</b>` : ''}`; $('zuschau').classList.toggle('weg', sieg); setTimeout(() => { $('ende').classList.remove('weg'); document.exitPointerLock?.(); }, sieg ? 1500 : 900);
+  $('endeS').innerHTML = `${ich.kills} Kills · +${xp} XP · Level ${level()}<br>${ikon('taler')} +${lohn} Taler${ich.taler ? ` und ${ich.taler} gefunden` : ''} · Battle Pass Stufe ${pass.stufe()}${pass.stufe() > passVor ? ' <b>(neue Belohnung!)</b>' : ''}${aufgaben.geschafft.length ? `<br>✅ ${aufgaben.geschafft.join(' · ')}` : ''}${neu.length ? `<br>Neu freigeschaltet: <b>${neu.join(', ')}</b>` : ''}`; $('zuschau').classList.toggle('weg', sieg); setTimeout(() => { $('ende').classList.remove('weg'); document.exitPointerLock?.(); }, sieg ? 1500 : 900);
 }
 $('nochmal').onclick = () => { try { sessionStorage.setItem('battle-roal-nochmal', '1'); } catch { /* egal */ } location.reload(); };
 $('zuschau').onclick = () => { $('ende').classList.add('weg'); gross('Du schaust zu. Drücke Esc für das Menü.'); fang(); phase = 'zuschauen'; };
@@ -672,4 +675,4 @@ function bild(jetzt) {
 menuZeigen(); werkWaffe(0); requestAnimationFrame(bild);
 try { if (sessionStorage.getItem('battle-roal-nochmal')) { sessionStorage.removeItem('battle-roal-nochmal'); $('los').focus(); } } catch { /* egal */ }
 // Zum Testen in der Browser-Konsole
-window.battleRoal = { stand, pass, WAFFEN, WAFFEN_SKINS, modell, raketen, maler, szene, kamera: kam, alle, taste, maus, sturm, flug, truhen, beute, bauten, W, tick, starte, baue, nimmHand, steckEin, schade, bild, oeffne: truheAuf, legeHin, ikonBild, kamPos: () => kam.position, get ich() { return ich; }, get phase() { return phase; }, set pause(v) { pause = v; }, baumodus(a) { bauArt = a; }, zeichnen(dt = .016) { for (const c of alle) figurZeigen(c, dt); kamera(dt); hudT = 0; anzeigen(dt); zeichneWelt(dt); maler.render(szene, kam); } };
+window.battleRoal = { stand, aufgaben, pass, WAFFEN, WAFFEN_SKINS, modell, raketen, maler, szene, kamera: kam, alle, taste, maus, sturm, flug, truhen, beute, bauten, W, tick, starte, baue, nimmHand, steckEin, schade, bild, oeffne: truheAuf, legeHin, ikonBild, kamPos: () => kam.position, get ich() { return ich; }, get phase() { return phase; }, set pause(v) { pause = v; }, baumodus(a) { bauArt = a; }, zeichnen(dt = .016) { for (const c of alle) figurZeigen(c, dt); kamera(dt); hudT = 0; anzeigen(dt); zeichneWelt(dt); maler.render(szene, kam); } };
