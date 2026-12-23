@@ -68,7 +68,7 @@ addEventListener('resize', () => { kam.aspect = innerWidth / innerHeight; kam.up
 const ikonBilder = {}, foto = {};
 function posiere(m, p) { m.al.rotation.set(p.al, 0, p.zl); m.ar.rotation.set(p.ar, 0, p.zr); m.bl.rotation.x = p.bl; m.br.rotation.x = p.br; m.ober.rotation.set(p.ox, p.oy, p.oz); }
 function ikonBild(typ, skin = 0) {
-  const k = typ + skin; if (ikonBilder[k]) return ikonBilder[k];
+  const k = typ + skin + (typ === 'tanz' || typ === 'gleiter' ? '/' + stand.skin : ''); if (ikonBilder[k]) return ikonBilder[k];
   if (!foto.maler) {
     foto.maler = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); foto.maler.setSize(160, 160, false); foto.szene = new THREE.Scene(); foto.kam = new THREE.OrthographicCamera(-1, 1, 1, -1, .1, 20);
     const l = new THREE.DirectionalLight(0xffffff, 2.6); l.position.set(-2, 4, 5); foto.szene.add(new THREE.HemisphereLight(0xffffff, 0x9aa4c0, 2.6), l);
