@@ -1,7 +1,7 @@
 // spiel.js – Battle Roal: Regeln, Steuerung, Bots, Bauen, Sturm und Anzeigen
 import * as THREE from 'three';
 import * as W from './welt.js';
-import { SKINS, baueFigur, modell, baueTruhe, lichtstrahl, baueLuftschiff, teil, verschmelze } from './figuren.js';
+import { SKINS, WAFFEN_SKINS, skinsBewegen, baueFigur, modell, baueTruhe, lichtstrahl, baueLuftschiff, teil, verschmelze } from './figuren.js';
 
 // ================= Einstellungen (hier darf man herumprobieren!) =================
 const SPIELER = 24;                 // du + 23 Bots
@@ -18,12 +18,19 @@ const WAFFEN = {
   flinte: { name: 'Wumms-Flinte', bild: '💥', schaden: 11, kugeln: 9, takt: .9, magazin: 5, laden: 2.6, muni: 'schrot', streu: .05, weite: 28, ton: [140, .25], gew: 22 },
   sniper: { name: 'Adler-Auge', bild: '🔭', schaden: 105, takt: 1.5, magazin: 3, laden: 2.8, muni: 'schwer', streu: .0008, weite: 400, zoom: 16, ton: [200, .4], gew: 8 },
   rakete: { name: 'Raketen-Rohr', bild: '🚀', schaden: 95, takt: 1.2, magazin: 1, laden: 2.4, muni: 'raketen', streu: .003, weite: 400, rakete: true, ton: [90, .4], gew: 4 },
+  revolver: { name: 'Donner-Revolver', bild: '🤠', schaden: 48, takt: .5, magazin: 6, laden: 1.9, muni: 'mittel', streu: .005, weite: 110, ton: [180, .22], gew: 14 },
+  armbrust: { name: 'Zack-Armbrust', bild: '🏹', schaden: 82, takt: .3, magazin: 1, laden: 1.35, muni: 'schwer', streu: .002, weite: 160, zoom: 30, ton: [950, .07], leise: true, gew: 10 },
+  minigun: { name: 'Rattata-Kanone', bild: '🌪️', schaden: 13, takt: .055, magazin: 90, laden: 4, muni: 'leicht', streu: .034, weite: 70, auto: true, schwer: .72, ton: [380, .06], gew: 6 },      // schwer = man läuft langsamer
+  laser: { name: 'Pieps-Laser', bild: '🔴', schaden: 17, takt: .12, magazin: 25, laden: 1.8, muni: 'energie', streu: .001, weite: 180, auto: true, spur: 0xff3b6b, ton: [1500, .09], gew: 12 },
+  eis: { name: 'Bibber-Blaster', bild: '❄️', schaden: 13, takt: .13, magazin: 24, laden: 1.9, muni: 'energie', streu: .02, weite: 45, auto: true, spur: 0x8be9ff, eis: 1.6, ton: [1100, .1], gew: 12 },     // eis = so lange wird man langsam
+  konfetti: { name: 'Konfetti-Kanone', bild: '🎉', schaden: 5.5, kugeln: 16, takt: 1.05, magazin: 3, laden: 2.4, muni: 'schrot', streu: .075, weite: 20, spur: 0xffffff, konfetti: true, ton: [240, .3], gew: 10 },
+  plopp: { name: 'Plopp-Werfer', bild: '🟢', schaden: 70, takt: .8, magazin: 4, laden: 3, muni: 'raketen', streu: .004, weite: 200, rakete: true, bogen: true, ton: [330, .16], gew: 6 },            // bogen = fliegt im Bogen
 };
 const HEIL = {
   verband: { name: 'Verband', bild: '🩹', leben: 20, bis: 75, dauer: 2.5, max: 10 }, medkit: { name: 'Medizinkoffer', bild: '🧰', leben: 100, bis: 100, dauer: 6, max: 3 },
   trank: { name: 'Kleiner Schildtrank', bild: '🧪', schild: 25, bis: 50, dauer: 2, max: 6 }, fass: { name: 'Großer Schildtrank', bild: '🛢️', schild: 50, bis: 100, dauer: 4, max: 2 },
 };
-const MUNI = { leicht: ['Leichte Munition', 36], mittel: ['Mittlere Munition', 30], schrot: ['Schrot', 10], schwer: ['Schwere Munition', 6], raketen: ['Raketen', 2] };
+const MUNI = { leicht: ['Leichte Munition', 36], mittel: ['Mittlere Munition', 30], schrot: ['Schrot', 10], schwer: ['Schwere Munition', 6], raketen: ['Raketen', 3], energie: ['Energie-Zellen', 40] };
 const STUFEN = { leicht: { name: 'Leicht', fehler: .085, schaden: .4, reaktion: 1.1 }, normal: { name: 'Normal', fehler: .055, schaden: .6, reaktion: .7 }, schwer: { name: 'Schwer', fehler: .034, schaden: .9, reaktion: .4 } };
 // Sturm: warten, schrumpfen, neuer Radius, Schaden pro Sekunde
 const STURM = [[55, 40, 105, 1], [35, 30, 65, 2], [30, 25, 38, 4], [25, 22, 19, 6], [18, 18, 8, 8], [12, 20, 0, 10]];
@@ -37,7 +44,7 @@ const gauss = () => (R() + R() + R() - 1.5) * 1.15;
 const hex = f => '#' + f.toString(16).padStart(6, '0');
 function gewichtet(l, g) { let s = l.reduce((a, x) => a + g(x), 0) * R(); for (const x of l) if ((s -= g(x)) <= 0) return x; return l[0]; }
 const lade = () => { try { return JSON.parse(localStorage.getItem('battle-roal')) || {}; } catch { return {}; } };
-const stand = { xp: 0, siege: 0, kills: 0, spiele: 0, skin: 0, stufe: 'normal', ...lade() };
+const stand = { xp: 0, siege: 0, kills: 0, spiele: 0, skin: 0, stufe: 'normal', waffenSkins: {}, ...lade() };
 const sichere = () => { try { localStorage.setItem('battle-roal', JSON.stringify(stand)); } catch { /* egal */ } };
 const levelVon = xp => Math.floor(Math.sqrt(xp / 60)) + 1, xpFuer = l => 60 * (l - 1) ** 2;
 
@@ -90,10 +97,10 @@ function spritz(x, y, z, farbe, anzahl = 8, kraft = 4, groesse = .13) {
   tNetz.instanceColor.needsUpdate = true;
 }
 const KONFETTI = [0xff595e, 0xffca3a, 0x8ac926, 0x1982c4, 0xb14bff, 0xffffff];
-const spuren = [], SN = 80, sNetz = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xfff3a0, transparent: true, opacity: .85 }), SN);
+const spuren = [], SN = 80, sNetz = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xfff3a0, transparent: true, opacity: .85 }), SN); sNetz.material.color.set(0xffffff); for (let i = 0; i < SN; i++) sNetz.setColorAt(i, new THREE.Color(0xfff3a0));
 for (let i = 0; i < SN; i++) spuren.push({ t: 0 });
 sNetz.frustumCulled = false; szene.add(sNetz); let sNr = 0;
-function spur(a, b) { spuren[sNr] = { a: a.clone(), b: b.clone(), t: .07 }; sNr = (sNr + 1) % SN; }
+function spur(a, b, farbe = 0xfff3a0) { spuren[sNr] = { a: a.clone(), b: b.clone(), t: .07 }; sNetz.setColorAt(sNr, fH.setHex(farbe)); sNetz.instanceColor.needsUpdate = true; sNr = (sNr + 1) % SN; }
 const blasen = [];
 function blase(x, y, z, farbe, r, dauer = .4) {
   const m = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 2), new THREE.MeshBasicMaterial({ color: farbe, transparent: true, opacity: .7 })); m.position.set(x, y, z); szene.add(m); blasen.push({ m, r, t: 0, dauer });
@@ -129,8 +136,8 @@ const flug = { t: 0, a: V(), b: V(), dauer: 21, netz: baueLuftschiff() }; flug.n
 const lebende = () => alle.filter(c => c.zustand !== 'tot');
 function neueFigur(name, skin, bot) {
   const m = baueFigur(skin); szene.add(m.gruppe);
-  const c = { name, skin, bot, m, x: 0, y: 0, z: 0, vy: 0, yaw: 0, pitch: 0, leben: 100, schild: 0, faecher: [null, null, null, null, null], hand: 0, muni: { leicht: 0, mittel: 0, schrot: 0, schwer: 0, raketen: 0 },
-    holz: START_HOLZ, kills: 0, zustand: 'schiff', amBoden: false, laden: 0, takt: 0, heilt: 0, schwung: 0, geh: 0, tempo: 0, tanz: 0, zielt: false, boden: null, sturmT: 0 };
+  const c = { name, skin, bot, m, x: 0, y: 0, z: 0, vy: 0, yaw: 0, pitch: 0, leben: 100, schild: 0, faecher: [null, null, null, null, null], hand: 0, muni: { leicht: 0, mittel: 0, schrot: 0, schwer: 0, raketen: 0, energie: 0 },
+    holz: START_HOLZ, kills: 0, zustand: 'schiff', amBoden: false, laden: 0, takt: 0, heilt: 0, schwung: 0, geh: 0, tempo: 0, tanz: 0, zielt: false, boden: null, sturmT: 0, eis: 0, waffenSkin: bot && R() < .5 ? Math.floor(R() * WAFFEN_SKINS.length) : 0 };
   alle.push(c); nimmHand(c, 0); return c;
 }
 const ding = c => c.hand ? c.faecher[c.hand - 1] : null;
@@ -138,7 +145,7 @@ const waffe = c => { const d = ding(c); return d?.art === 'waffe' ? WAFFEN[d.typ
 function nimmHand(c, n) {
   c.hand = n; c.laden = 0; c.heilt = 0; c.tanz = 0; c.takt = Math.max(c.takt, .15);
   if (c.m.inHand) c.m.hand.remove(c.m.inHand);
-  const d = ding(c); c.m.inHand = n && !d ? null : modell(d ? d.typ : 'hacke', d?.art === 'waffe' ? SELTEN[d.selten].farbe : 0xffffff);
+  const d = ding(c); c.m.inHand = n && !d ? null : modell(d ? d.typ : 'hacke', d?.art === 'waffe' ? SELTEN[d.selten].farbe : 0xffffff, d?.art === 'heil' ? 0 : c.bot ? c.waffenSkin : stand.waffenSkins[d ? d.typ : 'hacke'] || 0);
   if (c.m.inHand) c.m.hand.add(c.m.inHand);
 }
 
@@ -263,18 +270,19 @@ const auge = c => V(c.x, c.y + 1.45, c.z);
 const raketen = [];
 function schiesse(c, richtung) {
   const d = ding(c), w = WAFFEN[d.typ]; d.mag--; c.takt = w.takt * (c.bot ? 1.35 : 1); c.rueck = 1; c.tanz = 0;
-  const l = c === ich ? 1 : lautBei(c.x, c.z) * .7; zisch(w.ton[0] * 9, w.ton[1] + .05, .45 * l); piep(w.ton[0], w.ton[1], .22 * l, 'sawtooth', w.ton[0] / 4);
+  const l = c === ich ? 1 : lautBei(c.x, c.z) * .7 * (w.leise ? .4 : 1); zisch(w.ton[0] * 9, w.ton[1] + .05, .45 * l); piep(w.ton[0], w.ton[1], .22 * l, 'sawtooth', w.ton[0] / 4);
   const o = auge(c), m = o.clone().addScaledVector(richtung, .9); m.y -= .12; m.x += Math.cos(c.yaw) * .2; m.z -= Math.sin(c.yaw) * .2;
-  if (w.rakete) { const n = modell('trank'); n.position.copy(o); szene.add(n); raketen.push({ n, p: o.clone(), d: richtung.clone(), von: c, t: 0, schaden: w.schaden * SELTEN[d.selten].mal }); return; }
+  if (w.rakete) { const n = modell(w.bogen ? 'granate' : 'trank'); n.position.copy(o); szene.add(n); raketen.push({ n, p: o.clone(), v: richtung.clone().multiplyScalar(w.bogen ? 34 : 45), fall: w.bogen ? 15 : 0, von: c, t: 0, schaden: w.schaden * SELTEN[d.selten].mal }); return; }
+  if (w.konfetti) spritz(m.x, m.y, m.z, KONFETTI, 14, 3.5, .1);
   let s = w.streu * (c.zielt ? .45 : 1) * (c.tempo > 1 ? 1.35 : 1) * (c.amBoden ? 1 : 1.6); if (w.kugeln) s = w.streu; if (w.zoom && !c.zielt && !c.bot) s = .06;
   const summe = new Map();
   for (let i = 0; i < (w.kugeln || 1); i++) {
     const r = richtung.clone(); r.x += gauss() * s; r.y += gauss() * s; r.z += gauss() * s; r.normalize();
-    const h = W.strahl(o, r, w.weite * 1.6), f = trefferFigur(o, r, h.t, c), e = o.clone().addScaledVector(r, f.t); spur(m, e);
+    const h = W.strahl(o, r, w.weite * 1.6), f = trefferFigur(o, r, h.t, c), e = o.clone().addScaledVector(r, f.t); spur(m, e, w.konfetti ? wahl(KONFETTI) : w.spur);
     if (f.wer) { const kopf = e.y > f.wer.y + 1.4; let x = w.schaden * SELTEN[d.selten].mal * (kopf ? (w.kugeln ? 1.3 : 1.75) : 1); if (f.t > w.weite) x *= .5; const a = summe.get(f.wer) || { x: 0, kopf: false }; a.x += x; a.kopf ||= kopf; summe.set(f.wer, a); }
     else if (!h.nichts) { spritz(e.x, e.y, e.z, h.obj ? h.obj.farbe : 0x9ccc65, 2, 1.6, .08); if (h.obj) beschaedige(h.obj, w.schaden * .8); }
   }
-  for (const [wer, a] of summe) schade(wer, a.x, c, a.kopf);
+  for (const [wer, a] of summe) { if (w.eis) { wer.eis = w.eis; spritz(wer.x, wer.y + 1, wer.z, [0xffffff, 0x8be9ff], 4, 2, .12); } schade(wer, a.x, c, a.kopf); }
 }
 function knall(p, von, schaden) {
   blase(p.x, p.y, p.z, 0xffa722, 5); blase(p.x, p.y, p.z, 0xffffff, 2.8, .25); spritz(p.x, p.y, p.z, [0xff595e, 0xffca3a, 0x555555], 30, 8, .25); zisch(1500, .8, .9 * lautBei(p.x, p.z) + .05);
@@ -327,6 +335,7 @@ function bewege(c, dt, wx, wz, tempo, springen) {
     c.tempo = 0; return;
   }
   const imWasser = c.y < -.35 && W.hoehe(c.x, c.z) < -.4; if (imWasser) tempo *= .6;
+  if (c.eis > 0) { c.eis -= dt; tempo *= .55; if (R() < dt * 8) spritz(c.x, c.y + 1, c.z, 0xbdf3ff, 1, 1, .1); } if (waffe(c)?.schwer) tempo *= waffe(c).schwer;
   c.tempo = Math.min(1, l) * tempo; c.stoss = false;
   if (l > .01) { c.stoss = W.schiebe(c, wx * tempo * dt, wz * tempo * dt); c.geh += tempo * dt; c.tanz = 0; }
   const b = W.bodenBei(c.x, c.z, c.y);
@@ -406,7 +415,7 @@ function botLauf(c, dt) {
   const b = c.b, st = STUFEN[stand.stufe]; ladeUndHeile(c, dt);
   if (c.zustand === 'fall' || c.zustand === 'gleiten') { const dx = b.landung.x - c.x, dz = b.landung.z - c.z, l = Math.hypot(dx, dz); if (l > 2) c.yaw = Math.atan2(-dx, -dz); bewege(c, dt, l > 2 ? dx / l : 0, l > 2 ? dz / l : 0, 0, false); return; }
   if ((b.t -= dt) <= 0) { b.t = zw(.22, .34); botDenkt(c); }
-  if (!c.faecher[0] && (b.fund -= dt) <= 0) { const w = neueWaffe(); if (w.typ === 'rakete') Object.assign(w, { typ: 'gewehr', mag: 30 }); c.faecher[0] = w; nimmHand(c, 1); }
+  if (!c.faecher[0] && (b.fund -= dt) <= 0) { const w = neueWaffe(); if (WAFFEN[w.typ].rakete) Object.assign(w, { typ: 'gewehr', mag: 30 }); c.faecher[0] = w; nimmHand(c, 1); }
   if (c.leben < 100 && zeit - (c.getroffen || 0) > 7 && (b.heil += dt) > 1) { b.heil = 0; c.leben = Math.min(100, c.leben + 7); }
   let wx = 0, wz = 0, tempo = TEMPO, springen = false; const f = b.feind, mussWeg = sturm.stufe >= 0 && Math.hypot(c.x - sturm.nx, c.z - sturm.nz) > sturm.nr && (sturm.zieht || imSturm(c) || sturm.t < 12);
   if (f && f.zustand === 'laufen' && c.faecher[0]) {
@@ -553,7 +562,7 @@ function anzeigen(dt) {
   const zoom = c.zielt && w?.zoom && c.zustand !== 'tot'; $('rohr').classList.toggle('weg', !zoom); $('kreuz').classList.toggle('weg', !!zoom || c.zustand !== 'laufen');
   const s = w ? 5 + w.streu * 420 * (c.zielt ? .45 : 1) : 6, k = $('kreuz').children; k[0].style.top = -s - 10 + 'px'; k[1].style.top = s + 'px'; k[2].style.left = -s - 10 + 'px'; k[3].style.left = s + 'px';
   $('sturmBild').classList.toggle('weg', !(c.zustand === 'laufen' && imSturm(c)));
-  let h = ''; if (c.zustand === 'schiff') h = flug.t / flug.dauer > .1 ? '<b>Leertaste</b> Abspringen!' : 'Gleich geht es los …'; else if (c.zustand === 'fall' || c.zustand === 'gleiten') h = 'Lenke mit <b>W A S D</b>'; else if (c.zustand === 'laufen') h = naheTruhe ? '<b>E</b> Truhe öffnen' : naheBeute ? `<b>E</b> ${beschreib(naheBeute.d)}` : imSturm(c) ? 'Du bist im Sturm! Lauf in den weißen Kreis' : d?.art === 'heil' && !c.heilt ? '<b>Linksklick</b> Benutzen' : '';
+  let h = ''; if (c.zustand === 'schiff') h = flug.t / flug.dauer > .1 ? '<b>Leertaste</b> Abspringen!' : 'Gleich geht es los …'; else if (c.zustand === 'fall' || c.zustand === 'gleiten') h = 'Lenke mit <b>W A S D</b>'; else if (c.zustand === 'laufen') h = naheTruhe ? '<b>E</b> Truhe öffnen' : naheBeute ? `<b>E</b> ${beschreib(naheBeute.d)}` : imSturm(c) ? 'Du bist im Sturm! Lauf in den weißen Kreis' : c.eis > 0 ? '❄️ Brrr! Du bist langsam' : d?.art === 'heil' && !c.heilt ? '<b>Linksklick</b> Benutzen' : '';
   if ($('hinweis').innerHTML !== h) $('hinweis').innerHTML = h;
   const q = c.laden > 0 && w ? 1 - c.laden / w.laden : c.heilt && d ? c.heilt / HEIL[d.typ].dauer : 0; $('fortschritt').classList.toggle('weg', !q); $('fortschritt').firstChild.style.width = q * 100 + '%';
   const mitte = c.zustand === 'schiff' ? flug.netz.position : c.zustand === 'tot' && zuschauer ? zuschauer : c; maleKarte($('mini'), mitte.x, mitte.z, 1.15, false); if (!$('karte').classList.contains('weg')) maleKarte($('karte'), 0, 0, 760 / 420, true);
@@ -568,10 +577,21 @@ function menuZeigen() {
   $('stufen').innerHTML = Object.entries(STUFEN).map(([k, v]) => `<button class="wahl ${stand.stufe === k ? 'an' : ''}" data-stufe="${k}">${v.name}</button>`).join('');
   for (const c of alle) szene.remove(c.m.gruppe); alle.length = 0; ich = neueFigur('Du', s, false); Object.assign(ich, { x: -7.7, z: 24, y: W.hoehe(-7.7, 24), yaw: 0, zustand: 'laufen', amBoden: true, tanz: zu ? 0 : .01 });
 }
+// ---------- Waffen-Werkstatt ----------
+const werkListe = ['hacke', ...Object.keys(WAFFEN)]; let werkNr = 3, werkSkin = 0, werkModell = null;
+function werkstatt() {
+  const typ = werkListe[werkNr], s = WAFFEN_SKINS[werkSkin], zu = s.level > level(); if (!zu) { stand.waffenSkins[typ] = werkSkin; sichere(); }
+  $('waffeName').textContent = typ === 'hacke' ? '⛏️ Hacke' : `${WAFFEN[typ].bild} ${WAFFEN[typ].name}`; $('wskinName').textContent = zu ? `🔒 ${s.name} (Level ${s.level})` : s.name;
+  if (werkModell) szene.remove(werkModell); werkModell = modell(typ, 0xb8bec7, werkSkin); werkModell.scale.setScalar(1.55); werkModell.position.set(-9.05, W.hoehe(-9, 22) + 1.45, 22); szene.add(werkModell);
+}
+const werkWaffe = d => { werkNr = (werkNr + d + werkListe.length) % werkListe.length; werkSkin = stand.waffenSkins[werkListe[werkNr]] || 0; werkstatt(); }, werkWechsel = d => { werkSkin = (werkSkin + d + WAFFEN_SKINS.length) % WAFFEN_SKINS.length; werkstatt(); };
+$('waffeL').onclick = () => werkWaffe(-1); $('waffeR').onclick = () => werkWaffe(1); $('wskinL').onclick = () => werkWechsel(-1); $('wskinR').onclick = () => werkWechsel(1);
+$('alleSkin').onclick = () => { if (WAFFEN_SKINS[werkSkin].level > level()) return; for (const t of werkListe) stand.waffenSkins[t] = werkSkin; sichere(); $('alleSkin').textContent = 'Haben jetzt alle!'; setTimeout(() => { $('alleSkin').textContent = 'Für alle Waffen'; }, 1500); };
 $('stufen').onclick = e => { const s = e.target.dataset.stufe; if (s) { stand.stufe = s; sichere(); menuZeigen(); } };
 $('skinL').onclick = () => { skinNr = (skinNr + SKINS.length - 1) % SKINS.length; menuZeigen(); }; $('skinR').onclick = () => { skinNr = (skinNr + 1) % SKINS.length; menuZeigen(); };
 $('los').onclick = () => { tonAn(); fang(); starte(); };
 function starte() {
+  if (werkModell) { szene.remove(werkModell); werkModell = null; }
   for (const c of alle) szene.remove(c.m.gruppe); alle.length = 0; ich = neueFigur('Du', SKINS[stand.skin], false);
   const w = R() * 6.28, s = zw(-35, 35), q = V(-Math.sin(w), 0, Math.cos(w)).multiplyScalar(s); flug.a.set(-Math.cos(w) * 235, 88, -Math.sin(w) * 235).add(q); flug.b.set(Math.cos(w) * 235, 88, Math.sin(w) * 235).add(q); flug.t = 0; flug.netz.visible = true; flug.netz.position.copy(flug.a); flug.netz.lookAt(flug.b); flug.netz.rotateY(Math.PI);
   ich.yaw = Math.atan2(-(flug.b.x - flug.a.x), -(flug.b.z - flug.a.z)); ich.pitch = -.35; kamAbstand = 30;
@@ -581,8 +601,8 @@ function starte() {
 function ende(sieg) {
   if (phase === 'ende') return; phase = 'ende'; hatGewonnen = sieg; const platz = sieg ? 1 : ich.platz, xp = ich.kills * 25 + (SPIELER - platz) * 5 + (sieg ? 150 : 0), vor = level(); stand.xp += xp; stand.kills += ich.kills; if (sieg) stand.siege++; sichere();
   geist.visible = false; bauArt = null; for (const k in taste) taste[k] = false; maus.l = maus.r = false; ich.zielt = false; if (sieg) { ich.tanz = .01; ich.tempo = 0; melodie([523, 523, 523, 659, 784, 0, 659, 784, 1047, 1047], .14); } else melodie([523, 494, 440, 392], .2);
-  $('endeT').textContent = sieg ? 'Du holst die Krone! 👑' : `Platz ${platz} von ${SPIELER}`; const neu = SKINS.filter(s => s.level > vor && s.level <= level()).map(s => s.name);
-  $('endeS').innerHTML = `${ich.kills} Kills · +${xp} XP · Level ${level()}${neu.length ? `<br>Neuer Skin: <b>${neu.join(', ')}</b>` : ''}`; $('zuschau').classList.toggle('weg', sieg); setTimeout(() => { $('ende').classList.remove('weg'); document.exitPointerLock?.(); }, sieg ? 1500 : 900);
+  $('endeT').textContent = sieg ? 'Du holst die Krone! 👑' : `Platz ${platz} von ${SPIELER}`; const neu = [...SKINS, ...WAFFEN_SKINS].filter(s => s.level > vor && s.level <= level()).map(s => s.name);
+  $('endeS').innerHTML = `${ich.kills} Kills · +${xp} XP · Level ${level()}${neu.length ? `<br>Neu freigeschaltet: <b>${neu.join(', ')}</b>` : ''}`; $('zuschau').classList.toggle('weg', sieg); setTimeout(() => { $('ende').classList.remove('weg'); document.exitPointerLock?.(); }, sieg ? 1500 : 900);
 }
 $('nochmal').onclick = () => { try { sessionStorage.setItem('battle-roal-nochmal', '1'); } catch { /* egal */ } location.reload(); };
 $('zuschau').onclick = () => { $('ende').classList.add('weg'); gross('Du schaust zu. Drücke Esc für das Menü.'); fang(); phase = 'zuschauen'; };
@@ -591,14 +611,14 @@ addEventListener('mousemove', e => { if (phase === 'zuschauen' && document.point
 
 function tick(dt) {
   zeit += dt;
-  if (phase === 'menu') { figurZeigen(ich, dt); kamera(dt); return; }
+  if (phase === 'menu') { if (werkModell) { werkModell.rotation.y = Math.PI / 2 + .2 + Math.sin(zeit * .7) * .45; werkModell.position.y += Math.sin(zeit * 2) * .0008; } figurZeigen(ich, dt); kamera(dt); return; }
   if (flug.netz.visible) {
     flug.t += dt; const q = flug.t / flug.dauer; flug.netz.position.lerpVectors(flug.a, flug.b, q); flug.netz.userData.propeller.rotation.z += dt * 15;
     for (const c of alle) if (c.zustand === 'schiff' && (q > .88 || (c.bot && q > c.b.absprung))) absprung(c); if (q >= 1) { flug.netz.visible = false; naechsterKreis(); }
   }
   if (phase === 'spiel') ichLauf(dt); else if (hatGewonnen) bewege(ich, dt, 0, 0, 0, false);
   for (const c of alle) if (c.bot && c.zustand !== 'schiff' && c.zustand !== 'tot') botLauf(c, dt);
-  for (let i = raketen.length - 1; i >= 0; i--) { const r = raketen[i], s = 45 * dt, h = W.strahl(r.p, r.d, s), f = trefferFigur(r.p, r.d, h.t, r.von); r.t += dt; if (f.wer || !h.nichts || r.t > 6) { r.p.addScaledVector(r.d, f.t); szene.remove(r.n); raketen.splice(i, 1); knall(r.p, r.von, r.schaden); } else { r.p.addScaledVector(r.d, s); r.n.position.copy(r.p); spritz(r.p.x, r.p.y, r.p.z, 0xdddddd, 1, .5, .2); } }
+  for (let i = raketen.length - 1; i >= 0; i--) { const r = raketen[i]; r.v.y -= r.fall * dt; const s = r.v.length() * dt, d = r.v.clone().normalize(), h = W.strahl(r.p, d, s), f = trefferFigur(r.p, d, h.t, r.von); r.t += dt; if (f.wer || !h.nichts || r.t > 6) { r.p.addScaledVector(d, f.t); szene.remove(r.n); raketen.splice(i, 1); knall(r.p, r.von, r.schaden); } else { r.p.addScaledVector(d, s); r.n.rotation.x += dt * 9; r.n.position.copy(r.p); spritz(r.p.x, r.p.y, r.p.z, r.fall ? 0x7dff6b : 0xdddddd, 1, .5, .2); } }
   sturmLauf(dt);
   for (const b of beute) b.sperre -= dt;
   maus.klick = false;
@@ -607,7 +627,7 @@ function zeichneWelt(dt) {
   for (const b of beute) { b.g.visible = Math.hypot(b.x - kam.position.x, b.z - kam.position.z) < 75; b.m.rotation.y += dt * 1.6; b.m.position.y = .55 + Math.sin(zeit * 2.5 + b.x) * .08; }
   for (const t of truhen) { t.g.visible = Math.hypot(t.x - kam.position.x, t.z - kam.position.z) < 110; if (t.auf && t.auf < 1) { t.auf = Math.min(1, t.auf + dt * 3); t.g.userData.deckel.rotation.x = 1.95 * (1 - (1 - t.auf) ** 3); t.g.userData.licht.visible = true; }
     if (!t.offen && t.g.visible && R() < dt * 2.5 && Math.hypot(t.x - kam.position.x, t.z - kam.position.z) < 28) spritz(t.x + zw(-.5, .5), t.y + zw(.5, 1), t.z + zw(-.3, .3), [0xffe98a, 0xffffff], 1, .7, .06); /* Glitzern */ }
-  sturmNetz.visible = sturm.stufe >= 0; sturmNetz.position.x = sturm.x; sturmNetz.position.z = sturm.z; sturmNetz.scale.set(Math.max(.01, sturm.r), 1, Math.max(.01, sturm.r)); wolken.rotation.y += dt * .004; effekte(dt);
+  sturmNetz.visible = sturm.stufe >= 0; sturmNetz.position.x = sturm.x; sturmNetz.position.z = sturm.z; sturmNetz.scale.set(Math.max(.01, sturm.r), 1, Math.max(.01, sturm.r)); wolken.rotation.y += dt * .004; skinsBewegen(zeit); effekte(dt);
   const p = phase === 'menu' || ich.zustand === 'schiff' ? kam.position : ich.zustand === 'tot' ? zuschauer || ich : ich; sonne.target.position.set(Math.round(p.x / 2) * 2, W.hoehe(p.x, p.z), Math.round(p.z / 2) * 2); sonne.position.copy(sonne.target.position).add(V(60, 100, 45));
 }
 let vorher = performance.now(), fpsSumme = 0, fpsZahl = 0;
@@ -617,7 +637,7 @@ function bild(jetzt) {
   // Läuft es ruckelig? Dann automatisch einfacher malen
   if (roh < .5) { fpsSumme += roh; if (++fpsZahl === 120) { const f = 120 / fpsSumme; if (f < 38) { if (schaerfe > 1) maler.setPixelRatio(schaerfe = 1); else if (sonne.castShadow) sonne.castShadow = false; else if (schaerfe > .6) maler.setPixelRatio(schaerfe = .6); } fpsSumme = fpsZahl = 0; } }
 }
-menuZeigen(); requestAnimationFrame(bild);
+menuZeigen(); werkWaffe(0); requestAnimationFrame(bild);
 try { if (sessionStorage.getItem('battle-roal-nochmal')) { sessionStorage.removeItem('battle-roal-nochmal'); $('los').focus(); } } catch { /* egal */ }
 // Zum Testen in der Browser-Konsole
-window.battleRoal = { maler, szene, kamera: kam, alle, taste, maus, sturm, flug, truhen, beute, bauten, W, tick, starte, baue, nimmHand, steckEin, schade, bild, oeffne: truheAuf, legeHin, kamPos: () => kam.position, get ich() { return ich; }, get phase() { return phase; }, set pause(v) { pause = v; }, baumodus(a) { bauArt = a; }, zeichnen(dt = .016) { for (const c of alle) figurZeigen(c, dt); kamera(dt); hudT = 0; anzeigen(dt); zeichneWelt(dt); maler.render(szene, kam); } };
+window.battleRoal = { WAFFEN, WAFFEN_SKINS, modell, raketen, maler, szene, kamera: kam, alle, taste, maus, sturm, flug, truhen, beute, bauten, W, tick, starte, baue, nimmHand, steckEin, schade, bild, oeffne: truheAuf, legeHin, kamPos: () => kam.position, get ich() { return ich; }, get phase() { return phase; }, set pause(v) { pause = v; }, baumodus(a) { bauArt = a; }, zeichnen(dt = .016) { for (const c of alle) figurZeigen(c, dt); kamera(dt); hudT = 0; anzeigen(dt); zeichneWelt(dt); maler.render(szene, kam); } };
