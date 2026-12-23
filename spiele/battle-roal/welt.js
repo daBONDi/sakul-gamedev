@@ -191,12 +191,28 @@ function treppe(x0, x1, z0, z1, y0, y1, farbe) {
   o.m = hilf.matrix.clone(); hilf.rotation.set(0, 0, 0); quader.push(o); fuegeEin(o);
 }
 // Wand mit Löchern (Türen und Fenster). loch = [von, bis, unten, oben]
-function wand(achse, fest, a0, a1, y, h, farbe, loecher = []) {
-  const D = .13;
-  const st = (a, b, u, o) => { if (b - a < .02 || o - u < .02) return; achse === 'x' ? box(a, y + u, fest - D, b, y + o, fest + D, farbe) : box(fest - D, y + u, a, fest + D, y + o, b, farbe); };
+function wand(achse, fest, a0, a1, y, h, farbe, loecher = [], aussen = 1, laden = 0x3d5a80) {
+  const D = .13, stuecke = [];
+  const quad = (a, b, u, o, t0, t1, f, x) => achse === 'x' ? box(a, y + u, fest + t0, b, y + o, fest + t1, f, x) : box(fest + t0, y + u, a, fest + t1, y + o, b, f, x);
+  const st = (a, b, u, o) => { if (b - a < .02 || o - u < .02) return null; const q = quad(a, b, u, o, -D, D, farbe); q.anhang = []; stuecke.push(q); return q; };
+  // Verzierung hängt an einem Wandstück und verschwindet mit ihm
+  const zier = (an, a, b, u, o, tief, f, nurAussen) => an.anhang.push(quad(a, b, u, o, nurAussen ? Math.min(aussen * D, aussen * tief) : -tief, nurAussen ? Math.max(aussen * D, aussen * tief) : tief, f, { deko: true }));
   let p = a0;
-  for (const [v, b, u, o] of loecher) { st(p, v, 0, h); st(v, b, 0, u); st(v, b, o, h); p = b; }
+  for (const [v, b, u, o] of loecher) {
+    st(p, v, 0, h); const unten = st(v, b, 0, u), oben = st(v, b, o, h), W = 0xfdf6e3, an = unten || oben; p = b;
+    zier(oben, v - .1, b + .1, o - .06, o + .1, D + .06, W); zier(an, v - .1, v + .04, u, o, D + .05, W); zier(an, b - .04, b + .1, u, o, D + .05, W);
+    if (unten) { // Fenster: Sims, Fensterläden und manchmal ein Blumenkasten
+      zier(unten, v - .16, b + .16, u - .08, u + .04, D + .12, W);
+      for (const q of [v - .55, b + .13]) { zier(unten, q, q + .42, u - .02, o + .02, D + .06, laden, true); for (let i = 0; i < 4; i++) zier(unten, q + .06, q + .36, u + .12 + i * .28, u + .2 + i * .28, D + .09, 0xffffff, true); }
+      if (Math.abs(Math.round(v * 7 + fest)) % 3 === 0) { zier(unten, v + .1, b - .1, u - .34, u - .08, D + .34, 0x8a5a34, true); for (let i = 0; i < 5; i++) zier(unten, v + .18 + i * .26, v + .36 + i * .26, u - .1, u + .06 + (i % 2) * .07, D + .28 - (i % 2) * .08, [0xff5d8f, 0xffd23f, 0xff7b54, 0xffffff, 0xb388eb][i], true); }
+    } else { // Tür: Vordach mit Streifen und Lampe
+      for (let i = 0; i < 6; i++) zier(oben, v - .25 + i * (b - v + .5) / 6, v - .25 + (i + 1) * (b - v + .5) / 6, o + .14, o + .24, 1.15, i % 2 ? 0xffffff : laden, true);
+      zier(oben, b + .16, b + .34, o - .5, o - .2, D + .2, 0xffe98a, true);
+    }
+  }
   st(p, a1, 0, h);
+  for (const [a, q] of [[a0, stuecke[0]], [a1, stuecke[stuecke.length - 1]]]) zier(q, a - .2, a + .2, 0, h, D + .07, 0xfdf6e3); // Hausecken
+  return stuecke;
 }
 
 export const truhenStellen = [], lootStellen = [];
@@ -210,16 +226,23 @@ function haus(x, z, w, d, stock, farbe, dach) {
     const y = b + s * STOCK, hell = new THREE.Color(farbe).offsetHSL(0, 0, s % 2 ? .04 : 0).getHex();
     const fen = m => [m - .8, m + .8, 1, 2.3], tuer = m => [m - 1, m + 1, 0, 2.5];
     const mx = x, mz = z0 + (hz - z0) / 2 + .3;
-    wand('x', z0, x0, x1, y, STOCK, hell, s ? [fen(x0 + w * .28), fen(x0 + w * .72)] : [fen(x0 + w * .2), tuer(mx), fen(x0 + w * .82)]);
-    wand('x', z1, x0, x1, y, STOCK, hell, [fen(x0 + w * .3), fen(x0 + w * .75)]);
-    wand('z', x0, z0, z1, y, STOCK, hell, [fen(mz)]);
-    wand('z', x1, z0, z1, y, STOCK, hell, [s ? fen(mz) : tuer(mz)]);
+    wand('x', z0, x0, x1, y, STOCK, hell, s ? [fen(x0 + w * .28), fen(x0 + w * .72)] : [fen(x0 + w * .2), tuer(mx), fen(x0 + w * .82)], -1, dach);
+    wand('x', z1, x0, x1, y, STOCK, hell, [fen(x0 + w * .3), fen(x0 + w * .75)], 1, dach);
+    wand('z', x0, z0, z1, y, STOCK, hell, [fen(mz)], -1, dach);
+    wand('z', x1, z0, z1, y, STOCK, hell, [s ? fen(mz) : tuer(mz)], 1, dach);
     // Decke mit Treppenloch
     const yo = y + STOCK, f = s === stock - 1 ? dach : 0xb98a5a;
     box(x0, yo - .22, z0, x1, yo, hz, f); box(x0, yo - .22, hz, hx0, yo, z1, f); box(hx1, yo - .22, hz, x1, yo, z1, f);
     treppe(hx0, hx1, hz + .05, z1 - .15, y, yo, 0x8a5a34);
     // Möbel und Beute
-    if (zuf() < .8) box(x0 + .4, y, z0 + .4, x0 + 1.5, y + .9, z0 + 2, [0x5b7fd1, 0xd1605b, 0x58b368][s % 3], { hp: 80, holz: 8 });
+    if (zuf() < .8) { // Sofa oder Bett mit Kissen
+      const f = [0x5b7fd1, 0xd1605b, 0x58b368][s % 3], sx = x0 + .4, sz = z0 + .4, k = box(sx, y, sz, sx + 1.1, y + .5, sz + 1.8, f, { hp: 80, holz: 8 }), d = (...a) => k.anhang.push(box(...a, { deko: true })); k.anhang = [];
+      if (s % 2) { d(sx - .02, y + .5, sz + .5, sx + 1.12, y + .6, sz + 1.82, 0xffffff); d(sx + .15, y + .5, sz + .06, sx + .95, y + .68, sz + .42, 0xfff3d6); d(sx, y + .3, sz - .08, sx + 1.1, y + 1.05, sz, 0x8a5a34); }
+      else { d(sx, y + .5, sz, sx + .3, y + 1.05, sz + 1.8, f); d(sx, y + .5, sz, sx + 1.1, y + .75, sz + .22, f); d(sx, y + .5, sz + 1.58, sx + 1.1, y + .75, sz + 1.8, f); d(sx + .3, y + .5, sz + .3, sx + .5, y + .85, sz + .75, 0xffd23f); d(sx + .3, y + .5, sz + 1.05, sx + .5, y + .85, sz + 1.5, 0xffffff); }
+    }
+    const zeug = (...a) => box(...a, { deko: true });
+    zeug(x - 1.7, y + .005, z0 + 1.6, x + 1.7, y + .025, z0 + 4, 0xfdf6e3); zeug(x - 1.5, y + .02, z0 + 1.8, x + 1.5, y + .04, z0 + 3.8, dach); // Teppich
+    zeug(x - .03, y + 2.55, z0 + 2.77, x + .03, y + 2.98, z0 + 2.83, 0x333333); zeug(x - .22, y + 2.35, z0 + 2.58, x + .22, y + 2.57, z0 + 3.02, 0xffe98a); // Lampe
     truhenStellen.push({ x: x1 - 1.1, y, z: z0 + 1.1, c: .62 });
     lootStellen.push({ x: x + zw(-2, 2), y, z: z0 + zw(1.5, 3.5) });
     if (zuf() < .6) lootStellen.push({ x: x0 + 2.2, y, z: z + zw(-1, .5) });
@@ -228,6 +251,8 @@ function haus(x, z, w, d, stock, farbe, dach) {
   const y = b + stock * STOCK, r = new THREE.Color(dach).multiplyScalar(.75).getHex();
   box(x0 - .25, y, z0 - .25, x1 + .25, y + .55, z0 + .1, r); box(x0 - .25, y, z1 - .1, x1 + .25, y + .55, z1 + .25, r);
   box(x0 - .25, y, z0 + .1, x0 + .1, y + .55, z1 - .1, r); box(x1 - .1, y, z0 + .1, x1 + .25, y + .55, z1 - .1, r);
+  // Schornstein und Dachkante
+  const sch = box(x0 + .5, y, z0 + .5, x0 + 1.4, y + 1.7, z0 + 1.4, 0xb5654a, { hp: 120 }); sch.anhang = [box(x0 + .4, y + 1.7, z0 + .4, x0 + 1.5, y + 1.9, z0 + 1.5, 0x6d6a66, { deko: true }), box(x0 + .49, y + .8, z0 + .49, x0 + 1.41, y + .88, z0 + 1.41, 0xe0b8a0, { deko: true })];
   truhenStellen.push({ x: x - 1, y, z: z0 + 2, c: .5 });
   gebaeude.push([x0, z0, w, d, dach]);
 }
@@ -235,14 +260,29 @@ export const gebaeude = [];
 
 function auto(x, z, quer, farbe) {
   const y = hoehe(x, z), l = quer ? [1, 2.1] : [2.1, 1];
-  box(x - l[0], y + .3, z - l[1], x + l[0], y + 1, z + l[1], farbe, { hp: 160, art: 'auto', holz: 8 });
-  box(x - l[0] * .55, y + 1, z - l[1] * .75, x + l[0] * .55, y + 1.6, z + l[1] * .75, 0xbfe8ff, { hp: 100, art: 'auto', holz: 8 });
-  for (const a of [-.7, .7]) for (const b of [-.95, .95]) {
-    const [p, q] = quer ? [b * l[0], a * l[1]] : [a * l[0], b * l[1]];
-    box(x + p - .28, y, z + q - .28, x + p + .28, y + .56, z + q + .28, 0x222222, { deko: true });
+  const K = box(x - l[0], y + .3, z - l[1], x + l[0], y + 1, z + l[1], farbe, { hp: 160, art: 'auto', holz: 8 }), G = box(x - l[0] * .55, y + 1, z - l[1] * .75, x + l[0] * .55, y + 1.6, z + l[1] * .75, 0x9fdcf5, { hp: 100, art: 'auto', holz: 8 });
+  // d baut Teile in Auto-Richtung: a = längs, b = quer
+  const d = (o, a0, a1, y0, y1, b0, b1, f) => (o.anhang ??= []).push(quer ? box(x + b0, y + y0, z + a0, x + b1, y + y1, z + a1, f, { deko: true }) : box(x + a0, y + y0, z + b0, x + a1, y + y1, z + b1, f, { deko: true }));
+  const L = 2.1, B = 1;
+  d(G, -L * .57, L * .57, 1.55, 1.66, -B * .78, B * .78, farbe); for (const a of [-L * .55, 0, L * .55]) d(G, a - .05, a + .05, 1, 1.6, -B * .77, B * .77, farbe);
+  for (const s of [-1, 1]) {
+    d(K, s * L - .08, s * L + .08, .32, .5, -B * .95, B * .95, 0xd5dbe1); for (const b of [-.72, .72]) d(K, s * L - .05, s * L + .05, .65, .85, b - .18, b + .18, s > 0 ? 0xfff6c2 : 0xff3b3b);
+    d(K, -.35, -.1, .78, .83, s * B - .04, s * B + .04, 0xd5dbe1); d(K, .62, .78, 1, 1.16, s * 1.1 - .08, s * 1.1 + .08, farbe);
+    for (const a of [-1.3, 1.3]) { d(K, a - .32, a + .32, 0, .64, s * .92 - .14, s * .92 + .14, 0x222226); d(K, a - .15, a + .15, .17, .47, s * 1.0 - .09, s * 1.0 + .09, 0xd5dbe1); }
   }
+  d(K, L - .02, L + .1, .52, .66, -.3, .3, 0xffffff); d(K, .3, L - .1, 1, 1.03, -.12, .12, 0xffffff);
 }
-function kiste(x, z, s, farbe = 0xb07b43, y = hoehe(x, z)) { return box(x - s / 2, y - .1, z - s / 2, x + s / 2, y + s, z + s / 2, farbe, { hp: 60, art: 'kiste', holz: 12 }); }
+function kiste(x, z, s, farbe = 0xb07b43, y = hoehe(x, z)) {
+  const h = s / 2, k = box(x - h, y - .1, z - h, x + h, y + s, z + h, farbe, { hp: 60, art: 'kiste', holz: 12 }), r = new THREE.Color(farbe).multiplyScalar(.68).getHex(), b = s * .1, e = .04; k.anhang = [];
+  const d = (...a) => k.anhang.push(box(...a, r, { deko: true }));
+  for (const u of [y, y + s - b]) d(x - h - e, u, z - h - e, x + h + e, u + b + .02, z + h + e); for (const p of [-1, 1]) for (const q of [-1, 1]) d(x + p * (h - b / 2) - b / 2 - e, y, z + q * (h - b / 2) - b / 2 - e, x + p * (h - b / 2) + b / 2 + e, y + s, z + q * (h - b / 2) + b / 2 + e);
+  return k;
+}
+function container(x0, y0, z0, x1, y1, z1, farbe) {
+  const k = box(x0, y0, z0, x1, y1, z1, farbe, { hp: 400 }), r = new THREE.Color(farbe).multiplyScalar(.78).getHex(), e = .06; k.anhang = []; const d = (...a) => k.anhang.push(box(...a, { deko: true })), lang = x1 - x0 > z1 - z0, n = 9;
+  for (let i = 0; i < n; i++) { const t = (i + .5) / n; if (lang) { const m = x0 + (x1 - x0) * t; d(m - .16, y0, z0 - e, m + .16, y1 - .1, z1 + e, r); } else { const m = z0 + (z1 - z0) * t; d(x0 - e, y0, m - .16, x1 + e, y1 - .1, m + .16, r); } }
+  d(x0 - .09, y1 - .16, z0 - .09, x1 + .09, y1 + .01, z1 + .09, 0x4a5568);
+}
 
 // ---------- Orte bebauen ----------
 const F = [0xf4d58d, 0xe88d67, 0x8ecae6, 0xb5e48c, 0xf7a1c4, 0xcdb4db, 0xf1faee], R = [0xb5473c, 0x3d5a80, 0x2a9d8f, 0x9c5a2e, 0x6a4c93];
@@ -264,8 +304,8 @@ h(2, -13, -11, 10, 10, 5); h(2, 13, -5, 10, 11, 4); h(2, -4, 16, 10, 10, 3);
 // Kisten-Kaff: bunte Container
 for (let i = 0; i < 11; i++) {
   const x = 112 + [-18, -6, 7, 19, -17, 18, -18, -5, 8, 19, 0][i], z = 48 + [-17, -20, -16, -14, -4, 0, 9, 14, 18, 12, -3][i], y = hoehe(x, z), q = i % 3 === 0, a = q ? 1.4 : 3.2, b = q ? 3.2 : 1.4;
-  box(x - a, y - .5, z - b, x + a, y + 2.7, z + b, [0xe76f51, 0x2a9d8f, 0xe9c46a, 0x457b9d][i % 4], { hp: 400 });
-  if (i % 2) { box(x - a, y + 2.7, z - b, x + a, y + 5.4, z + b, [0x457b9d, 0xe76f51, 0x2a9d8f][i % 3], { hp: 400 }); truhenStellen.push({ x, y: y + 5.4, z, c: .8 }); }
+  container(x - a, y - .5, z - b, x + a, y + 2.7, z + b, [0xe76f51, 0x2a9d8f, 0xe9c46a, 0x457b9d][i % 4]);
+  if (i % 2) { container(x - a, y + 2.7, z - b, x + a, y + 5.4, z + b, [0x457b9d, 0xe76f51, 0x2a9d8f][i % 3]); truhenStellen.push({ x, y: y + 5.4, z, c: .8 }); }
   else truhenStellen.push({ x: x + a + 1.2, y, z, c: .5 });
   kiste(x + a + .9, z + b + .6, 1.1); lootStellen.push({ x: x - a - 1, y, z });
 }
@@ -331,22 +371,40 @@ export function weltBauen(szene, verschmelze, teil) {
   qn.castShadow = qn.receiveShadow = true; qn.frustumCulled = false; szene.add(qn);
 
   // Pflanzen
-  const stamm = 0x7a4a26, form = {
-    tanne: [teil('zyl', [.18, .28, 1.6], [0, .8, 0], stamm), teil('kegel', [1.6, 2.4], [0, 2.4, 0], 0x2d7d46), teil('kegel', [1.25, 2.1], [0, 3.7, 0], 0x35915a), teil('kegel', [.8, 1.7], [0, 4.9, 0], 0x43a868)],
-    baum: [teil('zyl', [.2, .32, 2.4], [0, 1.2, 0], stamm), teil('ball', [1.5], [0, 3.3, 0], 0x5cb338), teil('ball', [1.05], [.8, 2.9, .5], 0x6fc748), teil('ball', [.95], [-.7, 3.9, -.4], 0x7bd152)],
-    palme: [teil('zyl', [.14, .24, 3.6], [0, 1.8, 0], 0xb58a55), ...[0, 1, 2, 3, 4, 5].map(i => teil('box', [2, .08, .45], [Math.cos(i * 1.047) * .9, 3.6, Math.sin(i * 1.047) * .9], 0x3fae49, [0, -i * 1.047, -.35]))],
-    fels: [teil('ball', [.9], [0, .35, 0], 0x8d8f94)],
-    busch: [teil('ball', [.7], [0, .35, 0], 0x4c9e3a), teil('ball', [.5], [.5, .25, .2], 0x5ab046)],
+  const stamm = 0x7a4a26, kringel = (n, f) => Array.from({ length: n }, (_, i) => f(i * 6.283 / n, i)), form = {
+    tanne: [teil('zyl', [.16, .3, 1.8], [0, .8, 0], stamm), ...kringel(4, a => teil('box', [.5, .16, .14], [Math.cos(a) * .3, .12, Math.sin(a) * .3], 0x68401f, [0, -a, -.4])),
+      ...[[1.7, 1.7, 1.9, 0x256b3b], [1.45, 1.6, 2.8, 0x2d7d46], [1.15, 1.5, 3.7, 0x35915a], [.85, 1.35, 4.5, 0x3d9d62], [.5, 1.1, 5.3, 0x49ae70]].flatMap(([r, hh, y, f], k) => [teil('kegel', [r, hh], [0, y, 0], f, [0, k * .7, 0]), ...kringel(6, a => teil('kegel', [r * .2, r * .5], [Math.cos(a + k) * r * .84, y - hh * .5, Math.sin(a + k) * r * .84], f, [0, -a - k, -1.9]))])],
+    baum: [teil('zyl', [.18, .34, 2.5], [0, 1.2, 0], stamm), ...kringel(5, a => teil('box', [.55, .18, .16], [Math.cos(a) * .34, .14, Math.sin(a) * .34], 0x68401f, [0, -a, -.4])), teil('zyl', [.07, .11, 1.1], [.4, 2.2, .1], stamm, [0, 0, -.8]), teil('zyl', [.06, .1, 1], [-.35, 2.3, -.1], stamm, [0, 0, .8]),
+      teil('ball', [1.35], [0, 3.4, 0], 0x4fa52f), teil('ball', [1], [1, 2.95, .4], 0x5cb338), teil('ball', [.95], [-1, 3.1, -.3], 0x58ad35), teil('ball', [.9], [.1, 3, -1], 0x4fa52f), teil('ball', [.85], [-.2, 2.9, 1], 0x63bb3d), teil('ball', [.9], [.3, 4.3, .2], 0x7bd152), teil('ball', [.7], [-.6, 4.1, .4], 0x72c94a),
+      ...kringel(7, (a, i) => teil('ball', [.1], [Math.cos(a) * 1.55, 2.6 + (i % 3) * .5, Math.sin(a) * 1.4], 0xe63946))],
+    palme: [...[0, 1, 2, 3, 4, 5].map(i => teil('zyl', [.15, .2, .66], [i * i * .018, .3 + i * .6, 0], i % 2 ? 0xb58a55 : 0xa67b48, [0, 0, -.03 * i])), ...kringel(8, a => teil('box', [1.1, .06, .42], [.45 + Math.cos(a) * .6, 3.78, Math.sin(a) * .6], 0x3fae49, [0, -a, .12])), ...kringel(8, a => teil('box', [1.1, .05, .32], [.45 + Math.cos(a) * 1.5, 3.5, Math.sin(a) * 1.5], 0x52c25c, [0, -a, -.65])), ...kringel(3, a => teil('ball', [.16], [.45 + Math.cos(a) * .22, 3.52, Math.sin(a) * .22], 0x6b4423))],
+    fels: [teil('ball', [.85], [0, .35, 0], 0x8d8f94), teil('ball', [.5], [.6, .15, .3], 0x7c7e84), teil('ball', [.36], [-.55, .12, .45], 0x9b9da3), teil('box', [.7, .12, .6], [-.05, 1.05, 0], 0x6fae45, [.1, .5, .1])],
+    busch: [teil('ball', [.7], [0, .35, 0], 0x4c9e3a), teil('ball', [.5], [.5, .25, .2], 0x5ab046), teil('ball', [.45], [-.45, .22, .3], 0x55a942), ...kringel(8, (a, i) => teil('ball', [.07], [Math.cos(a) * .6, .5 + (i % 3) * .16, Math.sin(a) * .55], i % 2 ? 0xff5d8f : 0xffffff))],
   };
+  const fT = new THREE.Color();
   for (const art in pflanzen) {
     const l = pflanzen[art], m = new THREE.InstancedMesh(verschmelze(form[art]), matFlach, l.length);
     l.forEach((p, i) => {
-      hilf.position.set(p.x, p.y - .15, p.z); hilf.rotation.set(0, i * 1.7, 0); hilf.scale.setScalar(p.s); hilf.updateMatrix(); m.setMatrixAt(i, hilf.matrix);
+      hilf.position.set(p.x, p.y - .15, p.z); hilf.rotation.set(0, i * 1.7, 0); hilf.scale.setScalar(p.s); hilf.updateMatrix(); m.setMatrixAt(i, hilf.matrix); m.setColorAt(i, fT.setHSL(.12 + (i % 7) * .03, .25, .86 + (i % 5) * .03));
       if (art === 'busch') return;
       const r = art === 'fels' ? p.s * .7 : .32, hh = art === 'fels' ? p.s * 1.05 : 4;
       fuegeEin({ x0: p.x - r, x1: p.x + r, z0: p.z - r, z1: p.z + r, y0: p.y - 1, y1: p.y + hh, hp: art === 'fels' ? 300 : 200, art, holz: art === 'fels' ? 6 : 12, netz: m, nr: i, farbe: art === 'fels' ? 0x8d8f94 : stamm });
     });
     m.castShadow = true; m.receiveShadow = art === 'fels'; m.frustumCulled = false; szene.add(m);
+  }
+  // Gras, Blumen und Pilze (nur zum Anschauen)
+  const klein = {
+    gras: [4200, kringel(5, (a, i) => teil('kegel', [.05, .34 + (i % 3) * .1], [Math.cos(a) * .12, .17, Math.sin(a) * .12], i % 2 ? 0x6cc644 : 0x58b03a, [Math.sin(a) * .35, 0, -Math.cos(a) * .35]))],
+    blume: [900, [teil('box', [.03, .34, .03], [0, .17, 0], 0x3f8f35), ...kringel(5, a => teil('box', [.11, .03, .09], [Math.cos(a) * .09, .35, Math.sin(a) * .09], 0xffffff, [0, -a, 0])), teil('ball', [.05], [0, .37, 0], 0xffd23f)]],
+    pilz: [160, [teil('zyl', [.05, .07, .2], [0, .1, 0], 0xfdf6e3), teil('kegel', [.19, .17], [0, .27, 0], 0xe63946), teil('ball', [.03], [.08, .29, -.05], 0xffffff), teil('ball', [.03], [-.06, .3, .06], 0xffffff)]],
+  };
+  for (const art in klein) {
+    const [n, form2] = klein[art], m = new THREE.InstancedMesh(verschmelze(form2), matFlach, n); let i = 0;
+    for (let v = 0; v < n * 6 && i < n; v++) {
+      const x = zw(-180, 180), z = zw(-180, 180), y = hoehe(x, z); if (y < 2 || y > 22 || gebaeude.some(b => x > b[0] - 1 && x < b[0] + b[2] + 1 && z > b[1] - 1 && z < b[1] + b[3] + 1) || ORTE.some(o => o.r > 20 && Math.hypot(x - o.x, z - o.z) < o.r * .46)) continue;
+      hilf.position.set(x, y - .02, z); hilf.rotation.set(0, zuf() * 6, 0); hilf.scale.setScalar(zw(.8, 1.6)); hilf.updateMatrix(); m.setMatrixAt(i, hilf.matrix); m.setColorAt(i, art === 'blume' ? fT.set([0xff8fb3, 0xffffff, 0xffe066, 0xb9a1ff, 0xff9b6a][i % 5]) : fT.set(0xffffff)); i++;
+    }
+    m.count = i; m.frustumCulled = false; szene.add(m);
   }
   hilf.rotation.set(0, 0, 0); hilf.scale.setScalar(1);
   // Wolken
@@ -357,4 +415,4 @@ export function weltBauen(szene, verschmelze, teil) {
   return { wasser, wolken };
 }
 const nullM = new THREE.Matrix4().makeScale(0, 0, 0);
-export function versteckeInstanz(o) { if (o.netz) { o.netz.setMatrixAt(o.nr, nullM); o.netz.instanceMatrix.needsUpdate = true; } }
+export function versteckeInstanz(o) { o.anhang?.forEach(versteckeInstanz); if (o.netz) { o.netz.setMatrixAt(o.nr, nullM); o.netz.instanceMatrix.needsUpdate = true; } }

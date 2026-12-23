@@ -1,7 +1,7 @@
 // spiel.js – Battle Roal: Regeln, Steuerung, Bots, Bauen, Sturm und Anzeigen
 import * as THREE from 'three';
 import * as W from './welt.js';
-import { SKINS, baueFigur, modell, baueTruhe, baueLuftschiff, teil, verschmelze } from './figuren.js';
+import { SKINS, baueFigur, modell, baueTruhe, lichtstrahl, baueLuftschiff, teil, verschmelze } from './figuren.js';
 
 // ================= Einstellungen (hier darf man herumprobieren!) =================
 const SPIELER = 24;                 // du + 23 Bots
@@ -156,6 +156,7 @@ function legeHin(d, x, y, z, streu = 0) {
   const f = d.art === 'waffe' ? SELTEN[d.selten].farbe : d.art === 'heil' ? 0x7ae7ff : 0xffe08a;
   scheibenMat[f] ??= new THREE.MeshBasicMaterial({ color: f, transparent: true, opacity: .5, depthWrite: false });
   const s = new THREE.Mesh(scheibe, scheibenMat[f]); s.position.y = .06; g.add(s);
+  if (d.art === 'waffe' && d.selten) g.add(lichtstrahl(f, .22 + d.selten * .04, .8 + d.selten * .55, .4)); // je seltener, desto höher leuchtet es
   g.position.set(x, y, z); szene.add(g); const b = { d, x, y, z, g, m, sperre: streu ? .6 : 0 }; beute.push(b); return b;
 }
 function beuteWeg(b) { szene.remove(b.g); beute.splice(beute.indexOf(b), 1); }
@@ -180,7 +181,7 @@ function truheAuf(t) {
 }
 function beuteVerteilen() {
   for (const s of W.truhenStellen) if (R() < s.c) {
-    const g = baueTruhe(), y = W.bodenBei(s.x, s.z, s.y + .3).y; g.position.set(s.x, y, s.z); g.rotation.y = s.z < 0 ? 0 : Math.PI; szene.add(g); truhen.push({ x: s.x, y, z: s.z, g, offen: false, auf: 0 });
+    const g = baueTruhe(), y = W.bodenBei(s.x, s.z, s.y + .3).y; g.position.set(s.x, y, s.z); g.rotation.y = Math.PI; szene.add(g); truhen.push({ x: s.x, y, z: s.z, g, offen: false, auf: 0 });
   }
   for (const s of W.lootStellen) {
     const r = R(), d = r < .5 ? neueWaffe() : r < .7 ? neuesHeil() : r < .88 ? neueMuni() : { art: 'holz', anzahl: 30 };
@@ -604,7 +605,8 @@ function tick(dt) {
 }
 function zeichneWelt(dt) {
   for (const b of beute) { b.g.visible = Math.hypot(b.x - kam.position.x, b.z - kam.position.z) < 75; b.m.rotation.y += dt * 1.6; b.m.position.y = .55 + Math.sin(zeit * 2.5 + b.x) * .08; }
-  for (const t of truhen) { t.g.visible = Math.hypot(t.x - kam.position.x, t.z - kam.position.z) < 110; if (t.auf && t.auf < 1) { t.auf = Math.min(1, t.auf + dt * 3); t.g.userData.deckel.rotation.x = t.auf * 1.9; } }
+  for (const t of truhen) { t.g.visible = Math.hypot(t.x - kam.position.x, t.z - kam.position.z) < 110; if (t.auf && t.auf < 1) { t.auf = Math.min(1, t.auf + dt * 3); t.g.userData.deckel.rotation.x = 1.95 * (1 - (1 - t.auf) ** 3); t.g.userData.licht.visible = true; }
+    if (!t.offen && t.g.visible && R() < dt * 2.5 && Math.hypot(t.x - kam.position.x, t.z - kam.position.z) < 28) spritz(t.x + zw(-.5, .5), t.y + zw(.5, 1), t.z + zw(-.3, .3), [0xffe98a, 0xffffff], 1, .7, .06); /* Glitzern */ }
   sturmNetz.visible = sturm.stufe >= 0; sturmNetz.position.x = sturm.x; sturmNetz.position.z = sturm.z; sturmNetz.scale.set(Math.max(.01, sturm.r), 1, Math.max(.01, sturm.r)); wolken.rotation.y += dt * .004; effekte(dt);
   const p = phase === 'menu' || ich.zustand === 'schiff' ? kam.position : ich.zustand === 'tot' ? zuschauer || ich : ich; sonne.target.position.set(Math.round(p.x / 2) * 2, W.hoehe(p.x, p.z), Math.round(p.z / 2) * 2); sonne.position.copy(sonne.target.position).add(V(60, 100, 45));
 }
@@ -618,4 +620,4 @@ function bild(jetzt) {
 menuZeigen(); requestAnimationFrame(bild);
 try { if (sessionStorage.getItem('battle-roal-nochmal')) { sessionStorage.removeItem('battle-roal-nochmal'); $('los').focus(); } } catch { /* egal */ }
 // Zum Testen in der Browser-Konsole
-window.battleRoal = { alle, taste, maus, sturm, flug, truhen, beute, bauten, W, tick, starte, baue, nimmHand, steckEin, schade, bild, kamPos: () => kam.position, get ich() { return ich; }, get phase() { return phase; }, set pause(v) { pause = v; }, baumodus(a) { bauArt = a; }, zeichnen(dt = .016) { for (const c of alle) figurZeigen(c, dt); kamera(dt); hudT = 0; anzeigen(dt); zeichneWelt(dt); maler.render(szene, kam); } };
+window.battleRoal = { alle, taste, maus, sturm, flug, truhen, beute, bauten, W, tick, starte, baue, nimmHand, steckEin, schade, bild, oeffne: truheAuf, legeHin, kamPos: () => kam.position, get ich() { return ich; }, get phase() { return phase; }, set pause(v) { pause = v; }, baumodus(a) { bauArt = a; }, zeichnen(dt = .016) { for (const c of alle) figurZeigen(c, dt); kamera(dt); hudT = 0; anzeigen(dt); zeichneWelt(dt); maler.render(szene, kam); } };
