@@ -157,7 +157,7 @@ export function autosStarten(S) {
     if (a.tempo > 7) for (const f of S.alle) {
       if (f === c || f.zustand !== 'laufen' || f.wagen || S.freund(c, f) || (f.umgefahren || 0) > S.zeit() || Math.abs(f.y - a.y) > 1.9) continue; const dx = f.x - a.x, dz = f.z - a.z;
       if (Math.abs(dx * fx + dz * fz) > t.lang + .45 || Math.abs(dx * -fz + dz * fx) > t.breit + .45) continue;
-      f.umgefahren = S.zeit() + .8; f.vy = 7; f.amBoden = false; W.schiebe(f, a.vx * .12, a.vz * .12); S.piep(160, .2, .4 * S.lautBei(f.x, f.z), 'square', 70); S.schade(f, (18 + a.tempo * 2.6) * (c.bot ? .7 : 1), c); if (a.kaputt) return;
+      f.umgefahren = S.zeit() + .8; f.vy = 7; f.amBoden = false; W.schiebe(f, a.vx * .12, a.vz * .12); S.piep(160, .2, .4 * S.lautBei(f.x, f.z), 'square', 70); S.schade(f, (18 + a.tempo * 2.6) * (c.bot ? .5 : 1), c); if (a.kaputt) return;
     }
     // Staub, Spritzer und Turbo-Feuer
     const hx = a.x - fx * t.lang, hz = a.z - fz * t.lang;

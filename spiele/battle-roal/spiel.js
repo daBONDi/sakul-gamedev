@@ -630,7 +630,7 @@ const autos = autosStarten({
 // ================= Online mit Freunden (steht in online.js) =================
 const netz = onlineStarten({
   W, $, V, R, alle, beute, truhen, nester, bauten, sturm, flug, szene, autos, stand, sichere, NAMEN, SKINS, WAFFEN, HEIL, MUNI, GRUENDE, SELTEN, klemm, dreh, ding, ikon, gross, melodie, tonAn, spur, muendung, spritz, knallBild, raketeLos, schussTon,
-  nimmHand, beuteBauen, beuteWeg, truheFunkelt, bauHin, beschaedige, schade, scheideAus, nestBauen, durchsichtig, starte: p => starte(p), ende: s => ende(s), fang: () => fang(), ich: () => ich, phase: () => phase, pause: () => pause, skinFrei: () => !pass.gesperrt('skin', stand.skin), menu: () => menuZeigen(), lebende,
+  nimmHand, beuteBauen, beuteWeg, truheFunkelt, bauHin, beschaedige, schade, scheideAus, nestBauen, durchsichtig, starte: p => starte(p), ende: s => ende(s), fang: () => fang(), ich: () => ich, phase: () => phase, skinFrei: () => !pass.gesperrt('skin', stand.skin), lebende, zeit: () => zeit, zeitVon: c => zeit - c.feuerT < 1.5, pauseWeg: () => { pause = false; $('pause').classList.add('weg'); },
 });
 
 // ================= Bots =================
@@ -673,7 +673,7 @@ function botFahrt(c, dt) {
   let gas = a.tempo > BOT_TEMPO || (Math.abs(w) > 1.1 && a.tempo > 9) ? 0 : 1, lenk = b.seitwaerts || klemm(w * 2.4, -1, 1); if (b.seitwaerts && a.tempo > 12) gas = -1;
   if ((b.rueckT -= dt) > 0) { gas = -1; lenk = b.rueckLenk; } else if (a.tempo < 1.6) { if ((b.fest += dt) > .9) { b.fest = 0; b.rueckT = 1.3; b.rueckLenk = wahl([-1, 1]); b.festZahl++; } } else b.fest = Math.max(0, b.fest - dt);
   autos.fahre(a, dt, gas, lenk, false, !!ziel && weit > 28 && Math.abs(w) < .2 && a.tempo < BOT_TEMPO); if (!c.wagen) return;
-  const f = b.feind; if (f && f.zustand === 'laufen' && waffe(c) && !waffe(c).rakete) { const ex = f.x - c.x, ez = f.z - c.z; c.yaw = dreh(c.yaw, Math.atan2(-ex, -ez), dt * 7); botSchiesst(c, f, 1.7); } else c.yaw = dreh(c.yaw, a.yaw, dt * 4);
+  const f = b.feind; if (f && f.zustand === 'laufen' && waffe(c) && !waffe(c).rakete) { const ex = f.x - c.x, ez = f.z - c.z; c.yaw = dreh(c.yaw, Math.atan2(-ex, -ez), dt * 7); botSchiesst(c, f, 2.1); } else c.yaw = dreh(c.yaw, a.yaw, dt * 4);
   // Aussteigen: Auto fast kaputt, steckt fest, Kreis zu klein oder lange genug gefahren
   if (b.festZahl > 4 || a.hp < a.t.hp * .22 || sturm.nr < 45 && !imRaus || (b.fahrT <= 0 && !imRaus && a.tempo < 14 && W.hoehe(a.x, a.z) > .5)) { b.autoPause = zeit + zw(12, 25); b.ziel = null; b.zielT = 0; autos.aussteigen(c); }
 }
@@ -797,13 +797,13 @@ function handeln(c, dt) {
 // ================= Kamera =================
 function kamera(dt) {
   if (phase === 'menu') { const h = W.hoehe(-6, 24); kam.position.set(-6.9, h + 1.6, 19.6); kam.lookAt(-7.7, h + 1.15, 24); kam.fov = 62; kam.updateProjectionMatrix(); return; }
-  let c = ich, p = V(); if (ich.zustand === 'tot') { if (zuschauer?.zustand === 'tot') zuschauer = null; zuschauer ??= lebende()[0]; c = zuschauer || ich; }
+  let c = ich, p = V(); if (ich.zustand === 'tot') { if (zuschauer?.zustand === 'tot') zuschauer = null; zuschauer ??= lebende().find(f => netz.freund(f, ich)) || lebende()[0]; c = zuschauer || ich; }
   const b = blick(), rechts = V(Math.cos(ich.yaw), 0, -Math.sin(ich.yaw)); let ab, fov = 62;
   if (c.zustand === 'schiff') { p.copy(flug.netz.position).add(V(0, 5, 0)); ab = 30; }
   else {
     p.set(c.x, c.y + (c.zustand === 'laufen' ? 1.62 : 2.4), c.z); const w = waffe(ich); ab = c !== ich ? 6 : c.zustand !== 'laufen' ? 8 : ich.zielt ? 2.3 : bauArt ? 5.2 : 3.9;
     if (ich.zielt && w && !ich.wagen) { fov = w.zoom || 42; if (w.zoom) ab = .1; }
-    if (c.wagen) { ab = c.wagen.t.kamera; fov = 62 + klemm(c.wagen.tempo - 12, 0, 22) * .8; p.y = c.y + 2.5; if (ich.zielt) { ab = 5; fov = Math.min(fov, 46); } else if (zeit - mausZeit > 1.1 && !maus.l && zeit - (ich.feuerT ?? -9) > 1.8 && c.wagen.v > 4 && c === ich) { ich.yaw = dreh(ich.yaw, c.wagen.yaw, dt * 2.6); ich.pitch += (-.2 - ich.pitch) * Math.min(1, dt * 2); } }
+    if (c.wagen) { ab = c.wagen.t.kamera; fov = 62 + klemm(c.wagen.tempo - 12, 0, 22) * .8; p.y = c.y + c.wagen.t.sitz[1] + 3.1; if (ich.zielt) { ab = 5; fov = Math.min(fov, 46); } else if (zeit - mausZeit > 1.1 && !maus.l && zeit - (ich.feuerT ?? -9) > 1.8 && c.wagen.v > 4 && c === ich) { ich.yaw = dreh(ich.yaw, c.wagen.yaw, dt * 2.6); ich.pitch += (-.2 - ich.pitch) * Math.min(1, dt * 2); } }
     if (hatGewonnen) { ab = 5.5; const a = zeit * .4; b.set(Math.sin(a), -.2, Math.cos(a)).normalize(); rechts.set(0, 0, 0); }
     if (c === ich && ab > 1 && c.zustand === 'laufen' && !c.wagen) { const s = W.strahl(p, rechts, .85); p.addScaledVector(rechts, Math.max(0, Math.min(.65, s.t - .2))); }
     const h = W.strahl(p, b.clone().negate(), ab + .3); ab = Math.max(.1, Math.min(ab, h.t - .3));
@@ -970,5 +970,6 @@ try {
   wecker.onmessage = () => { const j = performance.now(), d = (j - letzter) / 1000; letzter = j; if (document.hidden && netz.an && phase !== 'menu') { vorher = j; for (let r = Math.min(d, .5); r > 0; r -= .05) tick(Math.min(r, .05)); } };
 } catch { /* dann eben ohne */ }
 try { if (sessionStorage.getItem('battle-roal-nochmal')) { sessionStorage.removeItem('battle-roal-nochmal'); $('los').focus(); } } catch { /* egal */ }
+netz.wiederRein();
 // Zum Testen in der Browser-Konsole
 window.battleRoal = { netz, autos, effekte, baeume, bauPop, figurZeigen, beschaedige, knall, truemmer, einsturz, nester, tier, nimmTier, stand, aufgaben, pass, WAFFEN, WAFFEN_SKINS, modell, raketen, maler, szene, kamera: kam, alle, taste, maus, sturm, flug, truhen, beute, bauten, W, tick, starte, baue, nimmHand, steckEin, schade, bild, oeffne: truheAuf, legeHin, ikonBild, kamPos: () => kam.position, get ich() { return ich; }, get phase() { return phase; }, set pause(v) { pause = v; }, baumodus(a) { bauArt = a; }, zeichnen(dt = .016) { for (const c of alle) figurZeigen(c, dt); kamera(dt); hudT = 0; anzeigen(dt); zeichneWelt(dt); maler.render(szene, kam); } };
