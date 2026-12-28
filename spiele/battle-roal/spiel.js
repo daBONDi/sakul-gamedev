@@ -7,7 +7,7 @@ import { TIERE, baueTier } from './tiere.js';
 import { GLEITER, tanzPose, SKINS, WAFFEN_SKINS, skinsBewegen, baueFigur, baueGleiter, modell, baueTruhe, lichtstrahl, farbMat, baueLuftschiff, teil, verschmelze } from './figuren.js';
 
 // ================= Einstellungen (hier darf man herumprobieren!) =================
-const SPIELER = 24;                 // du + 23 Bots
+const SPIELER = 32;                 // du + 31 Bots
 const TEMPO = 5.6, RENNEN = 8, SPRUNG = 8.2, SCHWERKRAFT = 21;
 const BOT_GEGEN_BOT = .13;           // so viel Schaden machen Bots untereinander (1 = voll)
 const HAUS_HAELT = .45;             // so viel Wand muss ein Stockwerk noch haben, sonst stürzt es ein (0.45 = 45 Prozent)
@@ -37,8 +37,8 @@ const HEIL = {
 const MUNI = { leicht: ['Leichte Munition', 36], mittel: ['Mittlere Munition', 30], schrot: ['Schrot', 10], schwer: ['Schwere Munition', 6], raketen: ['Raketen', 3], energie: ['Energie-Zellen', 40] };
 const STUFEN = { leicht: { name: 'Leicht', fehler: .085, schaden: .4, reaktion: 1.1 }, normal: { name: 'Normal', fehler: .055, schaden: .6, reaktion: .7 }, schwer: { name: 'Schwer', fehler: .034, schaden: .9, reaktion: .4 } };
 // Sturm: warten, schrumpfen, neuer Radius, Schaden pro Sekunde
-const STURM = [[55, 40, 105, 1], [35, 30, 65, 2], [30, 25, 38, 4], [25, 22, 19, 6], [18, 18, 8, 8], [12, 20, 0, 10]];
-const NAMEN = ['Keks-König', 'Wackelpudding', 'Turbo-Toast', 'Schnitzel99', 'Socken-Sam', 'Pups-Panda', 'Lord Lauch', 'Brezel-Bernd', 'Käsefuß', 'Mops-Mops', 'Zocker-Zoe', 'Dino-Dieter', 'Gurken-Gabi', 'Blitz-Biene', 'Nudel-Nils', 'Krümel', 'Waffel-Willi', 'Ketchup-Kim', 'Bubble-Tom', 'Rüben-Rita', 'Flausch-Fuchs', 'Pommes-Paul', 'Eis-Emma', 'Quatsch-Quinn', 'Mega-Muffin', 'Sir Spinat'];
+const STURM = [[60, 50, 165, 1], [45, 38, 105, 1], [35, 30, 65, 2], [30, 25, 38, 4], [25, 22, 19, 6], [18, 18, 8, 8], [12, 20, 0, 10]];
+const NAMEN = ['Keks-König', 'Wackelpudding', 'Turbo-Toast', 'Schnitzel99', 'Socken-Sam', 'Pups-Panda', 'Lord Lauch', 'Brezel-Bernd', 'Käsefuß', 'Mops-Mops', 'Zocker-Zoe', 'Dino-Dieter', 'Gurken-Gabi', 'Blitz-Biene', 'Nudel-Nils', 'Krümel', 'Waffel-Willi', 'Ketchup-Kim', 'Bubble-Tom', 'Rüben-Rita', 'Flausch-Fuchs', 'Pommes-Paul', 'Eis-Emma', 'Quatsch-Quinn', 'Mega-Muffin', 'Sir Spinat', 'Donut-Dora', 'Pudding-Pit', 'Möhren-Max', 'Glitzer-Gnu', 'Wurst-Wanda', 'Hüpf-Hugo', 'Tacco-Tim', 'Schoko-Schaf', 'Käpt\'n Knödel'];
 
 // ================= Kleine Helfer =================
 const $ = id => document.getElementById(id), R = Math.random, zw = (a, b) => a + R() * (b - a), klemm = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -58,13 +58,13 @@ const maler = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-
 let schaerfe = Math.min(devicePixelRatio, 1.5);
 maler.setPixelRatio(schaerfe); maler.setSize(innerWidth, innerHeight); maler.shadowMap.enabled = true; maler.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.prepend(maler.domElement);
-const szene = new THREE.Scene(); szene.background = new THREE.Color(0x9fdcff); szene.fog = new THREE.Fog(0xaee1ff, 110, 430);
-const kam = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, .1, 900);
+const szene = new THREE.Scene(); szene.background = new THREE.Color(0x9fdcff); szene.fog = new THREE.Fog(0xaee1ff, 130, 540);
+const kam = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, .1, 1200);
 szene.add(new THREE.HemisphereLight(0xe8f6ff, 0x8a9a62, 1.9));
 const sonne = new THREE.DirectionalLight(0xfff0d0, 2.4); sonne.castShadow = true; sonne.shadow.mapSize.set(2048, 2048);
 Object.assign(sonne.shadow.camera, { left: -55, right: 55, top: 55, bottom: -55, near: 10, far: 260 }); sonne.shadow.bias = -.0006; sonne.shadow.normalBias = .05;
 szene.add(sonne, sonne.target);
-const { wolken } = W.weltBauen(szene, verschmelze, teil);
+const { wolken, radDrehen } = W.weltBauen(szene, verschmelze, teil);
 addEventListener('resize', () => { kam.aspect = innerWidth / innerHeight; kam.updateProjectionMatrix(); maler.setSize(innerWidth, innerHeight); });
 
 // ================= Icons: jedes 3D-Modell wird einmal von der Seite fotografiert =================
@@ -165,7 +165,7 @@ function effekte(dt) {
 // ================= Spielstand =================
 const alle = [];                // alle Figuren, alle[0] bist du
 let phase = 'menu', pause = false, zeit = 0, ich, zuschauer = null, hatGewonnen = false;
-const flug = { t: 0, a: V(), b: V(), dauer: 21, netz: baueLuftschiff() }; flug.netz.visible = false; szene.add(flug.netz);
+const flug = { t: 0, a: V(), b: V(), dauer: 30, netz: baueLuftschiff() }; flug.netz.visible = false; szene.add(flug.netz);
 const lebende = () => alle.filter(c => c.zustand !== 'tot');
 function neueFigur(name, skin, bot) {
   const m = baueFigur(skin, bot ? (R() < .5 ? Math.floor(R() * GLEITER.length) : 0) : stand.gleiter); szene.add(m.gruppe);
@@ -352,7 +352,7 @@ function pruefeHaus(h, von) {
   if (l.length < 12) return;
   const [x, z, b, t] = h.rechteck, mx = x + b / 2, mz = z + t / 2, laut = lautBei(mx, mz); zisch(420, 2.4, .9 * laut); piep(60, 1.6, .5 * laut, 'sawtooth', 28); wackeln = Math.max(wackeln, laut * 1.3);
   for (let i = 0; i < 9; i++) blase(x + R() * b, unten + zw(.5, 2.5), z + R() * t, 0xb9ae9c, zw(3, 5.5), zw(1.3, 2.4)); if (von === ich) gross('Das Haus stürzt ein!');
-  if (!h.stuecke.some(o => o.art !== 'fest' && !o.faellt && !o.weg)) { const g = kartenBild.getContext('2d'); g.fillStyle = '#8d867a'; g.fillRect(x + 210, z + 210, b, t); } // auch auf der Karte ist es weg
+  if (!h.stuecke.some(o => o.art !== 'fest' && !o.faellt && !o.weg)) { const g = kartenBild.getContext('2d'); g.fillStyle = '#8d867a'; g.fillRect(x + W.KARTE / 2, z + W.KARTE / 2, b, t); } // auch auf der Karte ist es weg
 }
 function truemmerLauf(dt) {
   for (let i = einsturz.length - 1; i >= 0; i--) if ((einsturz[i].t -= dt) <= 0) { const e = einsturz[i]; einsturz.splice(i, 1); if (!e.o.weg) zerstoere(e.o, e.von); }
@@ -447,9 +447,9 @@ function bewege(c, dt, wx, wz, tempo, springen) {
   const l = Math.hypot(wx, wz); if (l > 1) { wx /= l; wz /= l; }
   if (c.zustand === 'fall' || c.zustand === 'gleiten') {
     const g = c.zustand === 'gleiten', h = Math.max(W.hoehe(c.x, c.z), 0);
-    c.vx += (wx * (g ? 13 : 17) - c.vx) * dt * 2; c.vz += (wz * (g ? 13 : 17) - c.vz) * dt * 2; c.vy += ((g ? -6.5 : -27) - c.vy) * dt * 3;
+    c.vx += (wx * 19 - c.vx) * dt * 2; c.vz += (wz * 19 - c.vz) * dt * 2; c.vy += ((g ? -6.5 : -27) - c.vy) * dt * 3;
     W.schiebe(c, c.vx * dt, c.vz * dt); const b = W.bodenBei(c.x, c.z, c.y); c.y += c.vy * dt;
-    if (!g && c.y < h + 38) { c.zustand = 'gleiten'; c.m.gleiter.visible = true; zisch(800, .4, .3 * lautBei(c.x, c.z)); }
+    if (!g && c.y < h + 55) { c.zustand = 'gleiten'; c.m.gleiter.visible = true; zisch(800, .4, .3 * lautBei(c.x, c.z)); }
     if (c.y <= b.y) { c.y = b.y; c.zustand = 'laufen'; c.m.gleiter.visible = false; c.vy = 0; c.amBoden = true; spritz(c.x, c.y, c.z, 0xffffff, 10, 2.5); if (c === ich) { const o = W.ORTE.find(o => Math.hypot(o.x - c.x, o.z - c.z) < Math.max(26, o.r * 1.2)); if (o) aufgaben.zaehle('landen', 1, o.name); } }
     c.tempo = 0; return;
   }
@@ -516,8 +516,8 @@ function nachladen(c) { const d = ding(c), w = waffe(c); if (w && c.laden <= 0 &
 // ================= Kuscheltiere =================
 const nester = [], tier = { nr: 0, m: null, pause: 0, hops: 0 }; // tier = dein Begleiter
 function nesterVerteilen() {
-  let v = 0; const start = Math.floor(R() * 12); while (nester.length < 20 && v++ < 900) {
-    const o = wahl(W.ORTE), nah = nester.length % 2, x = nah ? o.x + zw(-32, 32) : zw(-140, 140), z = nah ? o.z + zw(-32, 32) : zw(-140, 140), y = W.hoehe(x, z);
+  let v = 0; const start = Math.floor(R() * 12); while (nester.length < 34 && v++ < 1600) {
+    const o = wahl(W.ORTE), nah = nester.length % 2, x = nah ? o.x + zw(-32, 32) : zw(-225, 225), z = nah ? o.z + zw(-32, 32) : zw(-225, 225), y = W.hoehe(x, z);
     if (y < 1.5 || Math.abs(W.hoehe(x + 1, z) - y) > .5 || W.inDerNaehe(x, z, 1).some(k => x > k.x0 - 1 && x < k.x1 + 1 && z > k.z0 - 1 && z < k.z1 + 1) || nester.some(n => Math.hypot(n.x - x, n.z - z) < 19)) continue;
     nestBauen(1 + (nester.length + start) % (TIERE.length - 1), x, y, z);
   }
@@ -577,11 +577,11 @@ function tierZeigen(dt) {
 }
 
 // ================= Sturm =================
-const sturm = { x: 0, z: 0, r: 235, nx: 0, nz: 0, nr: 105, nr0: 235, ax: 0, az: 0, stufe: -1, t: 0, zieht: false, dps: 1 };
+const sturm = { x: 0, z: 0, r: 345, nx: 0, nz: 0, nr: 165, nr0: 345, ax: 0, az: 0, stufe: -1, t: 0, zieht: false, dps: 1 };
 const sturmNetz = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 140, 72, 1, true), new THREE.MeshBasicMaterial({ color: 0x8a3ffc, transparent: true, opacity: .3, side: THREE.DoubleSide, depthWrite: false, fog: false })); sturmNetz.position.y = 50; szene.add(sturmNetz);
 function naechsterKreis() {
   if (sturm.stufe >= STURM.length - 1) return; const s = STURM[++sturm.stufe]; Object.assign(sturm, { t: s[0], zieht: false, dps: s[3], ax: sturm.x, az: sturm.z, nr0: sturm.r, nr: s[2] });
-  for (let i = 0; i < 40; i++) { const w = R() * 6.28, d = Math.sqrt(R()) * Math.min(sturm.r - s[2], sturm.stufe ? 999 : 75) * .85; sturm.nx = sturm.x + Math.cos(w) * d; sturm.nz = sturm.z + Math.sin(w) * d; if (W.hoehe(sturm.nx, sturm.nz) > 1.5) break; }
+  for (let i = 0; i < 40; i++) { const w = R() * 6.28, d = Math.sqrt(R()) * Math.min(sturm.r - s[2], sturm.stufe ? 999 : 110) * .85; sturm.nx = sturm.x + Math.cos(w) * d; sturm.nz = sturm.z + Math.sin(w) * d; if (W.hoehe(sturm.nx, sturm.nz) > 1.5) break; }
 }
 const imSturm = c => Math.hypot(c.x - sturm.x, c.z - sturm.z) > sturm.r;
 function sturmLauf(dt) {
@@ -594,11 +594,11 @@ function sturmLauf(dt) {
 // ================= Bots =================
 function botStart(c) {
   const o = wahl(W.ORTE), a = R() * 6.28, d = R() * 34; c.b = { t: R() * .3, ziel: null, zielT: 0, feind: null, sieht: 0, um: 0, umT: 0, sprung: 0, hak: 0, fund: zw(4, 11), heil: 0, wandT: 0, seite: 1, seiteT: 0, landung: { x: o.x + Math.cos(a) * d, z: o.z + Math.sin(a) * d } };
-  if (R() < .45) c.b.landung = { x: zw(-130, 130), z: zw(-130, 130) }; if (W.hoehe(c.b.landung.x, c.b.landung.z) < 1) c.b.landung = { x: zw(-60, 60), z: zw(-60, 60) };
+  if (R() < .45) c.b.landung = { x: zw(-205, 205), z: zw(-205, 205) }; if (W.hoehe(c.b.landung.x, c.b.landung.z) < 1) c.b.landung = { x: zw(-60, 60), z: zw(-60, 60) };
   const dx = flug.b.x - flug.a.x, dz = flug.b.z - flug.a.z; c.b.absprung = klemm(((c.b.landung.x - flug.a.x) * dx + (c.b.landung.z - flug.a.z) * dz) / (dx * dx + dz * dz) - .04 + zw(-.04, .04), .14, .86);
 }
 function neuesZiel(c) {
-  const b = c.b, s = sturm.stufe < 0 ? { x: 0, z: 0, r: 130 } : { x: sturm.nx, z: sturm.nz, r: sturm.nr }; b.zielT = zw(12, 22);
+  const b = c.b, s = sturm.stufe < 0 ? { x: 0, z: 0, r: 230 } : { x: sturm.nx, z: sturm.nz, r: sturm.nr }; b.zielT = zw(12, 22);
   if (R() < .55 && s.r > 15) { let best = 55, t = null; for (const k of truhen) { if (k.offen || Math.abs(k.y - c.y) > 2.5) continue; const d = Math.hypot(k.x - c.x, k.z - c.z); if (d < best && Math.hypot(k.x - s.x, k.z - s.z) < s.r) { best = d; t = k; } } if (t) { b.ziel = { x: t.x, z: t.z }; return; } }
   for (let i = 0; i < 12; i++) { const w = R() * 6.28, d = Math.sqrt(R()) * s.r * .8, x = s.x + Math.cos(w) * d, z = s.z + Math.sin(w) * d; b.ziel = { x, z }; if (W.hoehe(x, z) > 1 && (Math.hypot(x - c.x, z - c.z) < 90 || i > 6)) return; }
 }
@@ -737,7 +737,7 @@ const flugzahl = (c, x, f) => flugzahlPos(V(c.x + zw(-.3, .3), c.y + 2.1, c.z), 
 const minuten = t => `${Math.floor(Math.max(0, t) / 60)}:${String(Math.floor(Math.max(0, t) % 60)).padStart(2, '0')}`;
 // Kartenbild einmal malen
 const kartenBild = (() => {
-  const n = 420, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'), b = g.createImageData(n, n);
+  const n = W.KARTE, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'), b = g.createImageData(n, n);
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const x = i - n / 2, z = j - n / 2, y = W.hoehe(x, z), st = W.hoehe(x - 1, z - 1) - y; let f = y < 0 ? [.18, .55 + y * .03, .85 + y * .03] : W.farbeAmBoden(x, z, y, Math.abs(st)); const l = y < 0 ? 1 : 1 - st * .22, k = (i + j * n) * 4;
     for (let q = 0; q < 3; q++) b.data[k + q] = f[q] * 255 * l; b.data[k + 3] = 255;
@@ -747,7 +747,7 @@ const kartenBild = (() => {
 })();
 function maleKarte(cv, mx, mz, m, namen) {
   const g = cv.getContext('2d'), n = cv.width; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#2f8bd8'; g.fillRect(0, 0, n, n);
-  g.setTransform(m, 0, 0, m, n / 2 - mx * m, n / 2 - mz * m); g.drawImage(kartenBild, -210, -210);
+  g.setTransform(m, 0, 0, m, n / 2 - mx * m, n / 2 - mz * m); g.drawImage(kartenBild, -W.KARTE / 2, -W.KARTE / 2);
   g.fillStyle = 'rgba(120,40,220,.42)'; g.beginPath(); g.rect(-900, -900, 1800, 1800); g.arc(sturm.x, sturm.z, sturm.r, 0, 6.3, true); g.fill();
   if (sturm.stufe >= 0) { g.strokeStyle = '#fff'; g.lineWidth = 2 / m; g.beginPath(); g.arc(sturm.nx, sturm.nz, sturm.nr, 0, 6.3); g.stroke(); }
   if (flug.netz.visible) { g.strokeStyle = '#ffd23f'; g.setLineDash([6 / m, 5 / m]); g.lineWidth = 3 / m; g.beginPath(); g.moveTo(flug.a.x, flug.a.z); g.lineTo(flug.b.x, flug.b.z); g.stroke(); g.setLineDash([]); }
@@ -779,7 +779,7 @@ function anzeigen(dt) {
   let h = ''; if (c.zustand === 'schiff') h = flug.t / flug.dauer > .1 ? '<b>Leertaste</b> Abspringen!' : 'Gleich geht es los …'; else if (c.zustand === 'fall' || c.zustand === 'gleiten') h = 'Lenke mit <b>W A S D</b>'; else if (c.zustand === 'laufen') h = naheTruhe ? '<b>E</b> Truhe öffnen' : nahesNest ? `<b>E</b> ${TIERE[nahesNest.nr].name} mitnehmen` : naheBeute ? `<b>E</b> ${ikon(naheBeute.d.typ)} ${beschreib(naheBeute.d)}` : imSturm(c) ? 'Du bist im Sturm! Lauf in den weißen Kreis' : c.eis > 0 ? '❄️ Brrr! Du bist langsam' : d?.art === 'heil' && !c.heilt ? '<b>Linksklick</b> Benutzen' : '';
   if ($('hinweis').innerHTML !== h) $('hinweis').innerHTML = h;
   const q = c.laden > 0 && w ? 1 - c.laden / w.laden : c.heilt && d ? c.heilt / HEIL[d.typ].dauer : 0; $('fortschritt').classList.toggle('weg', !q); $('fortschritt').firstChild.style.width = q * 100 + '%';
-  const mitte = c.zustand === 'schiff' ? flug.netz.position : c.zustand === 'tot' && zuschauer ? zuschauer : c; maleKarte($('mini'), mitte.x, mitte.z, 1.15, false); if (!$('karte').classList.contains('weg')) maleKarte($('karte'), 0, 0, 760 / 420, true);
+  const mitte = c.zustand === 'schiff' ? flug.netz.position : c.zustand === 'tot' && zuschauer ? zuschauer : c; maleKarte($('mini'), mitte.x, mitte.z, 1.15, false); if (!$('karte').classList.contains('weg')) maleKarte($('karte'), 0, 0, 760 / W.KARTE, true);
 }
 
 // ================= Ablauf =================
@@ -814,7 +814,7 @@ $('los').onclick = () => { tonAn(); fang(); starte(); };
 function starte() {
   if (werkModell) { szene.remove(werkModell); werkModell = null; }
   for (const c of alle) szene.remove(c.m.gruppe); alle.length = 0; ich = neueFigur('Du', SKINS[stand.skin], false);
-  const w = R() * 6.28, s = zw(-35, 35), q = V(-Math.sin(w), 0, Math.cos(w)).multiplyScalar(s); flug.a.set(-Math.cos(w) * 235, 88, -Math.sin(w) * 235).add(q); flug.b.set(Math.cos(w) * 235, 88, Math.sin(w) * 235).add(q); flug.t = 0; flug.netz.visible = true; flug.netz.position.copy(flug.a); flug.netz.lookAt(flug.b); flug.netz.rotateY(Math.PI);
+  const w = R() * 6.28, s = zw(-60, 60), q = V(-Math.sin(w), 0, Math.cos(w)).multiplyScalar(s); flug.a.set(-Math.cos(w) * 340, 95, -Math.sin(w) * 340).add(q); flug.b.set(Math.cos(w) * 340, 95, Math.sin(w) * 340).add(q); flug.t = 0; flug.netz.visible = true; flug.netz.position.copy(flug.a); flug.netz.lookAt(flug.b); flug.netz.rotateY(Math.PI);
   ich.yaw = Math.atan2(-(flug.b.x - flug.a.x), -(flug.b.z - flug.a.z)); ich.pitch = -.35; kamAbstand = 30;
   const namen = NAMEN.slice().sort(() => R() - .5); for (let i = 1; i < SPIELER; i++) botStart(neueFigur(namen[i], wahl(SKINS), true));
   beuteVerteilen(); nesterVerteilen(); if (stand.tier) nimmTier(stand.tier); $('menu').classList.add('weg'); $('hud').classList.remove('weg'); phase = 'spiel'; aufgaben.neueRunde(); stand.spiele++; sichere(); gross('Such dir einen Landeplatz!'); melodie([392, 523, 659, 784, 659, 784], .12);
@@ -849,7 +849,7 @@ function zeichneWelt(dt) {
   for (const t of truhen) { t.g.visible = Math.hypot(t.x - kam.position.x, t.z - kam.position.z) < 110; if (t.auf && t.auf < 1) { t.auf = Math.min(1, t.auf + dt * 3); t.g.userData.deckel.rotation.x = 1.95 * (1 - (1 - t.auf) ** 3); t.g.userData.licht.visible = true; }
     if (!t.offen) { const h = (zeit * .8 + t.x) % 2, q = h < .45 && Math.hypot(t.x - ich.x, t.z - ich.z) < 7 ? Math.sin(h / .45 * Math.PI) : 0; t.g.position.y = t.y + q * .16; t.g.rotation.z = q * Math.sin(zeit * 38) * .07; t.g.userData.deckel.rotation.x = q * .22; } else { t.g.position.y = t.y; t.g.rotation.z = 0; }
     if (!t.offen && t.g.visible && R() < dt * 2.5 && Math.hypot(t.x - kam.position.x, t.z - kam.position.z) < 28) spritz(t.x + zw(-.5, .5), t.y + zw(.5, 1), t.z + zw(-.3, .3), [0xffe98a, 0xffffff], 1, .7, .06); /* Glitzern */ }
-  sturmNetz.visible = sturm.stufe >= 0; sturmNetz.position.x = sturm.x; sturmNetz.position.z = sturm.z; sturmNetz.scale.set(Math.max(.01, sturm.r), 1, Math.max(.01, sturm.r)); wolken.rotation.y += dt * .004; skinsBewegen(zeit); tierZeigen(dt); radarZeigen(); effekte(dt);
+  sturmNetz.visible = sturm.stufe >= 0; sturmNetz.position.x = sturm.x; sturmNetz.position.z = sturm.z; sturmNetz.scale.set(Math.max(.01, sturm.r), 1, Math.max(.01, sturm.r)); wolken.rotation.y += dt * .004; skinsBewegen(zeit); tierZeigen(dt); radarZeigen(); radDrehen(dt); W.sichtPruefen(kam); effekte(dt);
   const p = phase === 'menu' || ich.zustand === 'schiff' ? kam.position : ich.zustand === 'tot' ? zuschauer || ich : ich; sonne.target.position.set(Math.round(p.x / 2) * 2, W.hoehe(p.x, p.z), Math.round(p.z / 2) * 2); sonne.position.copy(sonne.target.position).add(V(60, 100, 45));
 }
 let vorher = performance.now(), fpsSumme = 0, fpsZahl = 0;
