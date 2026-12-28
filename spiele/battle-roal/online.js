@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 
 const PEERJS = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
-const ZEICHEN = 'ABCDEFGHKLMNPRSTUVWXYZ', MAX_LEUTE = 7, VERSION = 1; // 7 = du + 6 Freunde
+const ZEICHEN = 'ABCDEFGHKLMNPRSTUVWXYZ', MAX_LEUTE = 7, VERSION = 2; // 7 = du + 6 Freunde
 const TAKT = 1 / 15, STUECK = 12000, STILLE = 15000;                  // Nachrichten pro Sekunde, größtes Paket, so lange darf jemand still sein (ms)
 const ZUSTAND = ['schiff', 'fall', 'gleiten', 'laufen'];
 const raumName = code => 'battle-roal-raum-' + code.toLowerCase();
@@ -35,14 +35,14 @@ export function onlineStarten(S) {
   // Eine Figur als kurze Zahlenliste
   function packe(c) {
     const d = S.ding(c), a = c.wagen, ws = c === S.ich() ? S.stand.waffenSkins[d ? d.typ : 'hacke'] || 0 : c.waffenSkin;
-    const bits = (c.amBoden ? 1 : 0) | (c.tanz ? 2 : 0) | (c.laden > 0 ? 4 : 0) | (c.heilt ? 8 : 0) | (c.unsichtbar > 0 ? 16 : 0) | (c.zielt ? 32 : 0) | (c.schwung > .5 ? 64 : 0) | (c.feuerT !== undefined && a && S.zeitVon(c) ? 128 : 0);
+    const bits = (c.amBoden ? 1 : 0) | (c.tanz ? 2 : 0) | (c.laden > 0 ? 4 : 0) | (c.heilt ? 8 : 0) | (c.unsichtbar > 0 ? 16 : 0) | (c.zielt ? 32 : 0) | (c.schwung > .5 ? 64 : 0) | (c.feuerT !== undefined && a && S.zeitVon(c) ? 128 : 0) | (c.brand > 0 ? 256 : 0) | (c.schwebt > 0 ? 512 : 0) | (c.eis > 0 ? 1024 : 0);
     return [c.nr, c.x, c.y, c.z, c.yaw, c.pitch, ZUSTAND.indexOf(c.zustand), bits, c.tempo, Math.ceil(c.leben), Math.ceil(c.schild), d ? d.typ : c.hand ? '' : 0, d?.selten || 0, ws, ...(a ? [a.id, a.yaw, a.v, a.lenk] : [])];
   }
   function auspacken(l) {
     const c = figur(l[0]); if (!c || !c.fern || c.zustand === 'tot' || !ZUSTAND[l[6]]) return; const jetzt = performance.now(), n = c.netz ??= { x: l[1], y: l[2], z: l[3], vx: 0, vy: 0, vz: 0, t: jetzt - 66, neu: true }, dt = klemm((jetzt - n.t) / 1000, .03, .4);
     const p = [zahl(l[1]), zahl(l[2]), zahl(l[3])], weit = Math.hypot(p[0] - n.x, p[1] - n.y, p[2] - n.z); if (weit > 30 || n.neu) { Object.assign(n, { vx: 0, vy: 0, vz: 0, neu: false }); [c.x, c.y, c.z] = p; c.px = undefined; } else { const q = .6; n.vx += ((p[0] - n.x) / dt - n.vx) * q; n.vy += ((p[1] - n.y) / dt - n.vy) * q; n.vz += ((p[2] - n.z) / dt - n.vz) * q; }
     [n.x, n.y, n.z] = p; n.t = jetzt; n.yaw = zahl(l[4]); n.pitch = zahl(l[5]); const b = l[7];
-    c.zustand = ZUSTAND[l[6]]; c.m.gleiter.visible = c.zustand === 'gleiten'; c.amBoden = !!(b & 1); c.tanz = b & 2 ? c.tanz || .01 : 0; c.heilt = b & 8 ? 1 : 0; c.zielt = !!(b & 32); if (b & 64 && !(c.schwung > .1)) c.schwung = 1; if (b & 128) c.feuerT = S.zeit(); c.tempo = zahl(l[8]); c.leben = zahl(l[9]); c.schild = zahl(l[10]);
+    c.zustand = ZUSTAND[l[6]]; c.m.gleiter.visible = c.zustand === 'gleiten'; c.amBoden = !!(b & 1); c.tanz = b & 2 ? c.tanz || .01 : 0; c.heilt = b & 8 ? 1 : 0; c.zielt = !!(b & 32); if (b & 64 && !(c.schwung > .1)) c.schwung = 1; if (b & 128) c.feuerT = S.zeit(); c.brand = b & 256 ? .3 : 0; c.schwebt = b & 512 ? .3 : 0; c.eis = b & 1024 ? .3 : 0; c.tempo = zahl(l[8]); c.leben = zahl(l[9]); c.schild = zahl(l[10]);
     if (!!(b & 16) !== !!c.unsichtbar) { c.unsichtbar = b & 16 ? 1 : 0; S.durchsichtig(!!c.unsichtbar, c); }
     const typ = l[11], sel = l[12] | 0, ws = l[13] | 0, k = typ + '/' + sel + '/' + ws; // Was hält die Figur in der Hand?
     if (k !== n.hand && (typ === 0 || typ === '' || S.WAFFEN[typ] || S.HEIL[typ])) { n.hand = k; c.waffenSkin = ws; c.faecher[0] = typ ? { art: S.WAFFEN[typ] ? 'waffe' : 'heil', typ, selten: klemm(sel, 0, 4), mag: 1, anzahl: 1 } : null; const t = c.tanz; S.nimmHand(c, typ === 0 ? 0 : 1); c.tanz = t; }
@@ -75,12 +75,12 @@ export function onlineStarten(S) {
     truhe(m) { const t = S.truhen.find(t => t.nr === m.n); if (t && !t.offen) { t.offen = true; t.auf = .001; S.truheFunkelt(t); } },
     bau(m) { const p = m.p; if (p && ['wand', 'boden', 'rampe'].includes(p.art) && !S.bauten.has(p.schluessel)) S.bauHin(p); },
     hau(m) { S.beschaedige(typeof m.o === 'string' ? S.bauten.get(m.o) : W.objekte[m.o], zahl(m.x), figur(m.v), m.p ? P(m.p) : null, true); },
-    schuss(m) { const c = figur(m.z), w = S.WAFFEN[m.w]; if (!c || !w || !m.e) return; const a = P(m.m); c.feuerT = S.zeit(); c.rueck = 1; if (Math.hypot(c.x - S.ich().x, c.z - S.ich().z) < 170 || S.phase() !== 'spiel') { m.e.forEach(e => S.spur(a, P(e), w.spur)); S.muendung(a, P(m.e[0]).sub(a).normalize(), w.spur); S.schussTon(c, w); } },
-    rakete(m) { if (['granate', 'trank', 'feuerball'].includes(m.a)) S.raketeLos(m.a, P(m.p), P(m.v), { fall: zahl(m.f), feuer: !!m.w, nurBild: true }); },
+    schuss(m) { const c = figur(m.z), w = S.WAFFEN[m.w]; if (!c || !w || !m.e) return; const a = P(m.m); c.feuerT = S.zeit(); c.rueck = 1; if (Math.hypot(c.x - S.ich().x, c.z - S.ich().z) < 170 || S.phase() !== 'spiel') { S.schussBild(c, w, a, m.e.map(P)); S.schussTon(c, w); } },
+    rakete(m) { if (['granate', 'trank', 'feuerball', 'bumerang', 'schneeball', 'huehnchen'].includes(m.a)) S.raketeLos(m.a, P(m.p), P(m.v), { von: figur(m.z), fall: zahl(m.f), feuer: !!m.w, nurBild: true }); },
     knall(m) { S.knallBild(P(m.p)); },
     schade(m) { const c = figur(m.z), v = figur(m.v); if (c && v && !c.fern) S.schade(c, klemm(zahl(m.x), 0, 400), v, !!m.k, true); },
     tot(m) { const c = figur(m.z); if (c?.fern) S.scheideAus(c, figur(m.v) || null, S.GRUENDE[m.g] || S.GRUENDE[0]); },
-    wirk(m) { const c = figur(m.z); if (c && !c.fern && ['eis', 'tinte'].includes(m.f)) c[m.f] = klemm(zahl(m.w), 0, 6); },
+    wirk(m) { const c = figur(m.z); if (!c || c.fern) return; if (m.f === 'tinte') c.tinte = klemm(zahl(m.w), 0, 6); else S.wirkung(c, String(m.f), m.f === 'stoss' ? P(m.w).clampLength(0, 25).toArray() : klemm(zahl(m.w), 0, 6), figur(m.v)); },
     nestWeg(m) { const n = S.nester.find(n => n.id === m.i); if (n) { S.szene.remove(n.g); S.nester.splice(S.nester.indexOf(n), 1); } },
     nest(m) { if (Number.isInteger(m.n) && m.n > 0 && m.n < 13) S.nestBauen(m.n, ...P(m.p).toArray(), String(m.i)); },
     ein: autoNachricht, aus: autoNachricht, wagenHau: autoNachricht, wagenKaputt: autoNachricht,
