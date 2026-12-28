@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 
 const PEERJS = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
-const ZEICHEN = 'ABCDEFGHKLMNPRSTUVWXYZ', MAX_LEUTE = 7, VERSION = 2; // 7 = du + 6 Freunde
+const ZEICHEN = 'ABCDEFGHKLMNPRSTUVWXYZ', MAX_LEUTE = 7, VERSION = 3; // 7 = du + 6 Freunde
 const TAKT = 1 / 15, STUECK = 12000, STILLE = 15000;                  // Nachrichten pro Sekunde, größtes Paket, so lange darf jemand still sein (ms)
 const ZUSTAND = ['schiff', 'fall', 'gleiten', 'laufen'];
 const raumName = code => 'battle-roal-raum-' + code.toLowerCase();
