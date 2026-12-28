@@ -552,7 +552,7 @@ h(14, 0, 0, 9, 9, 3); // Wackel-Gipfel
 function R2() { return zuf() < .5; }
 
 // ---------- Bäume, Steine, Büsche ----------
-const frei = (x, z, e) => !aufStrasse(x, z) && !aufStrasse(x + 2, z) && !aufStrasse(x - 2, z) && !aufStrasse(x, z + 2) && !aufStrasse(x, z - 2) && !ORTE.some(o => o.r && Math.hypot(x - o.x, z - o.z) < o.r + e);
+const frei = (x, z, e) => !aufStrasse(x, z) && !aufStrasse(x + 4, z) && !aufStrasse(x - 4, z) && !aufStrasse(x, z + 4) && !aufStrasse(x, z - 4) && !ORTE.some(o => o.r && Math.hypot(x - o.x, z - o.z) < o.r + e);
 const pflanzen = { tanne: [], baum: [], palme: [], fels: [], busch: [], schneetanne: [], kaktus: [] };
 for (let i = 0; i < 7000; i++) {
   const x = zw(-400, 400), z = zw(-400, 400), y = hoehe(x, z);

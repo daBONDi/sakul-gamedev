@@ -66,7 +66,7 @@ export function autosStarten(S) {
 
   function nahe(c) { let b = 3.6, w = null; for (const a of liste) { const d = Math.hypot(a.x - c.x, a.z - c.z); if (!a.fahrer && d < b && Math.abs(a.y - c.y) < 2.5) { b = d; w = a; } } return w; }
   function einsteigen(c, a) {
-    raus(a); a.fahrer = c; c.wagen = a; Object.assign(c, { x: a.x, y: a.y, z: a.z, vy: 0, amBoden: true, boden: null, laden: 0 });
+    raus(a); a.fahrer = c; a.seit = S.zeit(); c.wagen = a; Object.assign(c, { x: a.x, y: a.y, z: a.z, vy: 0, amBoden: true, boden: null, laden: 0 });
     if (S.istIch(c)) { S.gross(a.t.name + '!'); S.piep(120, .5, .3, 'sawtooth', 260); S.zisch(500, .5, .3); motorAn(); }
   }
   function aussteigen(c) {
@@ -179,7 +179,7 @@ export function autosStarten(S) {
   }
   function leise() { if (motor) motor.g.gain.setTargetAtTime(0, S.audio().currentTime, .05); }
   function tacho() {
-    const a = S.ich().wagen; $('tacho').classList.toggle('weg', !a); if (!a) return;
+    const a = S.ich().wagen; $('tacho').classList.toggle('weg', !a); $('tasche').classList.toggle('weg', !!a); if (!a) return;
     $('tachoZahl').textContent = Math.round(a.tempo * 3.6) + ' km/h'; $('tachoName').textContent = a.t.name; $('wagenB').style.width = klemm(a.hp / a.t.hp, 0, 1) * 100 + '%'; $('turboB').style.width = a.turbo * 100 + '%';
   }
   return { liste, neu, verteilen, nahe, einsteigen, aussteigen, treffer, fahre, lauf, zeigen, hinsetzen, leise, tacho, get lenkung() { return lenkung; } };
