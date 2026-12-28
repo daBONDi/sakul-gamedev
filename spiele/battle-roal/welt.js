@@ -113,8 +113,9 @@ function zellenVon(o, f) {
   for (let i = Math.floor(o.x0 / ZELLE); i <= Math.floor(o.x1 / ZELLE); i++)
     for (let j = Math.floor(o.z0 / ZELLE); j <= Math.floor(o.z1 / ZELLE); j++) f(schluessel(i, j));
 }
+export const objekte = []; let zaehlen = true; // Teile der Insel haben bei allen Spielern die gleiche Nummer (fürs Online-Spiel)
 export function fuegeEin(o) {
-  o.st = 0;
+  o.st = 0; if (zaehlen) { o.id = objekte.length; objekte.push(o); }
   zellenVon(o, k => { let l = raster.get(k); if (!l) raster.set(k, l = []); l.push(o); });
   return o;
 }
@@ -720,7 +721,7 @@ export function weltBauen(szene, verschmelze, teil) {
   const wolken = new THREE.Group();
   for (let i = 0; i < 34; i++) { const w = new THREE.Mesh(wg, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .85, fog: false })); w.position.set(zw(-520, 520), zw(125, 160), zw(-520, 520)); w.scale.set(zw(1, 2), .6, zw(1, 1.6)); wolken.add(w); }
   szene.add(wolken);
-  return { wasser, wolken, radDrehen };
+  zaehlen = false; return { wasser, wolken, radDrehen };
 }
 // Welche Teile eines Hauses halten nicht mehr? Es fällt um, wenn zu wenig Wand trägt oder ein Teil in der Luft hängt
 export function wackelt(haus, mindest) {

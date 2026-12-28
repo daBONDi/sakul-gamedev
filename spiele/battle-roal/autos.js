@@ -41,10 +41,11 @@ function bauAuto(nr, farbe) {
 export function autosStarten(S) {
   const { W, szene, klemm, R, zw, $ } = S, liste = [], GRENZE = W.KARTE / 2 - 8;
   const oben = new THREE.Vector3(), seite = new THREE.Vector3(), nach = new THREE.Vector3(), mat = new THREE.Matrix4(), ziel = new THREE.Quaternion();
-  let motor = null, lenkung = 0, weg = 0;
+  let motor = null, fremd = null, weg = 0, nummer = 0;
 
-  function neu(nr, x, z, yaw) {
-    const t = AUTOS[nr], a = { t, nr, x, y: W.bodenBei(x, z, W.hoehe(x, z) + .5).y, z, yaw, vx: 0, vz: 0, vy: 0, v: 0, tempo: 0, hp: t.hp, turbo: 1, fahrer: null, ...bauAuto(nr, S.wahl(t.farben)), q: new THREE.Quaternion(), amBoden: true };
+  function neu(nr, x, z, yaw, farbe = S.wahl(AUTOS[nr].farben), id = nummer) {
+    nummer = Math.max(nummer, id) + 1;
+    const t = AUTOS[nr], a = { t, nr, id, farbe, lenk: 0, x, y: W.bodenBei(x, z, W.hoehe(x, z) + .5).y, z, yaw, vx: 0, vz: 0, vy: 0, v: 0, tempo: 0, hp: t.hp, turbo: 1, fahrer: null, ...bauAuto(nr, farbe), q: new THREE.Quaternion(), amBoden: true };
     szene.add(a.g); liste.push(a); neigen(a, 1); parke(a); return a;
   }
   // Auf den Straßen und Parkplätzen verteilen
@@ -66,11 +67,11 @@ export function autosStarten(S) {
 
   function nahe(c) { let b = 3.6, w = null; for (const a of liste) { const d = Math.hypot(a.x - c.x, a.z - c.z); if (!a.fahrer && d < b && Math.abs(a.y - c.y) < 2.5) { b = d; w = a; } } return w; }
   function einsteigen(c, a) {
-    raus(a); a.fahrer = c; a.seit = S.zeit(); c.wagen = a; Object.assign(c, { x: a.x, y: a.y, z: a.z, vy: 0, amBoden: true, boden: null, laden: 0 });
+    if (!c.fern) S.sende({ t: 'ein', z: c.nr, a: a.id }); raus(a); a.lenk = 0; a.fahrer = c; a.seit = S.zeit(); c.wagen = a; Object.assign(c, { x: a.x, y: a.y, z: a.z, vy: 0, amBoden: true, boden: null, laden: 0 });
     if (S.istIch(c)) { S.gross(a.t.name + '!'); S.piep(120, .5, .3, 'sawtooth', 260); S.zisch(500, .5, .3); motorAn(); }
   }
   function aussteigen(c) {
-    const a = c.wagen; if (!a) return; c.wagen = null; a.fahrer = null; const y0 = a.y, vy = a.vy; if (!a.kaputt) parke(a); if (S.istIch(c)) leise();
+    const a = c.wagen; if (!a) return; c.wagen = null; a.fahrer = null; const y0 = a.y, vy = a.vy; if (!a.kaputt) { parke(a); neigen(a, 1); if (!c.fern) S.sende({ t: 'aus', z: c.nr, a: a.id, p: [a.x, a.y, a.z, a.yaw, a.hp] }); } if (S.istIch(c)) leise(); if (c.fern) return;
     // Platz neben dem Auto suchen, sonst aufs Dach
     const k = a.kasten || { x0: a.x, x1: a.x, z0: a.z, z1: a.z }; let gefunden = false;
     for (const [x, z] of [[k.x0 - .6, a.z], [k.x1 + .6, a.z], [a.x, k.z0 - .6], [a.x, k.z1 + .6]].sort((p, q) => seitlich(a, q) - seitlich(a, p))) {
@@ -83,9 +84,18 @@ export function autosStarten(S) {
   const seitlich = (a, [x, z]) => Math.abs((x - a.x) * Math.cos(a.yaw) - (z - a.z) * Math.sin(a.yaw));
 
   function treffer(a, x, von) {
-    if (a.kaputt) return; a.hp -= x; if (a.hp > 0) return; a.kaputt = true; const c = a.fahrer; raus(a); liste.splice(liste.indexOf(a), 1); szene.remove(a.g);
+    if (a.kaputt || a.fahrer?.fern) return; a.hp -= x; if (a.hp > 0) { if (!a.fahrer) S.sende({ t: 'wagenHau', a: a.id, x }); return; } a.kaputt = true; S.sende({ t: 'wagenKaputt', a: a.id }); const c = a.fahrer; raus(a); liste.splice(liste.indexOf(a), 1); szene.remove(a.g);
     if (c) { aussteigen(c); c.y = a.y + 1.4; c.vy = 9; c.amBoden = false; if (S.istIch(c)) S.gross('Dein Auto ist explodiert!'); }
     S.spritz(a.x, a.y + 1, a.z, [SILBER, DUNKEL, ...a.t.farben], 24, 8, .25); S.knall(new THREE.Vector3(a.x, a.y + .8, a.z), von || c, 60, !von || von === c);
+  }
+
+  // Was die Autos der anderen Spieler machen, kommt übers Internet
+  function ausDemNetz(m, c) {
+    const a = liste.find(a => a.id === m.a); if (!a) return;
+    if (m.t === 'ein' && c) { if (a.fahrer && !a.fahrer.fern) { if (a.fahrer.nr < c.nr) return; aussteigen(a.fahrer); } if (c.wagen !== a) { if (c.wagen) aussteigen(c); einsteigen(c, a); } }
+    if (m.t === 'aus') { const f = a.fahrer; if (f && f !== c) return; [a.x, a.y, a.z, a.yaw, a.hp] = m.p.map(Number); if (f) aussteigen(f); }
+    if (m.t === 'wagenHau') a.hp = Math.max(1, a.hp - m.x);
+    if (m.t === 'wagenKaputt') { a.kaputt = true; if (a.fahrer) aussteigen(a.fahrer); raus(a); liste.splice(liste.indexOf(a), 1); szene.remove(a.g); S.spritz(a.x, a.y + 1, a.z, [SILBER, DUNKEL, ...a.t.farben], 24, 8, .25); }
   }
 
   // Stößt das Auto irgendwo an? Drei Kreise hintereinander (vorne, Mitte, hinten)
@@ -103,11 +113,11 @@ export function autosStarten(S) {
 
   function fahre(a, dt, gas, lenk, taste, turbo) {
     const t = a.t, c = a.fahrer, mich = S.istIch(c), strasse = W.aufStrasse(a.x, a.z), nass = W.hoehe(a.x, a.z) < -.4 && a.y < 0;
-    lenkung += (lenk - lenkung) * Math.min(1, dt * 7); a.lenk = lenkung;
+    a.lenk += (lenk - a.lenk) * Math.min(1, dt * 7);
     const drift = taste && !t.sprung, schnell = turbo && a.turbo > 0 && gas > 0 && !a.leer; a.turbo = klemm(a.turbo + dt * (schnell ? -TURBO_LEER : TURBO_VOLL), 0, 1); if (a.turbo <= 0) a.leer = true; if (a.turbo > .3) a.leer = false;
     // Lenken
     let fx = -Math.sin(a.yaw), fz = -Math.cos(a.yaw), v = a.vx * fx + a.vz * fz; const s0 = Math.hypot(a.vx, a.vz);
-    const w = a.lenk * klemm(v / 7, -1, 1) * (drift ? 2.7 : 2.1) / (1 + s0 / 38) * dt * (a.amBoden ? 1 : .35); a.yaw += w; if (mich) S.drehBlick(w);
+    const w = a.lenk * klemm(v / 7, -1, 1) * (drift ? 2.7 : 2.1) / (1 + s0 / 38) * dt * (a.amBoden ? 1 : .35); a.yaw += w; if (mich) S.drehBlick(w); if (c.bot) c.yaw += w;
     fx = -Math.sin(a.yaw); fz = -Math.cos(a.yaw); v = a.vx * fx + a.vz * fz; let q = a.vx * -fz + a.vz * fx; // v = vorwärts, q = seitwärts rutschen
     // Gas und Bremse
     const spitze = t.tempo * (nass ? .28 : strasse ? 1 : t.wiese) * (schnell ? TURBO : 1) * (c?.flink > 0 ? 1.2 : 1), kraft = t.kraft * (schnell ? 1.7 : 1);
@@ -132,6 +142,12 @@ export function autosStarten(S) {
       }
       if (a.kaputt) return; if (o.wagen && wumms > 7) zurueck = true;
     }
+    // Andere fahrende Autos: beide prallen ab
+    for (const b of liste) if (b !== a && b.fahrer && Math.abs(b.y - a.y) < 2) {
+      const dx = a.x - b.x, dz = a.z - b.z, d = Math.hypot(dx, dz) || 1, m = 3.1 - d; if (m <= 0) continue; const nx = dx / d, nz = dz / d, rein = -((a.vx - b.vx) * nx + (a.vz - b.vz) * nz);
+      if (!anstoss(a, a.x + nx * m, a.z + nz * m, drin)) { a.x += nx * m; a.z += nz * m; } if (rein <= 0) continue; a.vx += nx * rein * .8; a.vz += nz * rein * .8;
+      if (rein > 6 && !(a.bums > S.zeit())) { a.bums = S.zeit() + .5; if (mich) S.wackle(.5); S.zisch(700, .35, .7 * S.lautBei(a.x, a.z)); S.spritz(a.x - nx * 1.5, a.y + .8, a.z - nz * 1.5, [0xffd23f, 0xffffff], 9, 5, .1); if (!b.fahrer.fern && !S.freund(c, b.fahrer)) treffer(b, rein * t.wucht * .4, c); treffer(a, rein * 2, b.fahrer.fern ? null : b.fahrer); if (a.kaputt) return; }
+    }
     a.x = klemm(a.x, -GRENZE, GRENZE); a.z = klemm(a.z, -GRENZE, GRENZE);
     // Hoch und runter: Über Kuppen hebt das Auto ab
     const alt = a.y, boden = Math.max(W.bodenBei(a.x, a.z, a.y + .1).y, W.hoehe(a.x, a.z) < -.4 ? -.45 : -9), fall = a.vy - 21 * dt, frei = alt + fall * dt;
@@ -139,9 +155,9 @@ export function autosStarten(S) {
     else { if (!a.amBoden && a.vy < -7) { S.spritz(a.x, boden + .1, a.z, nass ? 0xffffff : 0xb9ae9c, 14, 4, .2); if (mich) { S.wackle(.3); S.zisch(500, .25, .4); } } a.amBoden = true; a.y = boden; a.vy = klemm((boden - alt) / dt, -12, Math.min(7, a.tempo * .45)); }
     // Jemanden angefahren?
     if (a.tempo > 7) for (const f of S.alle) {
-      if (f === c || f.zustand !== 'laufen' || f.wagen || (f.umgefahren || 0) > S.zeit() || Math.abs(f.y - a.y) > 1.9) continue; const dx = f.x - a.x, dz = f.z - a.z;
+      if (f === c || f.zustand !== 'laufen' || f.wagen || S.freund(c, f) || (f.umgefahren || 0) > S.zeit() || Math.abs(f.y - a.y) > 1.9) continue; const dx = f.x - a.x, dz = f.z - a.z;
       if (Math.abs(dx * fx + dz * fz) > t.lang + .45 || Math.abs(dx * -fz + dz * fx) > t.breit + .45) continue;
-      f.umgefahren = S.zeit() + .8; f.vy = 7; f.amBoden = false; W.schiebe(f, a.vx * .12, a.vz * .12); S.piep(160, .2, .4 * S.lautBei(f.x, f.z), 'square', 70); S.schade(f, 18 + a.tempo * 2.6, c); if (a.kaputt) return;
+      f.umgefahren = S.zeit() + .8; f.vy = 7; f.amBoden = false; W.schiebe(f, a.vx * .12, a.vz * .12); S.piep(160, .2, .4 * S.lautBei(f.x, f.z), 'square', 70); S.schade(f, (18 + a.tempo * 2.6) * (c.bot ? .7 : 1), c); if (a.kaputt) return;
     }
     // Staub, Spritzer und Turbo-Feuer
     const hx = a.x - fx * t.lang, hz = a.z - fz * t.lang;
@@ -163,7 +179,11 @@ export function autosStarten(S) {
     oben.crossVectors(nach, seite).normalize(); seite.crossVectors(oben, nach).normalize(); mat.makeBasis(seite, oben, nach); ziel.setFromRotationMatrix(mat); a.q.slerp(ziel, wie);
     a.g.position.set(a.x, a.y, a.z); a.g.quaternion.copy(a.q);
   }
-  function lauf(dt) { for (const a of liste) if (a.fahrer) neigen(a, Math.min(1, dt * 11)); }
+  function lauf(dt) {
+    let b = 70, nah = null; for (const a of liste) if (a.fahrer) { neigen(a, Math.min(1, dt * 11)); const d = Math.hypot(a.x - S.kam.position.x, a.z - S.kam.position.z); if (!S.istIch(a.fahrer) && d < b) { b = d; nah = a; } }
+    // Man hört, wenn ein anderes Auto kommt
+    if (nah && !fremd) fremd = motorBauen(); if (fremd) { const z = S.audio().currentTime; fremd.g.gain.setTargetAtTime(nah ? .14 * (1 - b / 70) ** 2 : 0, z, .1); if (nah) fremd.o.frequency.setTargetAtTime(50 + Math.abs(nah.v) * 5, z, .1); }
+  }
   function zeigen(dt) {
     for (const a of liste) {
       a.g.visible = Math.hypot(a.x - S.kam.position.x, a.z - S.kam.position.z) < 230; if (!a.fahrer) continue;
@@ -174,13 +194,14 @@ export function autosStarten(S) {
   function hinsetzen(c, G) { const a = c.wagen, s = a.t.sitz; G.position.set(s[0], s[1] - .12, s[2]).applyQuaternion(a.q).add(a.g.position); G.quaternion.copy(a.q); }
 
   // ---------- Motorgeräusch und Anzeige ----------
-  function motorAn() {
-    const ton = S.audio(); if (!ton) return; if (!motor) { const o = ton.createOscillator(), k = ton.createBiquadFilter(), g = ton.createGain(); o.type = 'sawtooth'; o.frequency.value = 45; k.type = 'lowpass'; k.frequency.value = 420; g.gain.value = 0; o.connect(k).connect(g).connect(ton.aus); o.start(); motor = { o, g }; }
+  const motorAn = () => { motor ??= motorBauen(); };
+  function motorBauen() {
+    const ton = S.audio(); if (!ton) return null; { const o = ton.createOscillator(), k = ton.createBiquadFilter(), g = ton.createGain(); o.type = 'sawtooth'; o.frequency.value = 45; k.type = 'lowpass'; k.frequency.value = 420; g.gain.value = 0; o.connect(k).connect(g).connect(ton.aus); o.start(); return { o, g }; }
   }
   function leise() { if (motor) motor.g.gain.setTargetAtTime(0, S.audio().currentTime, .05); }
   function tacho() {
-    const a = S.ich().wagen; $('tacho').classList.toggle('weg', !a); $('tasche').classList.toggle('weg', !!a); if (!a) return;
+    const a = S.ich().wagen; $('tacho').classList.toggle('weg', !a); $('bauTasten').classList.toggle('weg', !!a); if (!a) return;
     $('tachoZahl').textContent = Math.round(a.tempo * 3.6) + ' km/h'; $('tachoName').textContent = a.t.name; $('wagenB').style.width = klemm(a.hp / a.t.hp, 0, 1) * 100 + '%'; $('turboB').style.width = a.turbo * 100 + '%';
   }
-  return { liste, neu, verteilen, nahe, einsteigen, aussteigen, treffer, fahre, lauf, zeigen, hinsetzen, leise, tacho, get lenkung() { return lenkung; } };
+  return { liste, neu, verteilen, nahe, einsteigen, aussteigen, treffer, fahre, lauf, zeigen, hinsetzen, leise, tacho, ausDemNetz };
 }

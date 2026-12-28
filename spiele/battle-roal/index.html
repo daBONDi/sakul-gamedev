@@ -24,12 +24,16 @@
   summary { cursor: pointer; font-weight: bold; margin-bottom: 6px; }
   #skinName, #waffeName, #wskinName { width: 190px; text-align: center; font-weight: bold; font-size: 1.15rem; }
   .gross { background: #e63946; font-size: 1.7rem; font-style: italic; padding: 14px 40px; border-radius: 10px; align-self: start; }
-  #los { position: sticky; bottom: 0; flex: none; box-shadow: 0 0 0 6px rgba(20,24,64,.9); }
+  #startReihe { position: sticky; bottom: 0; flex: none; flex-wrap: nowrap; } #freunde { background: #38b000; } #startReihe .gross { box-shadow: 0 0 0 6px rgba(20,24,64,.9); }
   .gross:hover, .wahl:hover { filter: brightness(1.15); }
   .gross:disabled { background: #666c8c; cursor: default; }
   #steuerung { display: grid; grid-template-columns: auto 1fr; gap: 3px 14px; font-size: .92rem; line-height: 1.4; }
   #steuerung b { color: #ffd23f; }
   #xpBalken { height: 10px; background: #33408a; border-radius: 5px; overflow: hidden; } #xpBalken i { display: block; height: 100%; background: #4cc9f0; }
+
+  #raum { overflow-y: auto; } #raumName { font-size: 1.3rem; color: #ffd23f; } #raumWahl { display: flex; flex-wrap: wrap; gap: 18px; } .raumKarte { flex: 1 1 320px; background: #252c66; border-radius: 10px; padding: 18px 22px; } .raumKarte h3 { margin: 0; font-size: 1.5rem; } .raumKarte p { margin: 8px 0 16px; }
+  #raumCode { width: 7ch; font: inherit; font-size: 1.7rem; font-weight: 900; letter-spacing: .15em; text-transform: uppercase; text-align: center; border: 0; border-radius: 8px; padding: 8px; background: #fff; color: #14183c; }
+  #raumDrin { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; } #raumZeigt { font-size: 4rem; font-weight: 900; letter-spacing: .15em; line-height: 1; color: #ffd23f; user-select: text; } #raumLeute { display: flex; flex-wrap: wrap; gap: 12px; } .gast { background: #252c66; border-radius: 10px; padding: 10px 16px; text-align: center; font-weight: bold; } .gast .ikon { display: block; width: 90px; height: 90px; margin: 0 auto 4px; } #raumInfo { font-weight: bold; font-size: 1.15rem; min-height: 1.5em; margin: 0; }
 
   /* ---------- Anzeigen im Spiel ---------- */
   #hud { position: fixed; inset: 0; pointer-events: none; text-shadow: 0 2px 3px rgba(0,0,0,.65); }
@@ -51,7 +55,7 @@
   #balken { position: absolute; left: 20px; bottom: 20px; width: min(300px, 28vw); font-weight: bold; }
   .bal { height: 20px; background: rgba(10,14,40,.6); border-radius: 5px; margin-top: 6px; position: relative; overflow: hidden; }
   .bal i { position: absolute; inset: 0; width: 100%; } .bal span { position: relative; padding-left: 8px; font-size: .9rem; line-height: 20px; }
-  #tacho { position: absolute; right: 24px; bottom: 24px; width: 250px; text-align: right; font-weight: bold; } #tachoZahl { display: block; font-size: 2.6rem; line-height: 1.1; font-style: italic; } #tacho .bal { width: 100%; margin-top: 6px; text-align: left; }
+  #tacho { position: absolute; right: 24px; bottom: 128px; width: 250px; text-align: right; font-weight: bold; } #tachoZahl { display: block; font-size: 2.6rem; line-height: 1.1; font-style: italic; } #tacho .bal { width: 100%; margin-top: 6px; text-align: left; }
   #tierHud { position: absolute; left: 20px; bottom: 82px; display: flex; align-items: center; gap: 10px; font-weight: bold; line-height: 1.5; } #tierHud .ikon { width: 66px; height: 66px; } #tierHud .muede { opacity: .45; }
   #tasche { position: absolute; right: 16px; bottom: 16px; text-align: right; }
   #faecher { display: flex; gap: 6px; justify-content: flex-end; }
@@ -133,12 +137,12 @@
     <div class="reihe"><button class="wahl" id="waffeL" aria-label="Vorige Waffe">◀</button><span id="waffeName"></span><button class="wahl" id="waffeR" aria-label="Nächste Waffe">▶</button></div>
     <div class="reihe"><button class="wahl" id="wskinL" aria-label="Voriger Waffen-Skin">◀</button><span id="wskinName"></span><button class="wahl" id="wskinR" aria-label="Nächster Waffen-Skin">▶</button><button class="wahl" id="alleSkin">Für alle Waffen</button></div></div>
   <div class="reihe" id="stufen"></div>
-  <button class="gross" id="los">Los geht's</button>
+  <div class="reihe" id="startReihe"><button class="gross" id="los">Los geht's</button><button class="gross" id="freunde">Mit Freunden</button></div>
   <details><summary>Steuerung anzeigen</summary><div id="steuerung">
     <b>W A S D</b><span>Laufen (Shift = rennen)</span><b>Leertaste</b><span>Springen, aus dem Luftschiff hüpfen</span>
     <b>Maus</b><span>Links schießen, rechts zielen</span><b>1 bis 6</b><span>Hacke und Fächer (oder Mausrad)</span>
     <b>Q · C · F</b><span>Wand, Rampe, Boden bauen</span><b>E</b><span>Truhe öffnen, Waffe tauschen, ins Auto steigen</span>
-    <b>Im Auto</b><span>W A S D fahren, Shift Turbo, Leertaste driften oder hüpfen</span>
+    <b>Im Auto</b><span>W A S D fahren, Shift Turbo, Leertaste driften oder hüpfen, Linksklick schießen</span>
     <b>G</b><span>Kraft vom Kuscheltier</span><b>R · M · B</b><span>Nachladen, große Karte, Tanzen</span>
   </div></details>
 </div>
@@ -148,6 +152,14 @@
   <div id="passReihe"></div><small>Taler bekommst du nur durchs Spielen: für Kills, gute Plätze, Siege und aus Truhen. Der Pass läuft nie ab.</small></div>
 <div id="laden" class="seite weg"><header><h2>Laden</h2><b class="konto"></b><button class="wahl zurueck">Zurück</button></header><div class="reihe" id="ladenTabs"></div><div id="ladenWaren"></div></div>
 <div id="aufgaben" class="seite weg"><header><h2>Aufgaben für heute</h2><b class="konto"></b><button class="wahl zurueck">Zurück</button></header><div id="aufgabenListe"></div><small>Morgen warten 3 neue Aufgaben. Wenn du mal einen Tag nicht spielst, ist das gar nicht schlimm.</small></div>
+<div id="raum" class="seite weg"><header><h2>Mit Freunden spielen</h2><button class="wahl zurueck">Zurück</button></header>
+  <div class="reihe"><span>Dein Name im Raum:</span><b id="raumName"></b><button class="wahl" id="raumWuerfeln">Anderer Name</button></div>
+  <div id="raumWahl"><div class="raumKarte"><h3>Raum aufmachen</h3><p>Du bekommst einen Code. Den gibst du deinen Freunden.</p><button class="gross" id="raumAuf">Raum aufmachen</button></div>
+    <div class="raumKarte"><h3>Zu einem Freund</h3><p>Tippe den Code von deinem Freund ein.</p><div class="reihe"><input id="raumCode" maxlength="5" autocomplete="off" spellcheck="false" aria-label="Raum-Code" placeholder="CODE"><button class="gross" id="raumRein">Beitreten</button></div></div></div>
+  <div id="raumDrin" class="weg"><div>Raum-Code</div><div id="raumZeigt"></div><button class="wahl" id="raumLink">Link kopieren</button>
+    <div class="reihe" id="raumModus"><button class="wahl" data-team="1">Zusammen als Team</button><button class="wahl" data-team="0">Gegeneinander</button></div>
+    <div id="raumLeute"></div><button class="gross" id="raumLos">Runde starten</button></div>
+  <p id="raumInfo" role="status"></p><small>Gib den Code nur Freunden, die du wirklich kennst. Bis zu 6 Freunde passen in einen Raum, den Rest füllen Bots auf.</small></div>
 <div id="cheat" class="weg"></div>
 <div id="pause" class="schirm weg"><h2>Pause</h2><div id="pauseAufgaben"></div><button class="gross" id="weiter">Weiterspielen</button><button class="wahl" id="insMenu">Zurück zum Menü</button></div>
 <div id="ende" class="schirm weg"><h2 id="endeT"></h2><p id="endeS"></p><div class="reihe" style="justify-content:center"><button class="gross" id="nochmal">Nochmal</button><button class="wahl" id="zuschau">Zuschauen</button></div></div>
