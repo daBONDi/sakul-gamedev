@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 
 const PEERJS = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
-const ZEICHEN = 'ABCDEFGHKLMNPRSTUVWXYZ', MAX_LEUTE = 7, VERSION = 4; // 7 = du + 6 Freunde
+const ZEICHEN = 'ABCDEFGHKLMNPRSTUVWXYZ', MAX_LEUTE = 7, VERSION = 5; // 7 = du + 6 Freunde
 const TAKT = 1 / 15, STUECK = 12000, STILLE = 15000;                  // Nachrichten pro Sekunde, größtes Paket, so lange darf jemand still sein (ms)
 const ZUSTAND = ['schiff', 'fall', 'gleiten', 'laufen'];
 const raumName = code => 'battle-roal-raum-' + code.toLowerCase();
@@ -65,7 +65,7 @@ export function onlineStarten(S) {
   const P = p => new THREE.Vector3(zahl(p?.[0]), zahl(p?.[1]), zahl(p?.[2])), meldeT = {};
   function guteBeute(d) { // nur Dinge annehmen, die es im Spiel wirklich gibt
     if (!d) return null; const anzahl = klemm(Math.round(zahl(d.anzahl)), 0, 99);
-    if (d.art === 'waffe' && S.WAFFEN[d.typ]) return { art: 'waffe', typ: d.typ, selten: klemm(d.selten | 0, 0, 4), mag: klemm(d.mag | 0, 0, S.WAFFEN[d.typ].magazin) };
+    if (d.art === 'waffe' && S.WAFFEN[d.typ]) return { art: 'waffe', typ: d.typ, selten: klemm(d.selten | 0, 0, 4), mag: klemm(d.mag | 0, 0, S.WAFFEN[d.typ].magazin), ewig: !!d.ewig };
     if (d.art === 'heil' && S.HEIL[d.typ]) return { art: 'heil', typ: d.typ, anzahl }; if (d.art === 'muni' && S.MUNI[d.typ]) return { art: 'muni', typ: d.typ, anzahl };
     if (d.art === 'holz') return { art: 'holz', anzahl }; if (d.art === 'taler') return { art: 'taler', anzahl: Math.min(8, anzahl) }; return null;
   }
