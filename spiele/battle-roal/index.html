@@ -51,6 +51,7 @@
   #balken { position: absolute; left: 20px; bottom: 20px; width: min(300px, 28vw); font-weight: bold; }
   .bal { height: 20px; background: rgba(10,14,40,.6); border-radius: 5px; margin-top: 6px; position: relative; overflow: hidden; }
   .bal i { position: absolute; inset: 0; width: 100%; } .bal span { position: relative; padding-left: 8px; font-size: .9rem; line-height: 20px; }
+  #tacho { position: absolute; left: 50%; bottom: 100px; width: 230px; margin-left: -115px; text-align: center; font-weight: bold; } #tachoZahl { display: block; font-size: 2.6rem; line-height: 1.1; font-style: italic; } #tacho .bal { width: 100%; margin-top: 4px; }
   #tierHud { position: absolute; left: 20px; bottom: 82px; display: flex; align-items: center; gap: 10px; font-weight: bold; line-height: 1.5; } #tierHud .ikon { width: 66px; height: 66px; } #tierHud .muede { opacity: .45; }
   #tasche { position: absolute; right: 16px; bottom: 16px; text-align: right; }
   #faecher { display: flex; gap: 6px; justify-content: flex-end; }
@@ -114,6 +115,7 @@
   <div id="fortschritt" class="weg"><i></i></div>
   <div id="rechts"><canvas id="mini" width="200" height="200"></canvas><div id="zahlen"><span id="uhr"></span><span id="uebrig"></span><span id="kills"></span></div><b class="taler" id="talerT"></b></div>
   <div id="tierHud" class="weg"></div>
+  <div id="tacho" class="weg"><b id="tachoZahl"></b><span id="tachoName"></span><div class="bal"><i id="wagenB" style="background:#ff924c"></i><span>Auto</span></div><div class="bal"><i id="turboB" style="background:#b14bff"></i><span>Turbo</span></div></div>
   <div id="balken"><div class="bal"><i id="schildB" style="background:#3a86ff"></i><span id="schildT"></span></div><div class="bal"><i id="lebenB" style="background:#38b000"></i><span id="lebenT"></span></div></div>
   <div id="tasche"><div id="muni"></div><div id="faecher"></div><div id="bauTasten"></div></div>
   <div id="zahlenFlug"></div>
@@ -123,7 +125,7 @@
 <div id="menu">
   <h1>BATTLE <br>ROAL</h1>
   <div id="stempel">NICHT FÜR KINDER!</div>
-  <div id="worum">32 Spieler springen auf die Insel. Nur einer holt die Krone.</div>
+  <div id="worum">40 Spieler springen auf die Insel. Nur einer holt die Krone.</div>
   <div><div class="reihe" style="justify-content:space-between"><b id="levelT"></b><span id="statT"></span></div><div id="xpBalken"><i></i></div></div>
   <div class="reihe" id="kasse"><button class="wahl gold" id="passKnopf">Battle Pass</button><button class="wahl" id="ladenKnopf">Laden</button><button class="wahl" id="aufgabenKnopf">Aufgaben</button><b class="konto"></b></div>
   <div class="reihe"><button class="wahl" id="skinL" aria-label="Voriger Skin">◀</button><span id="skinName"></span><button class="wahl" id="skinR" aria-label="Nächster Skin">▶</button></div>
@@ -135,7 +137,8 @@
   <details><summary>Steuerung anzeigen</summary><div id="steuerung">
     <b>W A S D</b><span>Laufen (Shift = rennen)</span><b>Leertaste</b><span>Springen, aus dem Luftschiff hüpfen</span>
     <b>Maus</b><span>Links schießen, rechts zielen</span><b>1 bis 6</b><span>Hacke und Fächer (oder Mausrad)</span>
-    <b>Q · C · F</b><span>Wand, Rampe, Boden bauen</span><b>E</b><span>Truhe öffnen, Waffe tauschen</span>
+    <b>Q · C · F</b><span>Wand, Rampe, Boden bauen</span><b>E</b><span>Truhe öffnen, Waffe tauschen, ins Auto steigen</span>
+    <b>Im Auto</b><span>W A S D fahren, Shift Turbo, Leertaste driften oder hüpfen</span>
     <b>G</b><span>Kraft vom Kuscheltier</span><b>R · M · B</b><span>Nachladen, große Karte, Tanzen</span>
   </div></details>
 </div>

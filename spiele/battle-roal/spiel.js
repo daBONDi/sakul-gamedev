@@ -2,12 +2,13 @@
 import * as THREE from 'three';
 import * as W from './welt.js';
 import { ladenStarten } from './pass.js';
+import { autosStarten } from './autos.js';
 import { aufgabenStarten } from './aufgaben.js';
 import { TIERE, baueTier } from './tiere.js';
 import { GLEITER, tanzPose, SKINS, WAFFEN_SKINS, skinsBewegen, baueFigur, baueGleiter, modell, baueTruhe, lichtstrahl, farbMat, baueLuftschiff, teil, verschmelze } from './figuren.js';
 
 // ================= Einstellungen (hier darf man herumprobieren!) =================
-const SPIELER = 32;                 // du + 31 Bots
+const SPIELER = 40;                 // du + 39 Bots
 const TEMPO = 5.6, RENNEN = 8, SPRUNG = 8.2, SCHWERKRAFT = 21;
 const BOT_GEGEN_BOT = .13;           // so viel Schaden machen Bots untereinander (1 = voll)
 const HAUS_HAELT = .45;             // so viel Wand muss ein Stockwerk noch haben, sonst stürzt es ein (0.45 = 45 Prozent)
@@ -37,8 +38,8 @@ const HEIL = {
 const MUNI = { leicht: ['Leichte Munition', 36], mittel: ['Mittlere Munition', 30], schrot: ['Schrot', 10], schwer: ['Schwere Munition', 6], raketen: ['Raketen', 3], energie: ['Energie-Zellen', 40] };
 const STUFEN = { leicht: { name: 'Leicht', fehler: .085, schaden: .4, reaktion: 1.1 }, normal: { name: 'Normal', fehler: .055, schaden: .6, reaktion: .7 }, schwer: { name: 'Schwer', fehler: .034, schaden: .9, reaktion: .4 } };
 // Sturm: warten, schrumpfen, neuer Radius, Schaden pro Sekunde
-const STURM = [[60, 50, 165, 1], [45, 38, 105, 1], [35, 30, 65, 2], [30, 25, 38, 4], [25, 22, 19, 6], [18, 18, 8, 8], [12, 20, 0, 10]];
-const NAMEN = ['Keks-König', 'Wackelpudding', 'Turbo-Toast', 'Schnitzel99', 'Socken-Sam', 'Pups-Panda', 'Lord Lauch', 'Brezel-Bernd', 'Käsefuß', 'Mops-Mops', 'Zocker-Zoe', 'Dino-Dieter', 'Gurken-Gabi', 'Blitz-Biene', 'Nudel-Nils', 'Krümel', 'Waffel-Willi', 'Ketchup-Kim', 'Bubble-Tom', 'Rüben-Rita', 'Flausch-Fuchs', 'Pommes-Paul', 'Eis-Emma', 'Quatsch-Quinn', 'Mega-Muffin', 'Sir Spinat', 'Donut-Dora', 'Pudding-Pit', 'Möhren-Max', 'Glitzer-Gnu', 'Wurst-Wanda', 'Hüpf-Hugo', 'Tacco-Tim', 'Schoko-Schaf', 'Käpt\'n Knödel'];
+const STURM = [[70, 55, 230, 1], [50, 45, 150, 1], [45, 38, 100, 1], [35, 30, 65, 2], [30, 25, 38, 4], [25, 22, 19, 6], [18, 18, 8, 8], [12, 20, 0, 10]];
+const NAMEN = ['Keks-König', 'Wackelpudding', 'Turbo-Toast', 'Schnitzel99', 'Socken-Sam', 'Pups-Panda', 'Lord Lauch', 'Brezel-Bernd', 'Käsefuß', 'Mops-Mops', 'Zocker-Zoe', 'Dino-Dieter', 'Gurken-Gabi', 'Blitz-Biene', 'Nudel-Nils', 'Krümel', 'Waffel-Willi', 'Ketchup-Kim', 'Bubble-Tom', 'Rüben-Rita', 'Flausch-Fuchs', 'Pommes-Paul', 'Eis-Emma', 'Quatsch-Quinn', 'Mega-Muffin', 'Sir Spinat', 'Donut-Dora', 'Pudding-Pit', 'Möhren-Max', 'Glitzer-Gnu', 'Wurst-Wanda', 'Hüpf-Hugo', 'Tacco-Tim', 'Schoko-Schaf', 'Käpt\'n Knödel', 'Popcorn-Pia', 'Raketen-Rolf', 'Stinke-Socke', 'Mampf-Marie', 'Brumm-Bär', 'Gummi-Gustav', 'Zimt-Ziege', 'Erbsen-Ede'];
 
 // ================= Kleine Helfer =================
 const $ = id => document.getElementById(id), R = Math.random, zw = (a, b) => a + R() * (b - a), klemm = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -165,7 +166,7 @@ function effekte(dt) {
 // ================= Spielstand =================
 const alle = [];                // alle Figuren, alle[0] bist du
 let phase = 'menu', pause = false, zeit = 0, ich, zuschauer = null, hatGewonnen = false;
-const flug = { t: 0, a: V(), b: V(), dauer: 30, netz: baueLuftschiff() }; flug.netz.visible = false; szene.add(flug.netz);
+const flug = { t: 0, a: V(), b: V(), dauer: 38, netz: baueLuftschiff() }; flug.netz.visible = false; szene.add(flug.netz);
 const lebende = () => alle.filter(c => c.zustand !== 'tot');
 function neueFigur(name, skin, bot) {
   const m = baueFigur(skin, bot ? (R() < .5 ? Math.floor(R() * GLEITER.length) : 0) : stand.gleiter); szene.add(m.gruppe);
@@ -278,7 +279,7 @@ const beruehrt = (a, b, e = .12) => a.x0 <= b.x1 + e && a.x1 >= b.x0 - e && a.y0
 // Steht es fest auf der Erde oder an einem Haus, Felsen, Auto ...?
 function verankert(k) {
   for (const x of [k.x0, (k.x0 + k.x1) / 2, k.x1]) for (const z of [k.z0, (k.z0 + k.z1) / 2, k.z1]) if (W.hoehe(x, z) >= k.y0 - 1) return true;
-  return W.inDerNaehe((k.x0 + k.x1) / 2, (k.z0 + k.z1) / 2, 2.4).some(o => !['bau', 'baum', 'tanne', 'palme'].includes(o.art) && !o.faellt && beruehrt(k, o)); // Bäume halten keinen Turm
+  return W.inDerNaehe((k.x0 + k.x1) / 2, (k.z0 + k.z1) / 2, 2.4).some(o => !['bau', 'baum', 'tanne', 'palme', 'wagen'].includes(o.art) && !o.faellt && beruehrt(k, o)); // Bäume halten keinen Turm
 }
 const gehalten = k => verankert(k) || W.inDerNaehe((k.x0 + k.x1) / 2, (k.z0 + k.z1) / 2, 2.4).some(o => o.art === 'bau' && !o.faellt && beruehrt(k, o));
 // Was keine Verbindung mehr zum Boden hat, stürzt ab
@@ -302,7 +303,7 @@ function baue(c, art) {
   W.fuegeEin(o); bauten.set(p.schluessel, o); if (c === ich) aufgaben.zaehle('bauen'); const l = lautBei(p.x, p.z); piep(180, .09, .3 * l, 'square', 90); piep(320, .06, .2 * l, 'square', 200, .05); return true;
 }
 function beschaedige(o, wieviel, von = null, ort = null) {
-  if (!o || o.weg || o.hp > 1e8) return;
+  if (!o || o.weg || o.hp > 1e8) return; if (o.wagen) return autos.treffer(o.wagen, wieviel, von);
   o.hp -= wieviel; if (o.mesh && o.hp < BAU_HP / 2) o.mesh.material = bauMatKaputt;
   if (o.hp > 0) { if (istBaum(o)) baumAnim(o, von, false); return; }
   zerstoere(o, von, ort); if (o.haus) pruefeHaus(o.haus, von);
@@ -352,7 +353,7 @@ function pruefeHaus(h, von) {
   if (l.length < 12) return;
   const [x, z, b, t] = h.rechteck, mx = x + b / 2, mz = z + t / 2, laut = lautBei(mx, mz); zisch(420, 2.4, .9 * laut); piep(60, 1.6, .5 * laut, 'sawtooth', 28); wackeln = Math.max(wackeln, laut * 1.3);
   for (let i = 0; i < 9; i++) blase(x + R() * b, unten + zw(.5, 2.5), z + R() * t, 0xb9ae9c, zw(3, 5.5), zw(1.3, 2.4)); if (von === ich) gross('Das Haus stürzt ein!');
-  if (!h.stuecke.some(o => o.art !== 'fest' && !o.faellt && !o.weg)) { const g = kartenBild.getContext('2d'); g.fillStyle = '#8d867a'; g.fillRect(x + W.KARTE / 2, z + W.KARTE / 2, b, t); } // auch auf der Karte ist es weg
+  if (!h.stuecke.some(o => o.art !== 'fest' && !o.faellt && !o.weg)) { const g = kartenBild.getContext('2d'); g.fillStyle = '#8d867a'; g.fillRect(x, z, b, t); } // auch auf der Karte ist es weg
 }
 function truemmerLauf(dt) {
   for (let i = einsturz.length - 1; i >= 0; i--) if ((einsturz[i].t -= dt) <= 0) { const e = einsturz[i]; einsturz.splice(i, 1); if (!e.o.weg) zerstoere(e.o, e.von); }
@@ -376,7 +377,7 @@ function trefferFigur(o, d, max, ausser) {
   let best = max, wer = null;
   for (const c of alle) {
     if (c === ausser || c.zustand === 'tot' || c.zustand === 'schiff') continue;
-    const h = W.strahlBox(o.x, o.y, o.z, d.x, d.y, d.z, c.x - .36, c.y, c.z - .36, c.x + .36, c.y + 1.9, c.z + .36, best);
+    const h = W.strahlBox(o.x, o.y, o.z, d.x, d.y, d.z, c.x - (c.wagen ? 1.3 : .36), c.y, c.z - (c.wagen ? 1.3 : .36), c.x + (c.wagen ? 1.3 : .36), c.y + (c.wagen ? 2.3 : 1.9), c.z + (c.wagen ? 1.3 : .36), best);
     if (h >= 0 && h < best) { best = h; wer = c; }
   }
   return { t: best, wer };
@@ -409,6 +410,7 @@ function schade(c, x, von, kopf = false) {
   if (c.zustand === 'tot' || (c === ich && hatGewonnen)) return;
   if (von?.bot) x *= c === ich ? STUFEN[stand.stufe].schaden : BOT_GEGEN_BOT;
   if (von === ich && c !== ich && ich.stark > 0) x *= 1.5; // Rumsi
+  if (c.wagen && von) { autos.treffer(c.wagen, x * .6, von); if (c.zustand === 'tot') return; x *= .4; } // das Auto fängt mehr als die Hälfte ab
   x = Math.max(1, Math.round(x)); let rest = x; const hatteSchild = c.schild > 0;
   if (von) { const s = Math.min(c.schild, rest); c.schild -= s; rest -= s; } c.leben -= rest; c.getroffen = zeit; if (von) c.gegner = von; c.heilt = c === ich ? c.heilt : 0;
   if (von === ich && c !== ich) { flugzahl(c, x, kopf ? '#ffd23f' : hatteSchild ? '#6cc7ff' : '#fff'); trefferZeig(kopf); piep(kopf ? 1300 : 850, .07, .3, 'triangle'); if (hatteSchild && c.schild <= 0) zisch(6000, .2, .4); aufgaben.zaehle('schaden', Math.min(x, x + Math.ceil(c.leben))); if (kopf) aufgaben.zaehle('kopf'); }
@@ -417,7 +419,7 @@ function schade(c, x, von, kopf = false) {
   if (c.leben <= 0) scheideAus(c, von);
 }
 function scheideAus(c, von) {
-  const platz = lebende().length; c.leben = 0; c.zustand = 'tot'; c.platz = platz; c.stirbt = 0;
+  if (c.wagen) autos.aussteigen(c); const platz = lebende().length; c.leben = 0; c.zustand = 'tot'; c.platz = platz; c.stirbt = 0;
   saeule(c.x, c.y, c.z); spritz(c.x, c.y + 1, c.z, KONFETTI, 26, 5); piep(700, .5, .3 * lautBei(c.x, c.z) + (von === ich ? .15 : 0), 'triangle', 1600);
   if (von === ich && c !== ich) aufgaben.zaehle('kill');
   if (von && von !== c) { von.kills++; melde(`<b>${von.name}</b> ${(t => ikon(t, von.bot ? von.waffenSkin : stand.waffenSkins[t] || 0))(WAFFEN[ding(von)?.typ] ? ding(von).typ : 'hacke')} ${c.name}`, von === ich || c === ich); if (von === ich && !(grossT > 3)) gross(`${c.name} ausgeschaltet!`); } else melde(zeit - (c.verschuettet ?? -9) < 1 ? `${c.name} wurde verschüttet` : `${c.name} wurde vom Sturm geschnappt`, c === ich);
@@ -447,9 +449,9 @@ function bewege(c, dt, wx, wz, tempo, springen) {
   const l = Math.hypot(wx, wz); if (l > 1) { wx /= l; wz /= l; }
   if (c.zustand === 'fall' || c.zustand === 'gleiten') {
     const g = c.zustand === 'gleiten', h = Math.max(W.hoehe(c.x, c.z), 0);
-    c.vx += (wx * 19 - c.vx) * dt * 2; c.vz += (wz * 19 - c.vz) * dt * 2; c.vy += ((g ? -6.5 : -27) - c.vy) * dt * 3;
+    c.vx += (wx * 22 - c.vx) * dt * 2; c.vz += (wz * 22 - c.vz) * dt * 2; c.vy += ((g ? -6.5 : -27) - c.vy) * dt * 3;
     W.schiebe(c, c.vx * dt, c.vz * dt); const b = W.bodenBei(c.x, c.z, c.y); c.y += c.vy * dt;
-    if (!g && c.y < h + 55) { c.zustand = 'gleiten'; c.m.gleiter.visible = true; zisch(800, .4, .3 * lautBei(c.x, c.z)); }
+    if (!g && c.y < h + 75) { c.zustand = 'gleiten'; c.m.gleiter.visible = true; zisch(800, .4, .3 * lautBei(c.x, c.z)); }
     if (c.y <= b.y) { c.y = b.y; c.zustand = 'laufen'; c.m.gleiter.visible = false; c.vy = 0; c.amBoden = true; spritz(c.x, c.y, c.z, 0xffffff, 10, 2.5); if (c === ich) { const o = W.ORTE.find(o => Math.hypot(o.x - c.x, o.z - c.z) < Math.max(26, o.r * 1.2)); if (o) aufgaben.zaehle('landen', 1, o.name); } }
     c.tempo = 0; return;
   }
@@ -500,11 +502,13 @@ function figurZeigen(c, dt) {
   if (c.zieh) { p.hr -= c.zieh * 1.3; p.hy -= c.zieh * .35; } // Waffe hochnehmen
   const getr = zeit - (c.getroffen ?? -9); if (getr < .22) { p.ox += (.22 - getr) * 1.3; p.kx += (.22 - getr) * 1.5; p.oz += (.22 - getr) * (c.name.length % 2 ? 1 : -1); } // Zucken bei Treffer
   let drehung = 0; if (c.tanz) { const q = tanzPose(c.bot ? 0 : stand.tanz, (c.tanz += dt) * 7); Object.assign(p, { al: q.al, ar: q.ar, zl: q.zl, zr: q.zr, bl: q.bl, br: q.br, ox: q.ox, oy: q.oy, oz: q.oz, oh: .75, gh: q.h, gx: 0, gz: 0, sy: 1, kx: 0, ky: 0 }); drehung = q.d; hand = false; }
+  if (c.wagen) { Object.assign(p, { al: 1.35, ar: 1.35, zl: .12, zr: -.12, bl: 1.45, br: 1.45, bz: 0, ox: .08, oy: 0, oz: 0, oh: .75, gx: 0, gz: 0, gh: 0, sy: 1, kx: 0, ky: autos.lenkung * .5 }); drehung = 0; hand = false; } // sitzt am Steuer
   // Weich von der alten in die neue Haltung übergehen
   const a = c.pose ??= { ...p }, k = 1 - Math.exp(-dt * 20); for (const n of POSE) a[n] += (p[n] - a[n]) * k;
   G.position.set(c.x, c.y + a.gh, c.z); G.rotation.set(a.gx, c.yaw + drehung, a.gz, 'YXZ'); G.scale.set(2 - a.sy, a.sy, 2 - a.sy);
   m.al.rotation.set(a.al, 0, a.zl); m.ar.rotation.set(a.ar, 0, a.zr); m.bl.rotation.set(a.bl, 0, a.bz); m.br.rotation.set(a.br, 0, a.bz); m.ober.rotation.set(a.ox, a.oy, a.oz); m.ober.position.y = a.oh; m.kopf.rotation.set(a.kx, a.ky, 0);
   m.hand.position.set(a.hx, a.hy, a.hz); m.hand.rotation.set(a.hr, 0, a.hrz); m.hand.visible = hand;
+  if (c.wagen) autos.hinsetzen(c, G);
   if (m.gleiter.visible) { m.gleiter.rotation.z = Math.sin(zeit * 3) * .05; m.gleiter.scale.setScalar(Math.min(1, m.gleiter.scale.x + dt * 3)); } else m.gleiter.scale.setScalar(.15); // Gleiter klappt auf
 }
 function ladeUndHeile(c, dt) {
@@ -516,8 +520,8 @@ function nachladen(c) { const d = ding(c), w = waffe(c); if (w && c.laden <= 0 &
 // ================= Kuscheltiere =================
 const nester = [], tier = { nr: 0, m: null, pause: 0, hops: 0 }; // tier = dein Begleiter
 function nesterVerteilen() {
-  let v = 0; const start = Math.floor(R() * 12); while (nester.length < 34 && v++ < 1600) {
-    const o = wahl(W.ORTE), nah = nester.length % 2, x = nah ? o.x + zw(-32, 32) : zw(-225, 225), z = nah ? o.z + zw(-32, 32) : zw(-225, 225), y = W.hoehe(x, z);
+  let v = 0; const start = Math.floor(R() * 12); while (nester.length < 48 && v++ < 2500) {
+    const o = wahl(W.ORTE), nah = nester.length % 2, x = nah ? o.x + zw(-32, 32) : zw(-320, 320), z = nah ? o.z + zw(-32, 32) : zw(-320, 320), y = W.hoehe(x, z);
     if (y < 1.5 || Math.abs(W.hoehe(x + 1, z) - y) > .5 || W.inDerNaehe(x, z, 1).some(k => x > k.x0 - 1 && x < k.x1 + 1 && z > k.z0 - 1 && z < k.z1 + 1) || nester.some(n => Math.hypot(n.x - x, n.z - z) < 19)) continue;
     nestBauen(1 + (nester.length + start) % (TIERE.length - 1), x, y, z);
   }
@@ -577,11 +581,11 @@ function tierZeigen(dt) {
 }
 
 // ================= Sturm =================
-const sturm = { x: 0, z: 0, r: 345, nx: 0, nz: 0, nr: 165, nr0: 345, ax: 0, az: 0, stufe: -1, t: 0, zieht: false, dps: 1 };
+const sturm = { x: 0, z: 0, r: 460, nx: 0, nz: 0, nr: 230, nr0: 460, ax: 0, az: 0, stufe: -1, t: 0, zieht: false, dps: 1 };
 const sturmNetz = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 140, 72, 1, true), new THREE.MeshBasicMaterial({ color: 0x8a3ffc, transparent: true, opacity: .3, side: THREE.DoubleSide, depthWrite: false, fog: false })); sturmNetz.position.y = 50; szene.add(sturmNetz);
 function naechsterKreis() {
   if (sturm.stufe >= STURM.length - 1) return; const s = STURM[++sturm.stufe]; Object.assign(sturm, { t: s[0], zieht: false, dps: s[3], ax: sturm.x, az: sturm.z, nr0: sturm.r, nr: s[2] });
-  for (let i = 0; i < 40; i++) { const w = R() * 6.28, d = Math.sqrt(R()) * Math.min(sturm.r - s[2], sturm.stufe ? 999 : 110) * .85; sturm.nx = sturm.x + Math.cos(w) * d; sturm.nz = sturm.z + Math.sin(w) * d; if (W.hoehe(sturm.nx, sturm.nz) > 1.5) break; }
+  for (let i = 0; i < 40; i++) { const w = R() * 6.28, d = Math.sqrt(R()) * Math.min(sturm.r - s[2], sturm.stufe ? 999 : 150) * .85; sturm.nx = sturm.x + Math.cos(w) * d; sturm.nz = sturm.z + Math.sin(w) * d; if (W.hoehe(sturm.nx, sturm.nz) > 1.5) break; }
 }
 const imSturm = c => Math.hypot(c.x - sturm.x, c.z - sturm.z) > sturm.r;
 function sturmLauf(dt) {
@@ -591,14 +595,21 @@ function sturmLauf(dt) {
   for (const c of alle) if (c.zustand === 'laufen' && imSturm(c)) { c.sturmT += dt; if (c.sturmT >= 1) { c.sturmT -= 1; schade(c, sturm.dps, null); } }
 }
 
+// ================= Autos (Einstellungen stehen in autos.js) =================
+const autos = autosStarten({
+  W, szene, spritz, piep, zisch, knall, schade, beschaedige, gross, lautBei, kam, R, zw, klemm, wahl, $, alle, audio: () => ton,
+  istIch: c => c === ich, zeit: () => zeit, zaehle: (...a) => aufgaben.zaehle(...a), wackle: n => { wackeln = Math.max(wackeln, n); },
+  drehBlick: w => { ich.yaw += w; }, ich: () => ich,
+});
+
 // ================= Bots =================
 function botStart(c) {
   const o = wahl(W.ORTE), a = R() * 6.28, d = R() * 34; c.b = { t: R() * .3, ziel: null, zielT: 0, feind: null, sieht: 0, um: 0, umT: 0, sprung: 0, hak: 0, fund: zw(4, 11), heil: 0, wandT: 0, seite: 1, seiteT: 0, landung: { x: o.x + Math.cos(a) * d, z: o.z + Math.sin(a) * d } };
-  if (R() < .45) c.b.landung = { x: zw(-205, 205), z: zw(-205, 205) }; if (W.hoehe(c.b.landung.x, c.b.landung.z) < 1) c.b.landung = { x: zw(-60, 60), z: zw(-60, 60) };
+  if (R() < .45) c.b.landung = { x: zw(-300, 300), z: zw(-300, 300) }; if (W.hoehe(c.b.landung.x, c.b.landung.z) < 1) c.b.landung = { x: zw(-60, 60), z: zw(-60, 60) };
   const dx = flug.b.x - flug.a.x, dz = flug.b.z - flug.a.z; c.b.absprung = klemm(((c.b.landung.x - flug.a.x) * dx + (c.b.landung.z - flug.a.z) * dz) / (dx * dx + dz * dz) - .04 + zw(-.04, .04), .14, .86);
 }
 function neuesZiel(c) {
-  const b = c.b, s = sturm.stufe < 0 ? { x: 0, z: 0, r: 230 } : { x: sturm.nx, z: sturm.nz, r: sturm.nr }; b.zielT = zw(12, 22);
+  const b = c.b, s = sturm.stufe < 0 ? { x: 0, z: 0, r: 330 } : { x: sturm.nx, z: sturm.nz, r: sturm.nr }; b.zielT = zw(12, 22);
   if (R() < .55 && s.r > 15) { let best = 55, t = null; for (const k of truhen) { if (k.offen || Math.abs(k.y - c.y) > 2.5) continue; const d = Math.hypot(k.x - c.x, k.z - c.z); if (d < best && Math.hypot(k.x - s.x, k.z - s.z) < s.r) { best = d; t = k; } } if (t) { b.ziel = { x: t.x, z: t.z }; return; } }
   for (let i = 0; i < 12; i++) { const w = R() * 6.28, d = Math.sqrt(R()) * s.r * .8, x = s.x + Math.cos(w) * d, z = s.z + Math.sin(w) * d; b.ziel = { x, z }; if (W.hoehe(x, z) > 1 && (Math.hypot(x - c.x, z - c.z) < 90 || i > 6)) return; }
 }
@@ -656,6 +667,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Space') { springDruck = true; if (ich.zustand === 'schiff' && flug.t / flug.dauer > .1) absprung(ich); }
   if (e.code === 'KeyM' || e.code === 'Tab') { $('karte').classList.toggle('weg'); hudT = 0; }
   if (ich.zustand !== 'laufen') return;
+  if (ich.wagen) { if (e.code === 'KeyE') autos.aussteigen(ich); if (e.code === 'KeyG') tierKraft(); return; }
   const n = /^Digit([1-6])$/.exec(e.code); if (n) { bauArt = null; nimmHand(ich, n[1] - 1); }
   const a = { KeyQ: 'wand', KeyC: 'rampe', KeyF: 'boden' }[e.code]; if (a) { bauArt = bauArt === a ? null : a; ich.heilt = 0; }
   if (e.code === 'KeyG') tierKraft(); if (e.code === 'KeyR') nachladen(ich); if (e.code === 'KeyE') benutze(); if (e.code === 'KeyB') { ich.tanz = ich.tanz ? 0 : .01; if (ich.tanz && !ich.hatGetanzt) { ich.hatGetanzt = true; aufgaben.zaehle('tanz'); } if (ich.tanz) melodie([523, 0, 659, 523, 784, 0, 659, 784], .13); }
@@ -665,24 +677,26 @@ addEventListener('blur', () => { for (const k in taste) taste[k] = false; maus.l
 addEventListener('mousedown', e => { if (phase !== 'spiel' || pause) return; if (!document.pointerLockElement) fang(); if (e.button === 0) maus.l = maus.klick = true; if (e.button === 2) maus.r = true; });
 addEventListener('mouseup', e => { if (e.button === 0) maus.l = false; if (e.button === 2) maus.r = false; });
 addEventListener('contextmenu', e => e.preventDefault());
-addEventListener('mousemove', e => { if (phase !== 'spiel' || pause || !document.pointerLockElement) return; const s = .0023 * kam.fov / 62; ich.yaw -= klemm(e.movementX, -250, 250) * s; ich.pitch = klemm(ich.pitch - klemm(e.movementY, -250, 250) * s, -1.35, 1.35); });
-addEventListener('wheel', e => { if (phase !== 'spiel' || pause || ich.zustand !== 'laufen') return; bauArt = null; nimmHand(ich, (ich.hand + (e.deltaY > 0 ? 1 : 5)) % 6); });
-document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && phase === 'spiel') { pause = true; maus.l = maus.r = false; $('pauseAufgaben').innerHTML = aufgaben.html(); $('pause').classList.remove('weg'); } });
+addEventListener('mousemove', e => { if (phase !== 'spiel' || pause || !document.pointerLockElement) return; const s = .0023 * kam.fov / 62; ich.yaw -= klemm(e.movementX, -250, 250) * s; ich.pitch = klemm(ich.pitch - klemm(e.movementY, -250, 250) * s, -1.35, 1.35); mausZeit = zeit; });
+addEventListener('wheel', e => { if (phase !== 'spiel' || pause || ich.zustand !== 'laufen' || ich.wagen) return; bauArt = null; nimmHand(ich, (ich.hand + (e.deltaY > 0 ? 1 : 5)) % 6); });
+document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && phase === 'spiel') { pause = true; autos.leise(); maus.l = maus.r = false; $('pauseAufgaben').innerHTML = aufgaben.html(); $('pause').classList.remove('weg'); } });
 async function fang() { try { await maler.domElement.requestPointerLock(); } catch { /* Browser will gerade nicht – einfach nochmal klicken */ } }
 $('weiter').onclick = async () => { await fang(); if (!document.pointerLockElement) return; pause = false; $('pause').classList.add('weg'); };
 $('insMenu').onclick = () => location.reload();
 
-let naheTruhe = null, naheBeute = null, nahesNest = null;
+let naheTruhe = null, naheBeute = null, nahesNest = null, naherWagen = null, mausZeit = 0;
 function benutze() {
   if (naheTruhe) { aufgaben.zaehle('truhe'); return truheAuf(naheTruhe); }
   if (nahesNest) { const n = nahesNest; nahesNest = null; return nestNehmen(n); }
-  if (naheBeute) { const b = naheBeute; if (steckEin(ich, b.d)) { beuteWeg(b); return; } if (!ich.hand) return gross('Wähle erst ein Fach zum Tauschen (2 bis 6)'); const alt = ding(ich); ich.faecher[ich.hand - 1] = b.d; beuteWeg(b); nimmHand(ich, ich.hand); if (alt) legeHin(alt, ich.x, ich.y, ich.z, 1.1); piep(600, .08, .2, 'triangle', 900); }
+  if (naheBeute) { const b = naheBeute; if (steckEin(ich, b.d)) { beuteWeg(b); return; } if (!ich.hand) return (naherWagen ? autos.einsteigen(ich, naherWagen) : gross('Wähle erst ein Fach zum Tauschen (2 bis 6)')); const alt = ding(ich); ich.faecher[ich.hand - 1] = b.d; beuteWeg(b); nimmHand(ich, ich.hand); if (alt) legeHin(alt, ich.x, ich.y, ich.z, 1.1); piep(600, .08, .2, 'triangle', 900); return; }
+  if (naherWagen) { bauArt = null; geist.visible = false; ich.heilt = 0; ich.tanz = 0; ich.zielt = false; autos.einsteigen(ich, naherWagen); }
 }
 function absprung(c) { const p = flug.netz.position; c.x = p.x + zw(-2, 2); c.z = p.z + zw(-2, 2); c.y = p.y - 2; c.vx = c.vz = 0; c.vy = -8; c.zustand = 'fall'; if (c === ich) zisch(1200, .6, .4); }
 
 function ichLauf(dt) {
   const c = ich; ladeUndHeile(c, dt); tierLauf(dt);
   if (c.zustand === 'schiff' || c.zustand === 'tot') return;
+  if (c.wagen) { naheTruhe = naheBeute = nahesNest = naherWagen = null; springDruck = false; c.zielt = false; bauArt = null; geist.visible = false; autos.fahre(c.wagen, dt, (taste.KeyW ? 1 : 0) - (taste.KeyS ? 1 : 0), (taste.KeyA ? 1 : 0) - (taste.KeyD ? 1 : 0), !!taste.Space, !!taste.ShiftLeft); return; }
   const v = (taste.KeyW ? 1 : 0) - (taste.KeyS ? 1 : 0), s = (taste.KeyD ? 1 : 0) - (taste.KeyA ? 1 : 0), sn = Math.sin(c.yaw), cs = Math.cos(c.yaw);
   const w = waffe(c), d = ding(c); c.zielt = maus.r && !!w && !bauArt && c.zustand === 'laufen';
   let t = (taste.ShiftLeft && v > 0 && !c.zielt) ? RENNEN : TEMPO; if (c.flink > 0) t *= 1.5; if (c.zielt) t *= .6; if (c.heilt) t *= .55;
@@ -702,6 +716,7 @@ function ichLauf(dt) {
     }
     if (d.mag <= 0 && c.takt <= 0) nachladen(c);
   } else if (!c.hand && maus.l && c.takt <= 0) hacke(c);
+  naherWagen = autos.nahe(c);
   // Einsammeln
   nahesNest = nester.find(n => Math.hypot(n.x - c.x, n.z - c.z) < 2 && Math.abs(n.y - c.y) < 1.8) || null; naheTruhe = naheBeute = null; let bt = 2.6, bb = 2.1;
   for (const k of truhen) { const e = Math.hypot(k.x - c.x, k.z - c.z); if (!k.offen && e < bt && Math.abs(k.y - c.y) < 1.8) { bt = e; naheTruhe = k; } }
@@ -717,8 +732,9 @@ function kamera(dt) {
   else {
     p.set(c.x, c.y + (c.zustand === 'laufen' ? 1.62 : 2.4), c.z); const w = waffe(ich); ab = c !== ich ? 6 : c.zustand !== 'laufen' ? 8 : ich.zielt ? 2.3 : bauArt ? 5.2 : 3.9;
     if (ich.zielt && w) { fov = w.zoom || 42; if (w.zoom) ab = .1; }
+    if (c.wagen) { ab = c.wagen.t.kamera; fov = 62 + klemm(c.wagen.tempo - 12, 0, 22) * .8; p.y = c.y + 2.5; if (zeit - mausZeit > 1.1 && c.wagen.v > 4) { ich.yaw = dreh(ich.yaw, c.wagen.yaw, dt * 2.6); ich.pitch += (-.2 - ich.pitch) * Math.min(1, dt * 2); } }
     if (hatGewonnen) { ab = 5.5; const a = zeit * .4; b.set(Math.sin(a), -.2, Math.cos(a)).normalize(); rechts.set(0, 0, 0); }
-    if (c === ich && ab > 1 && c.zustand === 'laufen') { const s = W.strahl(p, rechts, .85); p.addScaledVector(rechts, Math.max(0, Math.min(.65, s.t - .2))); }
+    if (c === ich && ab > 1 && c.zustand === 'laufen' && !c.wagen) { const s = W.strahl(p, rechts, .85); p.addScaledVector(rechts, Math.max(0, Math.min(.65, s.t - .2))); }
     const h = W.strahl(p, b.clone().negate(), ab + .3); ab = Math.max(.1, Math.min(ab, h.t - .3));
   }
   kamAbstand = ab < kamAbstand ? ab : kamAbstand + (ab - kamAbstand) * Math.min(1, dt * 9);
@@ -737,21 +753,24 @@ const flugzahl = (c, x, f) => flugzahlPos(V(c.x + zw(-.3, .3), c.y + 2.1, c.z), 
 const minuten = t => `${Math.floor(Math.max(0, t) / 60)}:${String(Math.floor(Math.max(0, t) % 60)).padStart(2, '0')}`;
 // Kartenbild einmal malen
 const kartenBild = (() => {
-  const n = W.KARTE, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'), b = g.createImageData(n, n);
+  const n = 640, q = W.KARTE / n, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'), b = g.createImageData(n, n);
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-    const x = i - n / 2, z = j - n / 2, y = W.hoehe(x, z), st = W.hoehe(x - 1, z - 1) - y; let f = y < 0 ? [.18, .55 + y * .03, .85 + y * .03] : W.farbeAmBoden(x, z, y, Math.abs(st)); const l = y < 0 ? 1 : 1 - st * .22, k = (i + j * n) * 4;
-    for (let q = 0; q < 3; q++) b.data[k + q] = f[q] * 255 * l; b.data[k + 3] = 255;
+    const x = (i - n / 2) * q, z = (j - n / 2) * q, y = W.hoehe(x, z), st = W.hoehe(x - 1, z - 1) - y; let f = y < 0 ? [.18, .55 + y * .03, .85 + y * .03] : W.farbeAmBoden(x, z, y, Math.abs(st)); const l = y < 0 ? 1 : 1 - st * .22, k = (i + j * n) * 4;
+    for (let e = 0; e < 3; e++) b.data[k + e] = f[e] * 255 * l; b.data[k + 3] = 255;
   }
-  g.putImageData(b, 0, 0); for (const [x, z, w, d, f] of W.gebaeude) { g.fillStyle = hex(f); g.fillRect(x + n / 2, z + n / 2, w, d); g.strokeStyle = 'rgba(0,0,0,.4)'; g.strokeRect(x + n / 2, z + n / 2, w, d); }
+  g.putImageData(b, 0, 0); g.setTransform(1 / q, 0, 0, 1 / q, n / 2, n / 2); // ab hier malen wir in Metern
+  for (const [f, d] of [['#4a4d57', 0], ['#f3efdc', -2.4]]) for (const s of W.strassen) { g.strokeStyle = f; g.lineWidth = d ? .8 : s.breit * 2; g.beginPath(); s.p.forEach(([x, z], i) => i ? g.lineTo(x, z) : g.moveTo(x, z)); if (s.rund) g.closePath(); g.stroke(); }
+  g.lineWidth = 1; for (const [x, z, w, d, f] of W.gebaeude) { g.fillStyle = hex(f); g.fillRect(x, z, w, d); g.strokeStyle = 'rgba(0,0,0,.4)'; g.strokeRect(x, z, w, d); }
   return c;
 })();
 function maleKarte(cv, mx, mz, m, namen) {
   const g = cv.getContext('2d'), n = cv.width; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#2f8bd8'; g.fillRect(0, 0, n, n);
-  g.setTransform(m, 0, 0, m, n / 2 - mx * m, n / 2 - mz * m); g.drawImage(kartenBild, -W.KARTE / 2, -W.KARTE / 2);
+  g.setTransform(m, 0, 0, m, n / 2 - mx * m, n / 2 - mz * m); g.drawImage(kartenBild, -W.KARTE / 2, -W.KARTE / 2, W.KARTE, W.KARTE);
   g.fillStyle = 'rgba(120,40,220,.42)'; g.beginPath(); g.rect(-900, -900, 1800, 1800); g.arc(sturm.x, sturm.z, sturm.r, 0, 6.3, true); g.fill();
   if (sturm.stufe >= 0) { g.strokeStyle = '#fff'; g.lineWidth = 2 / m; g.beginPath(); g.arc(sturm.nx, sturm.nz, sturm.nr, 0, 6.3); g.stroke(); }
   if (flug.netz.visible) { g.strokeStyle = '#ffd23f'; g.setLineDash([6 / m, 5 / m]); g.lineWidth = 3 / m; g.beginPath(); g.moveTo(flug.a.x, flug.a.z); g.lineTo(flug.b.x, flug.b.z); g.stroke(); g.setLineDash([]); }
   if (ich.radar > 0) for (const q of alle) if (q.bot && q.zustand !== 'tot' && q.zustand !== 'schiff') { g.fillStyle = '#ff3b3b'; g.strokeStyle = '#fff'; g.lineWidth = 1.5 / m; g.beginPath(); g.arc(q.x, q.z, 4 / m, 0, 6.3); g.fill(); g.stroke(); }
+  for (const q of autos.liste) if (!q.fahrer) { g.save(); g.translate(q.x, q.z); g.rotate(-q.yaw); g.fillStyle = '#ff924c'; g.strokeStyle = '#14183c'; g.lineWidth = 1.2 / m; const b = Math.max(1, 3 / m); g.fillRect(-b, -b * 1.7, b * 2, b * 3.4); g.strokeRect(-b, -b * 1.7, b * 2, b * 3.4); g.restore(); } // Autos
   for (const q of nester) if (Math.hypot(q.x - ich.x, q.z - ich.z) < 75) { g.fillStyle = '#ff5fa8'; g.strokeStyle = '#fff'; g.lineWidth = 1.5 / m; g.beginPath(); g.arc(q.x, q.z, 4.5 / m, 0, 6.3); g.fill(); g.stroke(); } // Kuscheltiere in der Nähe
   if (namen) { g.font = `bold ${15 / m}px Trebuchet MS, sans-serif`; g.textAlign = 'center'; g.lineWidth = 4 / m; g.strokeStyle = '#14183c'; g.fillStyle = '#fff'; for (const o of W.ORTE) { g.strokeText(o.name, o.x, o.z); g.fillText(o.name, o.x, o.z); } }
   const c = ich.zustand === 'tot' && zuschauer ? zuschauer : ich, x = c.zustand === 'schiff' ? flug.netz.position.x : c.x, z = c.zustand === 'schiff' ? flug.netz.position.z : c.z;
@@ -772,11 +791,11 @@ function anzeigen(dt) {
     $('bauTasten').innerHTML = [['wand', 'Q', 'Wand'], ['rampe', 'C', 'Rampe'], ['boden', 'F', 'Boden']].map(([a, t, n]) => `<span class="${bauArt === a ? 'an' : ''}"><b>${t}</b> ${n}</span>`).join('');
   }
   $('muni').innerHTML = `${w ? `${d.mag} <small>/ ${c.muni[w.muni]}</small> &nbsp; ` : ''}${ikon('holz')} ${c.holz}`;
-  const zoom = c.zielt && w?.zoom && c.zustand !== 'tot'; $('rohr').classList.toggle('weg', !zoom); $('kreuz').classList.toggle('weg', !!zoom || c.zustand !== 'laufen');
+  const zoom = c.zielt && w?.zoom && c.zustand !== 'tot'; $('rohr').classList.toggle('weg', !zoom); $('kreuz').classList.toggle('weg', !!zoom || c.zustand !== 'laufen' || !!c.wagen); autos.tacho();
   const s = w ? 5 + w.streu * 420 * (c.zielt ? .45 : 1) : 6, k = $('kreuz').children; k[0].style.top = -s - 10 + 'px'; k[1].style.top = s + 'px'; k[2].style.left = -s - 10 + 'px'; k[3].style.left = s + 'px';
   const wk = Object.keys(WIRKT).find(k => c[k] > 0), tk = `${tier.nr}|${Math.ceil(tier.pause)}|${wk}${Math.ceil(c[wk] || 0)}`; if (tk !== tierAlt) { tierAlt = tk; $('tierHud').classList.toggle('weg', !tier.nr); if (tier.nr) $('tierHud').innerHTML = `<span class="${tier.pause ? 'muede' : ''}">${ikon('tier', tier.nr)}</span><div>${TIERE[tier.nr].name}<br>${wk ? `<span style="color:#ffd23f">${WIRKT[wk][0]}: ${Math.ceil(c[wk])} s</span>` : tier.pause ? `Ruht noch ${Math.ceil(tier.pause)} s` : '<b>G</b> Kraft!'}</div>`; }
   $('sturmBild').classList.toggle('weg', !(c.zustand === 'laufen' && imSturm(c)));
-  let h = ''; if (c.zustand === 'schiff') h = flug.t / flug.dauer > .1 ? '<b>Leertaste</b> Abspringen!' : 'Gleich geht es los …'; else if (c.zustand === 'fall' || c.zustand === 'gleiten') h = 'Lenke mit <b>W A S D</b>'; else if (c.zustand === 'laufen') h = naheTruhe ? '<b>E</b> Truhe öffnen' : nahesNest ? `<b>E</b> ${TIERE[nahesNest.nr].name} mitnehmen` : naheBeute ? `<b>E</b> ${ikon(naheBeute.d.typ)} ${beschreib(naheBeute.d)}` : imSturm(c) ? 'Du bist im Sturm! Lauf in den weißen Kreis' : c.eis > 0 ? '❄️ Brrr! Du bist langsam' : d?.art === 'heil' && !c.heilt ? '<b>Linksklick</b> Benutzen' : '';
+  let h = ''; if (c.zustand === 'schiff') h = flug.t / flug.dauer > .1 ? '<b>Leertaste</b> Abspringen!' : 'Gleich geht es los …'; else if (c.zustand === 'fall' || c.zustand === 'gleiten') h = 'Lenke mit <b>W A S D</b>'; else if (c.wagen) h = `<b>Shift</b> Turbo · <b>Leertaste</b> ${c.wagen.t.sprung ? 'Hüpfen' : 'Driften'} · <b>E</b> Aussteigen`; else if (c.zustand === 'laufen') h = naheTruhe ? '<b>E</b> Truhe öffnen' : nahesNest ? `<b>E</b> ${TIERE[nahesNest.nr].name} mitnehmen` : naheBeute ? `<b>E</b> ${ikon(naheBeute.d.typ)} ${beschreib(naheBeute.d)}` : naherWagen ? `<b>E</b> Einsteigen: ${naherWagen.t.name}` : imSturm(c) ? 'Du bist im Sturm! Lauf in den weißen Kreis' : c.eis > 0 ? '❄️ Brrr! Du bist langsam' : d?.art === 'heil' && !c.heilt ? '<b>Linksklick</b> Benutzen' : '';
   if ($('hinweis').innerHTML !== h) $('hinweis').innerHTML = h;
   const q = c.laden > 0 && w ? 1 - c.laden / w.laden : c.heilt && d ? c.heilt / HEIL[d.typ].dauer : 0; $('fortschritt').classList.toggle('weg', !q); $('fortschritt').firstChild.style.width = q * 100 + '%';
   const mitte = c.zustand === 'schiff' ? flug.netz.position : c.zustand === 'tot' && zuschauer ? zuschauer : c; maleKarte($('mini'), mitte.x, mitte.z, 1.15, false); if (!$('karte').classList.contains('weg')) maleKarte($('karte'), 0, 0, 760 / W.KARTE, true);
@@ -814,13 +833,13 @@ $('los').onclick = () => { tonAn(); fang(); starte(); };
 function starte() {
   if (werkModell) { szene.remove(werkModell); werkModell = null; }
   for (const c of alle) szene.remove(c.m.gruppe); alle.length = 0; ich = neueFigur('Du', SKINS[stand.skin], false);
-  const w = R() * 6.28, s = zw(-60, 60), q = V(-Math.sin(w), 0, Math.cos(w)).multiplyScalar(s); flug.a.set(-Math.cos(w) * 340, 95, -Math.sin(w) * 340).add(q); flug.b.set(Math.cos(w) * 340, 95, Math.sin(w) * 340).add(q); flug.t = 0; flug.netz.visible = true; flug.netz.position.copy(flug.a); flug.netz.lookAt(flug.b); flug.netz.rotateY(Math.PI);
+  const w = R() * 6.28, s = zw(-130, 130), q = V(-Math.sin(w), 0, Math.cos(w)).multiplyScalar(s); flug.a.set(-Math.cos(w) * 460, 105, -Math.sin(w) * 460).add(q); flug.b.set(Math.cos(w) * 460, 105, Math.sin(w) * 460).add(q); flug.t = 0; flug.netz.visible = true; flug.netz.position.copy(flug.a); flug.netz.lookAt(flug.b); flug.netz.rotateY(Math.PI);
   ich.yaw = Math.atan2(-(flug.b.x - flug.a.x), -(flug.b.z - flug.a.z)); ich.pitch = -.35; kamAbstand = 30;
   const namen = NAMEN.slice().sort(() => R() - .5); for (let i = 1; i < SPIELER; i++) botStart(neueFigur(namen[i], wahl(SKINS), true));
-  beuteVerteilen(); nesterVerteilen(); if (stand.tier) nimmTier(stand.tier); $('menu').classList.add('weg'); $('hud').classList.remove('weg'); phase = 'spiel'; aufgaben.neueRunde(); stand.spiele++; sichere(); gross('Such dir einen Landeplatz!'); melodie([392, 523, 659, 784, 659, 784], .12);
+  beuteVerteilen(); autos.verteilen(); nesterVerteilen(); if (stand.tier) nimmTier(stand.tier); $('menu').classList.add('weg'); $('hud').classList.remove('weg'); phase = 'spiel'; aufgaben.neueRunde(); stand.spiele++; sichere(); gross('Such dir einen Landeplatz!'); melodie([392, 523, 659, 784, 659, 784], .12);
 }
 function ende(sieg) {
-  if (phase === 'ende') return; phase = 'ende'; hatGewonnen = sieg; const platz = sieg ? 1 : ich.platz, xp = ich.kills * 25 + (SPIELER - platz) * 5 + (sieg ? 150 : 0), vor = level(); const passVor = pass.stufe(); aufgaben.zaehle('runde'); if (platz <= 10) aufgaben.zaehle('platz'); const lohn = ich.kills * 5 + SPIELER - platz + (sieg ? 50 : 0); stand.taler += lohn; stand.passXp += xp; stand.xp += xp; stand.kills += ich.kills; if (sieg) stand.siege++; sichere();
+  if (phase === 'ende') return; phase = 'ende'; if (ich.wagen) autos.aussteigen(ich); hatGewonnen = sieg; const platz = sieg ? 1 : ich.platz, xp = ich.kills * 25 + (SPIELER - platz) * 5 + (sieg ? 150 : 0), vor = level(); const passVor = pass.stufe(); aufgaben.zaehle('runde'); if (platz <= 10) aufgaben.zaehle('platz'); const lohn = ich.kills * 5 + SPIELER - platz + (sieg ? 50 : 0); stand.taler += lohn; stand.passXp += xp; stand.xp += xp; stand.kills += ich.kills; if (sieg) stand.siege++; sichere();
   geist.visible = false; bauArt = null; for (const k in taste) taste[k] = false; maus.l = maus.r = false; ich.zielt = false; if (sieg) { ich.tanz = .01; ich.tempo = 0; melodie([523, 523, 523, 659, 784, 0, 659, 784, 1047, 1047], .14); } else melodie([523, 494, 440, 392], .2);
   $('endeT').textContent = sieg ? 'Du holst die Krone! 👑' : `Platz ${platz} von ${SPIELER}`; const neu = [...SKINS, ...WAFFEN_SKINS].filter(s => s.level > vor && s.level <= level()).map(s => s.name);
   $('endeS').innerHTML = `${ich.kills} Kills · +${xp} XP · Level ${level()}<br>${ikon('taler')} +${lohn} Taler${ich.taler ? ` und ${ich.taler} gefunden` : ''} · Battle Pass Stufe ${pass.stufe()}${pass.stufe() > passVor ? ' <b>(neue Belohnung!)</b>' : ''}${aufgaben.geschafft.length ? `<br>✅ ${aufgaben.geschafft.join(' · ')}` : ''}${neu.length ? `<br>Neu freigeschaltet: <b>${neu.join(', ')}</b>` : ''}`; $('zuschau').classList.toggle('weg', sieg); setTimeout(() => { $('ende').classList.remove('weg'); document.exitPointerLock?.(); }, sieg ? 1500 : 900);
@@ -840,7 +859,7 @@ function tick(dt) {
   if (phase === 'spiel') ichLauf(dt); else if (hatGewonnen) bewege(ich, dt, 0, 0, 0, false);
   for (const c of alle) if (c.bot && c.zustand !== 'schiff' && c.zustand !== 'tot') botLauf(c, dt);
   for (let i = raketen.length - 1; i >= 0; i--) { const r = raketen[i]; r.v.y -= r.fall * dt; const s = r.v.length() * dt, d = r.v.clone().normalize(), h = W.strahl(r.p, d, s), f = trefferFigur(r.p, d, h.t, r.von); r.t += dt; if (f.wer || !h.nichts || r.t > 6) { r.p.addScaledVector(d, f.t); szene.remove(r.n); raketen.splice(i, 1); knall(r.p, r.von, r.schaden, r.feuer); } else { r.p.addScaledVector(d, s); r.n.rotation.x += dt * 9; r.n.position.copy(r.p); spritz(r.p.x, r.p.y, r.p.z, r.feuer ? [0xff7b2e, 0xffe14d] : r.fall ? 0x7dff6b : 0xdddddd, 1, .5, .2); } }
-  sturmLauf(dt); truemmerLauf(dt);
+  autos.lauf(dt); sturmLauf(dt); truemmerLauf(dt);
   for (const b of beute) b.sperre -= dt;
   maus.klick = false;
 }
@@ -849,7 +868,7 @@ function zeichneWelt(dt) {
   for (const t of truhen) { t.g.visible = Math.hypot(t.x - kam.position.x, t.z - kam.position.z) < 110; if (t.auf && t.auf < 1) { t.auf = Math.min(1, t.auf + dt * 3); t.g.userData.deckel.rotation.x = 1.95 * (1 - (1 - t.auf) ** 3); t.g.userData.licht.visible = true; }
     if (!t.offen) { const h = (zeit * .8 + t.x) % 2, q = h < .45 && Math.hypot(t.x - ich.x, t.z - ich.z) < 7 ? Math.sin(h / .45 * Math.PI) : 0; t.g.position.y = t.y + q * .16; t.g.rotation.z = q * Math.sin(zeit * 38) * .07; t.g.userData.deckel.rotation.x = q * .22; } else { t.g.position.y = t.y; t.g.rotation.z = 0; }
     if (!t.offen && t.g.visible && R() < dt * 2.5 && Math.hypot(t.x - kam.position.x, t.z - kam.position.z) < 28) spritz(t.x + zw(-.5, .5), t.y + zw(.5, 1), t.z + zw(-.3, .3), [0xffe98a, 0xffffff], 1, .7, .06); /* Glitzern */ }
-  sturmNetz.visible = sturm.stufe >= 0; sturmNetz.position.x = sturm.x; sturmNetz.position.z = sturm.z; sturmNetz.scale.set(Math.max(.01, sturm.r), 1, Math.max(.01, sturm.r)); wolken.rotation.y += dt * .004; skinsBewegen(zeit); tierZeigen(dt); radarZeigen(); radDrehen(dt); W.sichtPruefen(kam); effekte(dt);
+  sturmNetz.visible = sturm.stufe >= 0; sturmNetz.position.x = sturm.x; sturmNetz.position.z = sturm.z; sturmNetz.scale.set(Math.max(.01, sturm.r), 1, Math.max(.01, sturm.r)); wolken.rotation.y += dt * .004; skinsBewegen(zeit); tierZeigen(dt); radarZeigen(); radDrehen(dt); W.sichtPruefen(kam); autos.zeigen(dt); effekte(dt);
   const p = phase === 'menu' || ich.zustand === 'schiff' ? kam.position : ich.zustand === 'tot' ? zuschauer || ich : ich; sonne.target.position.set(Math.round(p.x / 2) * 2, W.hoehe(p.x, p.z), Math.round(p.z / 2) * 2); sonne.position.copy(sonne.target.position).add(V(60, 100, 45));
 }
 let vorher = performance.now(), fpsSumme = 0, fpsZahl = 0;
@@ -862,4 +881,4 @@ function bild(jetzt) {
 menuZeigen(); werkWaffe(0); requestAnimationFrame(bild);
 try { if (sessionStorage.getItem('battle-roal-nochmal')) { sessionStorage.removeItem('battle-roal-nochmal'); $('los').focus(); } } catch { /* egal */ }
 // Zum Testen in der Browser-Konsole
-window.battleRoal = { effekte, baeume, bauPop, figurZeigen, beschaedige, knall, truemmer, einsturz, nester, tier, nimmTier, stand, aufgaben, pass, WAFFEN, WAFFEN_SKINS, modell, raketen, maler, szene, kamera: kam, alle, taste, maus, sturm, flug, truhen, beute, bauten, W, tick, starte, baue, nimmHand, steckEin, schade, bild, oeffne: truheAuf, legeHin, ikonBild, kamPos: () => kam.position, get ich() { return ich; }, get phase() { return phase; }, set pause(v) { pause = v; }, baumodus(a) { bauArt = a; }, zeichnen(dt = .016) { for (const c of alle) figurZeigen(c, dt); kamera(dt); hudT = 0; anzeigen(dt); zeichneWelt(dt); maler.render(szene, kam); } };
+window.battleRoal = { autos, effekte, baeume, bauPop, figurZeigen, beschaedige, knall, truemmer, einsturz, nester, tier, nimmTier, stand, aufgaben, pass, WAFFEN, WAFFEN_SKINS, modell, raketen, maler, szene, kamera: kam, alle, taste, maus, sturm, flug, truhen, beute, bauten, W, tick, starte, baue, nimmHand, steckEin, schade, bild, oeffne: truheAuf, legeHin, ikonBild, kamPos: () => kam.position, get ich() { return ich; }, get phase() { return phase; }, set pause(v) { pause = v; }, baumodus(a) { bauArt = a; }, zeichnen(dt = .016) { for (const c of alle) figurZeigen(c, dt); kamera(dt); hudT = 0; anzeigen(dt); zeichneWelt(dt); maler.render(szene, kam); } };
