@@ -200,7 +200,7 @@ function nimmHand(c, n) {
 // ================= Beute =================
 const beute = [], truhen = [];
 const scheibe = new THREE.CircleGeometry(.55, 20).rotateX(-Math.PI / 2), scheibenMat = {};
-const neueWaffe = (glueck = 0) => { const typ = gewichtet(Object.keys(WAFFEN), k => WAFFEN[k].gew); return { art: 'waffe', typ, selten: Math.min(4, SELTEN.indexOf(gewichtet(SELTEN, s => s.gewicht)) + (R() < glueck ? 1 : 0)), mag: WAFFEN[typ].magazin, ewig: R() < EWIG }; };
+const neueWaffe = (glueck = 0, mindest = 0, ewig = EWIG) => { const typ = gewichtet(Object.keys(WAFFEN), k => WAFFEN[k].gew); return { art: 'waffe', typ, selten: Math.max(mindest, Math.min(4, SELTEN.indexOf(gewichtet(SELTEN, s => s.gewicht)) + (R() < glueck ? 1 : 0))), mag: WAFFEN[typ].magazin, ewig: R() < ewig }; };
 const neuesHeil = () => { const typ = gewichtet(['verband', 'medkit', 'trank', 'fass'], k => ({ verband: 4, medkit: 2, trank: 5, fass: 2 })[k]); return { art: 'heil', typ, anzahl: typ === 'verband' ? 5 : typ === 'trank' ? 3 : 1 }; };
 const neueMuni = (typ = wahl(Object.keys(MUNI))) => ({ art: 'muni', typ, anzahl: MUNI[typ][1] });
 const muniDazu = (w, x, y, z) => { if (w && !w.ewig) legeHin(neueMuni(WAFFEN[w.typ].muni), x, y, z, 1.3); };
@@ -239,17 +239,22 @@ function steckEin(c, d) {
 }
 function truheAuf(t) {
   if (naheTruhe === t) ich.greif = 1;
-  if (t.offen) return; t.offen = true; t.auf = .001; const x = t.x, z = t.z; truheFunkelt(t); netz.sende({ t: 'truhe', n: t.nr }); const w = neueWaffe(.45);
+  if (t.offen) return; t.offen = true; t.auf = .001; const x = t.x, z = t.z; truheFunkelt(t); netz.sende({ t: 'truhe', n: t.nr });
+  if (t.gold) { // Goldene Truhe: zwei epische oder legendäre Waffen, viel Heilung und Taler
+    for (let i = 0; i < 2; i++) { const w = neueWaffe(.3, R() < .35 ? 4 : 3, .5); legeHin(w, x, t.y, z, 1.6); muniDazu(w, x, t.y, z); legeHin(neuesHeil(), x, t.y, z, 1.7); legeHin({ art: 'taler', anzahl: 8 }, x, t.y, z, 1.5); }
+    legeHin({ art: 'holz', anzahl: 90 }, x, t.y, z, 1.6); return;
+  }
+  const w = neueWaffe(.45);
   legeHin(w, x, t.y, z, 1.2); muniDazu(w, x, t.y, z); legeHin(neuesHeil(), x, t.y, z, 1.4); legeHin({ art: 'holz', anzahl: 40 }, x, t.y, z, 1.3); legeHin({ art: 'taler', anzahl: Math.round(zw(3, 8)) }, x, t.y, z, 1.2);
 }
-function truheFunkelt(t) { spritz(t.x, t.y + .7, t.z, [0xffd23f, 0xffffff], 18, 3.5); const l = lautBei(t.x, t.z); if (l > .3) melodie([523, 659, 784, 1047], .07); }
+function truheFunkelt(t) { spritz(t.x, t.y + .7, t.z, [0xffd23f, 0xffffff], t.gold ? 45 : 18, t.gold ? 6 : 3.5); if (t.g.userData.schein) t.g.userData.schein.visible = false; const l = lautBei(t.x, t.z); if (l > .3) melodie([523, 659, 784, 1047], .07); }
 function truheHin(nr) {
-  const s = W.truhenStellen[nr], g = baueTruhe(), y = W.bodenBei(s.x, s.z, s.y + .3).y; g.position.set(s.x, y, s.z); g.rotation.y = Math.PI; szene.add(g); truhen.push({ nr, x: s.x, y, z: s.z, g, offen: false, auf: 0 });
+  const s = W.truhenStellen[nr], g = baueTruhe(s.gold), y = W.bodenBei(s.x, s.z, s.y + .3).y; g.position.set(s.x, y, s.z); g.rotation.y = Math.PI; szene.add(g); truhen.push({ nr, x: s.x, y, z: s.z, g, gold: !!s.gold, offen: false, auf: 0 });
 }
 function beuteVerteilen() {
   W.truhenStellen.forEach((s, nr) => { if (R() < s.c) truheHin(nr); });
   for (const s of W.lootStellen) {
-    const r = R(), d = r < .5 ? neueWaffe() : r < .72 ? neuesHeil() : r < .84 ? neueMuni() : { art: 'holz', anzahl: 30 };
+    const r = R(), d = s.gold ? neueWaffe(.4, 2, .4) : r < .5 ? neueWaffe() : r < .72 ? neuesHeil() : r < .84 ? neueMuni() : { art: 'holz', anzahl: 30 };
     legeHin(d, s.x, s.y, s.z); if (d.art === 'waffe') muniDazu(d, s.x + .8, s.y, s.z + .3);
   }
 }
@@ -332,8 +337,13 @@ function beschaedige(o, wieviel, von = null, ort = null, still = false) {
   if (o.hp > 0) { if (istBaum(o)) baumAnim(o, von, false); return; }
   zerstoere(o, von, ort); if (o.haus) pruefeHaus(o.haus, von);
 }
+// Tresortür kaputt: alle bekommen es mit!
+function alarm(o) {
+  const x = (o.x0 + o.x1) / 2, z = (o.z0 + o.z1) / 2, l = lautBei(x, z); melde(`🚨 <b>Alarm!</b> ${o.alarm}: Der Tresor ist offen!`); if (Math.hypot(x - ich.x, z - ich.z) < 60) gross('🚨 Alarm! Der Tresor ist offen!');
+  if (l > .05) for (let i = 0; i < 12; i++) setTimeout(() => piep(i % 2 ? 620 : 880, .24, .28 * l, 'square', i % 2 ? 640 : 860), i * 260); spritz(x, o.y0 + 1.5, z, [0x8d99ae, 0xffd23f, 0xffffff], 40, 6, .22);
+}
 function zerstoere(o, von, ort) {
-  pruefeVon = von || true; W.nimmRaus(o); if (istBaum(o)) { baumAnim(o, von, true); return; } W.versteckeInstanz(o); if (o.mesh) { szene.remove(o.mesh); bauten.delete(o.schluessel); }
+  pruefeVon = von || true; W.nimmRaus(o); if (o.alarm) alarm(o); if (istBaum(o)) { baumAnim(o, von, true); return; } W.versteckeInstanz(o); if (o.mesh) { szene.remove(o.mesh); bauten.delete(o.schluessel); }
   const x = (o.x0 + o.x1) / 2, y = (o.y0 + o.y1) / 2, z = (o.z0 + o.z1) / 2; spritz(x, y, z, o.farbe, 6, 4, .2); zisch(900, .25, .35 * lautBei(x, z)); zerbrich(o, von, ort);
   for (const b of beute) if (b.x > o.x0 - 1.5 && b.x < o.x1 + 1.5 && b.z > o.z0 - 1.5 && b.z < o.z1 + 1.5) { b.y = W.bodenBei(b.x, b.z, b.y).y; b.g.position.y = b.y; }
   for (const t of truhen) if (t.x > o.x0 - 1.5 && t.x < o.x1 + 1.5 && t.z > o.z0 - 1.5 && t.z < o.z1 + 1.5) { t.y = W.bodenBei(t.x, t.z, t.y).y; t.g.position.y = t.y; }
@@ -758,7 +768,8 @@ const netz = onlineStarten({
 
 // ================= Bots =================
 function botStart(c) {
-  const o = wahl(W.ORTE), a = R() * 6.28, d = R() * 34; c.b = { t: R() * .3, ziel: null, zielT: 0, feind: null, sieht: 0, um: 0, umT: 0, sprung: 0, hak: 0, fund: zw(4, 11), heil: 0, wandT: 0, seite: 1, seiteT: 0, landung: { x: o.x + Math.cos(a) * d, z: o.z + Math.sin(a) * d } };
+  const o = wahl(R() < .22 ? W.ORTE.filter(o => o.gold) : W.ORTE), a = R() * 6.28, d = R() * 34; // manche wollen gleich zum Schatz
+  c.b = { t: R() * .3, ziel: null, zielT: 0, feind: null, sieht: 0, um: 0, umT: 0, sprung: 0, hak: 0, fund: zw(4, 11), heil: 0, wandT: 0, seite: 1, seiteT: 0, landung: { x: o.x + Math.cos(a) * d, z: o.z + Math.sin(a) * d } };
   if (R() < .45) c.b.landung = { x: zw(-300, 300), z: zw(-300, 300) }; if (W.hoehe(c.b.landung.x, c.b.landung.z) < 1) c.b.landung = { x: zw(-60, 60), z: zw(-60, 60) };
   const dx = flug.b.x - flug.a.x, dz = flug.b.z - flug.a.z; c.b.absprung = klemm(((c.b.landung.x - flug.a.x) * dx + (c.b.landung.z - flug.a.z) * dz) / (dx * dx + dz * dz) - .04 + zw(-.04, .04), .14, .86);
 }
@@ -967,7 +978,7 @@ function maleKarte(cv, mx, mz, m, namen) {
   for (const q of autos.liste) if (!q.fahrer) { g.save(); g.translate(q.x, q.z); g.rotate(-q.yaw); g.fillStyle = '#ff924c'; g.strokeStyle = '#14183c'; g.lineWidth = 1.2 / m; const b = Math.max(1, 3 / m); g.fillRect(-b, -b * 1.7, b * 2, b * 3.4); g.strokeRect(-b, -b * 1.7, b * 2, b * 3.4); g.restore(); } // Autos
   for (const q of alle) if (netz.freund(q, ich) && q.zustand !== 'tot') { const f = q.zustand === 'schiff' ? flug.netz.position : q; g.fillStyle = '#38e000'; g.strokeStyle = '#14183c'; g.lineWidth = 2 / m; g.beginPath(); g.arc(f.x, f.z, 6 / m, 0, 6.3); g.fill(); g.stroke(); } // deine Freunde
   for (const q of nester) if (Math.hypot(q.x - ich.x, q.z - ich.z) < 75) { g.fillStyle = '#ff5fa8'; g.strokeStyle = '#fff'; g.lineWidth = 1.5 / m; g.beginPath(); g.arc(q.x, q.z, 4.5 / m, 0, 6.3); g.fill(); g.stroke(); } // Kuscheltiere in der Nähe
-  if (namen) { g.font = `bold ${15 / m}px Trebuchet MS, sans-serif`; g.textAlign = 'center'; g.lineWidth = 4 / m; g.strokeStyle = '#14183c'; g.fillStyle = '#fff'; for (const o of W.ORTE) { g.strokeText(o.name, o.x, o.z); g.fillText(o.name, o.x, o.z); } }
+  if (namen) { g.font = `bold ${15 / m}px Trebuchet MS, sans-serif`; g.textAlign = 'center'; g.lineWidth = 4 / m; g.strokeStyle = '#14183c'; g.fillStyle = '#fff'; for (const o of W.ORTE) { const t = o.gold ? `★ ${o.name}` : o.name; g.fillStyle = o.gold ? '#ffd23f' : '#fff'; g.strokeText(t, o.x, o.z); g.fillText(t, o.x, o.z); } }
   const c = ich.zustand === 'tot' && zuschauer ? zuschauer : ich, x = c.zustand === 'schiff' ? flug.netz.position.x : c.x, z = c.zustand === 'schiff' ? flug.netz.position.z : c.z;
   g.translate(x, z); g.rotate(-ich.yaw); g.scale(1 / m, 1 / m); g.fillStyle = '#ffd23f'; g.strokeStyle = '#14183c'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, -10); g.lineTo(7, 8); g.lineTo(0, 4); g.lineTo(-7, 8); g.closePath(); g.fill(); g.stroke();
 }

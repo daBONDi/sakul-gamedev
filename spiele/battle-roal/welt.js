@@ -36,6 +36,11 @@ export const ORTE = [
   { name: 'Klötzchen-Wiese', x: 60, z: 310, r: 30, h: 4 },
   { name: 'Tankstelle Tröpfel', x: 190, z: 122, r: 26, h: 5 },
   { name: 'Ufo-Krater', x: -215, z: -262, r: 26, h: 6 },
+  // Schatz-Orte (gold: true): hier gibt es goldene Truhen mit besonders guter Beute
+  { name: 'Bonzen-Bank', x: 100, z: -185, r: 24, h: 8, gold: true },
+  { name: 'Geheim-Bunker', x: -270, z: 150, r: 22, h: 6, gold: true },
+  { name: 'Museum Mumpitz', x: 90, z: 205, r: 24, h: 6, gold: true },
+  { name: 'Goldmine Glitzerloch', x: -285, z: -145, r: 22, h: 8, gold: true },
 ];
 
 // ---------- Gelände ----------
@@ -68,7 +73,7 @@ const H = new Float32Array((N + 1) * (N + 1));
 for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) H[i + j * (N + 1)] = rohHoehe(i * FELD - HALB, j * FELD - HALB);
 
 // ---------- Straßen: verbinden die Orte, das Gelände wird darunter glatt gezogen ----------
-const WEGE = [[0, 1], [0, 2], [0, 3], [0, 4], [1, 11], [1, 8], [4, 15], [15, 8], [4, 12], [11, 17], [17, 9], [11, 20], [2, 10], [10, 9], [10, 16], [16, 7], [3, 7], [2, 3], [3, 19], [19, 7], [19, 13], [13, 18], [18, 12], [8, 11]];
+const WEGE = [[0, 1], [0, 2], [0, 3], [0, 4], [1, 11], [1, 8], [4, 15], [15, 8], [4, 12], [11, 17], [17, 9], [11, 20], [2, 10], [10, 9], [10, 16], [16, 7], [3, 7], [2, 3], [3, 19], [19, 7], [19, 13], [13, 18], [18, 12], [8, 11], [2, 21], [21, 10], [15, 22], [22, 12], [13, 23], [23, 18], [11, 24], [24, 8]];
 export const strassen = []; // jede Straße: { p: [[x, z], ...], breit, rund }
 const asphalt = new Float32Array((N + 1) * (N + 1)); // 1 = Straße, 0 = Wiese
 WEGE.forEach(([a, b], n) => {
@@ -549,6 +554,76 @@ h(14, 0, 0, 9, 9, 3); // Wackel-Gipfel
   for (let i = 0; i < 12; i++) { const w = i * .5236, r = 7.3; box(x + Math.cos(w) * r - .3, y + 2, z + Math.sin(w) * r - .3, x + Math.cos(w) * r + .3, y + 2.35, z + Math.sin(w) * r + .3, i % 2 ? 0xb8ff3b : 0xff5dff, { deko: true }); }
   for (let i = 0; i < 9; i++) { const w = i * .7 + .3, r = 12 + (i % 3) * 3, s = .5 + (i % 3) * .35; box(x + Math.cos(w) * r - s, y - .3, z + Math.sin(w) * r - s, x + Math.cos(w) * r + s, y + s * 1.6, z + Math.sin(w) * r + s, i % 2 ? 0x7dff6b : 0x4cd137, { hp: 60, art: 'kiste' }); }
   aufKarte(x - 6.2, z - 6.2, x + 6.2, z + 6.2, G); truhe(x + 6.4, y + 2, z, 1); truhe(x - 6.4, y + 2, z, 1); truhe(x, y, z + 14, .8); beute(x + 10, y, z - 6); beute(x - 11, y, z + 4); parkPlaetze.push([x + 17, z + 8, 0, 3]);
+}
+// ---------- Schatz-Orte ----------
+const goldTruhe = (x, y, z) => truhenStellen.push({ x, y, z, c: 1, gold: true }), goldBeute = (x, y, z) => lootStellen.push({ x, y, z, gold: true });
+const ABC = { A: '010101111101101', B: '110101110101110', D: '110101101101110', E: '111100110100111', G: '011100101101011', H: '101101111101101', I: '111010010010111', K: '101101110101101', L: '100100100100111', M: '1000111011101011000110001', N: '10011101101110011001', O: '010101101101010', S: '011100010001110', U: '101101101101111' };
+function schrift(wort, mx, y, z, g, farbe) { // Leuchtschrift aus kleinen Würfeln, man liest sie von vorne (+z)
+  const breit = [...wort].map(b => ABC[b].length / 5); let x = mx - (breit.reduce((a, b) => a + b + 1, 0) - 1) * g / 2;
+  [...wort].forEach((b, n) => { [...ABC[b]].forEach((p, i) => { if (p === '1') { const X = x + i % breit[n] * g, Y = y + (4 - Math.floor(i / breit[n])) * g; box(X, Y, z, X + g, Y + g, z + .15, farbe, { deko: true }); } }); x += (breit[n] + 1) * g; });
+}
+function barren(x, y, z, n = 3) { for (let r = 0; r < n; r++) for (let i = 0; i < n - r; i++) box(x + (i - (n - r) / 2) * .46, y + r * .2, z - .4, x + (i - (n - r) / 2) * .46 + .4, y + r * .2 + .18, z + .4, i % 2 ? 0xffd23f : 0xffc021, { deko: true }); }
+function tresorTuer(x0, y, z, x1, h, ort, hp) { // dicke Stahltür: erst kaputt machen, dann geht der Alarm los
+  const t = box(x0, y, z - .22, x1, y + h, z + .22, 0x8d99ae, { hp, art: 'tresor', holz: 2, alarm: ort }), m = (x0 + x1) / 2, d = (...a) => t.anhang.push(box(...a, { deko: true })); t.anhang = [];
+  d(m - .7, y + h / 2 - .1, z + .22, m + .7, y + h / 2 + .1, z + .42, 0xffd23f); d(m - .1, y + h / 2 - .7, z + .22, m + .1, y + h / 2 + .7, z + .42, 0xffd23f); d(m - .22, y + h / 2 - .22, z + .22, m + .22, y + h / 2 + .22, z + .5, 0xe0a100);
+  for (const a of [x0 + .1, x1 - .25]) for (const b of [.2, h / 2, h - .4]) d(a, y + b, z + .22, a + .15, y + b + .2, z + .3, 0x4a5568);
+}
+{ // Bonzen-Bank: Säulen, Schalterhalle und hinten ein Tresorraum
+  const { x, z, h } = ORTE[21], y = h + .25, M = 0xf1ece0, G = 0xffd23f, S = 0x5c677d;
+  box(x - 12, h - 2, z - 10, x + 12, y, z + 13, 0xd9d3c4, FEST); box(x - 6, h - 2, z + 13, x + 6, h + .12, z + 14.2, 0xc9c2b0, FEST); aufKarte(x - 12, z - 10, x + 12, z + 13, 0xe9d8a6);
+  const f = m => [m - 1, m + 1, 1.2, 3.6];
+  wand('x', z + 8, x - 11, x + 11, y, 6, M, [f(x - 7), [x - 1.6, x + 1.6, 0, 3.4], f(x + 7)], 1, 0x1d6f42); wand('x', z - 9, x - 11, x + 11, y, 6, M, [], -1, 0x1d6f42);
+  wand('z', x - 11, z - 9, z + 8, y, 6, M, [f(z + 3)], -1, 0x1d6f42); wand('z', x + 11, z - 9, z + 8, y, 6, M, [[z + 2, z + 4, 0, 3]], 1, 0x1d6f42);
+  box(x - 12, y + 6, z - 10, x + 12, y + 6.6, z + 13, 0xe6dfcd, FEST); for (let i = 0; i < 4; i++) box(x - 11 + i * 2.6, y + 6.6 + i * .7, z + 9, x + 11 - i * 2.6, y + 7.3 + i * .7, z + 12.6, i % 2 ? 0xe6dfcd : M, FEST);
+  for (const a of [-10.5, -6.5, -3, 3, 6.5, 10.5]) { box(x + a - .5, y, z + 11.3, x + a + .5, y + 6, z + 12.3, 0xffffff, FEST); box(x + a - .7, y, z + 11.1, x + a + .7, y + .4, z + 12.5, G, { deko: true }); box(x + a - .7, y + 5.5, z + 11.1, x + a + .7, y + 6, z + 12.5, G, { deko: true }); }
+  schrift('BANK', x, y + 6.8, z + 12.65, .36, G);
+  // Tresorraum aus Stahl, da kommt nur durch die Tür rein
+  box(x - 6, y, z - 8.8, x - 5.4, y + 4.4, z - 1, S, FEST); box(x + 5.4, y, z - 8.8, x + 6, y + 4.4, z - 1, S, FEST); box(x - 5.4, y, z - 8.8, x + 5.4, y + 4.4, z - 8.4, S, FEST); box(x - 6, y + 4.4, z - 8.8, x + 6, y + 4.8, z - 1, S, FEST);
+  box(x - 5.4, y, z - 1.5, x - 1.3, y + 4.4, z - 1, S, FEST); box(x + 1.3, y, z - 1.5, x + 5.4, y + 4.4, z - 1, S, FEST); box(x - 1.3, y + 3, z - 1.5, x + 1.3, y + 4.4, z - 1, S, FEST); tresorTuer(x - 1.3, y, z - 1.25, x + 1.3, 3, 'Bonzen-Bank', 900);
+  box(x - 5.3, y, z - 8.3, x + 5.3, y + .03, z - 1.6, 0x7f1d1d, { deko: true }); for (const a of [-4.4, 4.4]) for (const b of [-7.4, -5.6, -3.8]) barren(x + a, y, z + b, 4);
+  goldTruhe(x - 2.3, y, z - 5.6); goldTruhe(x, y, z - 5.6); goldTruhe(x + 2.3, y, z - 5.6);
+  // Schalter, Teppich und Seile
+  for (const a of [-9.5, 6.5]) { const t = box(x + a, y, z - .4, x + a + 3, y + 1.15, z + .5, 0x7a4a26, { hp: 120 }); t.anhang = [box(x + a - .1, y + 1.15, z - .5, x + a + 3.1, y + 1.25, z + .6, M, { deko: true }), box(x + a + .3, y + 1.25, z - .1, x + a + 2.7, y + 2.1, z - .04, 0x9fdcf5, { deko: true })]; }
+  box(x - 1.4, y, z - .8, x + 1.4, y + .03, z + 12, 0xb3202c, { deko: true }); for (const a of [-1.9, 1.9]) for (const b of [1, 3.5, 6]) box(x + a - .07, y, z + b - .07, x + a + .07, y + 1, z + b + .07, G, { deko: true });
+  goldBeute(x - 8, y, z + 3); goldBeute(x + 8, y, z + 5.5); goldBeute(x - 8, y, z - 5); truhe(x + 9, y, z - 6, 1); beute(x + 4, y, z + 4);
+  parkPlaetze.push([x + 17, z + 6, 0, 2], [x - 17, z + 6, 0, 0]);
+}
+{ // Geheim-Bunker: Beton, Stahltür, Sandsäcke und eine Antenne
+  const { x, z, h } = ORTE[22], y = h + .1, B = 0x7d8471, B2 = 0x69705f;
+  box(x - 9, h - 2, z - 8, x + 9, y, z + 7, 0x8a8f80, FEST); aufKarte(x - 9, z - 8, x + 9, z + 7, B);
+  box(x - 9, y, z - 8, x - 8, y + 4, z + 7, B, FEST); box(x + 8, y, z - 8, x + 9, y + 4, z + 7, B, FEST); box(x - 8, y, z - 8, x + 8, y + 4, z - 7, B, FEST); box(x - 8, y, z + 6, x - 1.4, y + 4, z + 7, B, FEST); box(x + 1.4, y, z + 6, x + 8, y + 4, z + 7, B, FEST); box(x - 1.4, y + 2.9, z + 6, x + 1.4, y + 4, z + 7, B, FEST);
+  box(x - 9.4, y + 4, z - 8.4, x + 9.4, y + 4.7, z + 7.4, B2, FEST); box(x - 6, y + 4.7, z - 5, x + 6, y + 5.5, z + 4, 0x5f7a45, FEST); tresorTuer(x - 1.4, y, z + 6.6, x + 1.4, 2.9, 'Geheim-Bunker', 600);
+  schrift('GEHEIM', x, y + 5.6, z + 3.6, .3, 0xff4d4d); for (let i = 0; i < 8; i++) box(x - 9.4 + i * 2.35, y + 4.2, z + 7.4, x - 8.2 + i * 2.35, y + 4.5, z + 7.46, 0xffd23f, { deko: true });
+  goldTruhe(x - 3.5, y, z - 3.5); goldTruhe(x + 3.5, y, z - 3.5); goldBeute(x, y, z - 5); goldBeute(x, y, z + 1); goldBeute(x + 4.5, y, z + 2.5);
+  kiste(x - 6.6, z - 5.6, 1.3, 0x5c6b45, y); kiste(x - 6.6, z - 4, 1, 0x5c6b45, y); kiste(x + 6.6, z - 5.6, 1.4, 0x5c6b45, y); box(x - 7.4, y, z + 1, x - 6, y + 1.5, z + 4, 0x343a40, { hp: 120 }); for (let i = 0; i < 6; i++) box(x - 6, y + .5 + i % 2 * .5, z + 1.2 + i * .45, x - 5.95, y + .7 + i % 2 * .5, z + 1.45 + i * .45, [0x7dff6b, 0xff4d4d, 0xffd23f][i % 3], { deko: true });
+  for (const [a, b] of [[-7, 12], [-4.6, 12.6], [4.6, 12.6], [7, 12], [-13, 3], [13, 3], [-13, -4], [13, -4]]) { const s = box(x + a - 1.1, h - .3, z + b - .5, x + a + 1.1, h + 1, z + b + .5, 0xcbb88a, { hp: 140, art: 'kiste' }); s.anhang = [box(x + a - 1.15, h + .3, z + b - .55, x + a + 1.15, h + .38, z + b + .55, 0x9c8a5e, { deko: true })]; }
+  box(x + 12, h - 1, z - 11, x + 12.4, h + 12, z - 10.6, 0xb0bec5, FEST); for (let i = 0; i < 4; i++) box(x + 10.8 + i * .3, h + 5 + i * 2, z - 10.9, x + 13.6 - i * .3, h + 5.15 + i * 2, z - 10.7, 0xe63946, { deko: true }); truhe(x - 13, h, z - 9, .8); parkPlaetze.push([x + 16, z + 9, 0, 1]);
+}
+{ // Museum Mumpitz: große Halle mit Saurier-Skelett und goldenen Pokalen
+  const { x, z, h } = ORTE[23], y = h + .2, M = 0xe8c7a0, D = 0x7b2d42, W = 0xfdf6e3, G = 0xffd23f, f = m => [m - 1, m + 1, 1.2, 3.8];
+  box(x - 14, h - 2, z - 10, x + 14, y, z + 10, 0xcfc4b2, FEST); aufKarte(x - 13, z - 9, x + 13, z + 9, D);
+  wand('x', z + 9, x - 13, x + 13, y, 6, M, [f(x - 9), f(x - 4.5), [x - 1.8, x + 1.8, 0, 3.6], f(x + 4.5), f(x + 9)], 1, D); wand('x', z - 9, x - 13, x + 13, y, 6, M, [f(x - 7), [x - 1, x + 1, 0, 2.8], f(x + 7)], -1, D);
+  wand('z', x - 13, z - 9, z + 9, y, 6, M, [f(z - 4), f(z + 4)], -1, D); wand('z', x + 13, z - 9, z + 9, y, 6, M, [f(z - 4), f(z + 4)], 1, D);
+  for (const a of [-12.7, 12.7]) for (const b of [-8.7, 8.7]) box(x + a - .5, y, z + b - .5, x + a + .5, y + 6, z + b + .5, W, FEST);
+  box(x - 13.6, y + 6, z - 9.6, x + 13.6, y + 6.5, z - 3, D, FEST); box(x - 13.6, y + 6, z + 3, x + 13.6, y + 6.5, z + 9.6, D, FEST); box(x - 13.6, y + 6, z - 3, x - 8, y + 6.5, z + 3, D, FEST); box(x + 8, y + 6, z - 3, x + 13.6, y + 6.5, z + 3, D, FEST); // in der Mitte ist das Dach offen: da kann man reinfliegen!
+  schrift('MUSEUM', x, y + 6.7, z + 9.3, .4, G);
+  // Skelett auf einem Podest
+  box(x - 4.5, y, z - 1.3, x + 4.5, y + .5, z + 1.3, 0x5a3e2b, FEST); const k = (...a) => box(...a, W, { deko: true }); for (let i = 0; i < 9; i++) k(x - 3.6 + i * .75, y + 2.5 + Math.sin(i * .5) * .35, z - .14, x - 3 + i * .75, y + 2.8 + Math.sin(i * .5) * .35, z + .14);
+  for (let i = 0; i < 4; i++) for (const q of [-1, 1]) k(x - 1.4 + i * .75, y + 1.6, z + q * .55 - .07, x - 1.25 + i * .75, y + 2.8, z + q * .55 + .07); for (const a of [-1.5, 1.4]) for (const q of [-.5, .5]) k(x + a - .13, y + .5, z + q - .13, x + a + .13, y + 1.7, z + q + .13);
+  k(x + 3.1, y + 2.6, z - .4, x + 4.4, y + 3.4, z + .4); k(x + 3.3, y + 2.25, z - .3, x + 4.3, y + 2.45, z + .3); for (const q of [-.42, .36]) box(x + 3.6, y + 3, z + q, x + 3.85, y + 3.22, z + q + .06, 0x111111, { deko: true });
+  for (const [a, b] of [[-9, -5], [9, -5], [-9, 5], [9, 5]]) { const p = box(x + a - .5, y, z + b - .5, x + a + .5, y + 1.1, z + b + .5, W, { hp: 100 }), d = (...q) => p.anhang.push(box(...q, G, { deko: true })), X = x + a, Z = z + b; p.anhang = []; d(X - .1, y + 1.1, Z - .1, X + .1, y + 1.5, Z + .1); d(X - .3, y + 1.5, Z - .3, X + .3, y + 2, Z + .3); d(X - .5, y + 1.6, Z - .06, X + .5, y + 1.8, Z + .06); goldBeute(X + (a > 0 ? -1.5 : 1.5), y, Z); }
+  goldTruhe(x - 10.5, y, z); goldTruhe(x + 10.5, y, z); truhe(x + 4, y, z - 7, .8); beute(x - 4, y, z + 6); parkPlaetze.push([x - 18, z + 5, 0, 3], [x + 18, z + 5, 0, 0]);
+}
+{ // Goldmine: ein Felsberg mit Tunnel, Schienen und Lore
+  const { x, z, h: y } = ORTE[24], S = [0x7d7f86, 0x8d8f94, 0x6f7178], G = 0xffd23f;
+  box(x - 11, y - 1, z - 11, x - 2.6, y + 3.4, z + 9, S[0], FEST); box(x + 7, y - 1, z - 11, x + 12, y + 3.4, z + 9, S[0], FEST); box(x + 2.6, y - 1, z + 1.5, x + 7, y + 3.4, z + 9, S[1], FEST); box(x + 2.6, y - 1, z - 11, x + 7, y + 3.4, z - 6.5, S[1], FEST); aufKarte(x - 11, z - 11, x + 12, z + 9, S[0]); // rechts vom Gang ist die Schatzkammer
+  box(x - 11, y + 3.4, z - 11, x + 12, y + 5, z + 9, S[2], FEST); box(x - 8.5, y + 5, z - 9, x + 9, y + 6.8, z + 6.5, S[1], FEST); box(x - 5.5, y + 6.8, z - 6.5, x + 5, y + 8.6, z + 3.5, S[0], FEST); box(x - 3, y + 8.6, z - 4, x + 2, y + 10, z + 1, 0xe9ecef, FEST);
+  for (const b of [-10.8, -5, .5, 5, 8.9]) { for (const q of [-2.6, 2.3]) box(x + q, y, z + b, x + q + .3, y + 3, z + b + .3, 0x7a4a26, { deko: true }); box(x - 2.8, y + 2.95, z + b - .05, x + 2.8, y + 3.35, z + b + .35, 0x8a5a34, { deko: true }); }
+  for (const q of [-.75, .65]) box(x + q, y, z - 13, x + q + .1, y + .16, z + 16, 0xb0bec5, { deko: true }); for (let i = 0; i < 20; i++) box(x - 1.1, y, z - 12.6 + i * 1.45, x + 1.1, y + .08, z - 12.3 + i * 1.45, 0x6b4423, { deko: true });
+  const l = box(x - .9, y + .3, z + 11.5, x + .9, y + 1.3, z + 13.7, 0x4a5568, { hp: 140, art: 'kiste' }); l.anhang = [box(x - .75, y + 1.3, z + 11.7, x + .75, y + 1.6, z + 13.5, G, { deko: true }), box(x - .4, y + 1.6, z + 12.1, x + .5, y + 1.85, z + 13, 0xffc021, { deko: true })];
+  for (let i = 0; i < 26; i++) { const a = i % 2 ? 2.6 : -2.72, b = zw(-10, 8), v = zw(.3, 2.6), g = zw(.15, .4); if (a > 0 && b > -6.8 && b < 1.8) continue; box(x + a - .06, y + v, z + b, x + a + .16, y + v + g, z + b + g, G, { deko: true }); } for (let i = 0; i < 16; i++) { const w = i * .39, a = zw(.2, .5); box(x + Math.cos(w) * 9, y + 5, z - 1 + Math.sin(w) * 8, x + Math.cos(w) * 9 + a, y + 5 + a * 1.5, z - 1 + Math.sin(w) * 8 + a, G, { deko: true }); }
+  schrift('GOLD', x, y + 3.6, z + 9.02, .26, G); for (const b of [-5.6, .7]) barren(x + 5.8, y, z + b, 4); goldTruhe(x + 5, y, z - 4); goldTruhe(x + 5, y, z - 1.2); goldBeute(x, y, z - 7); goldBeute(x - 1, y, z + 4); goldBeute(x, y + 10, z - 1.5); truhe(x - 14, y, z + 6, .8);
+  kiste(x + 5, z + 13, 1.3); kiste(x + 6.5, z + 12.4, 1); parkPlaetze.push([x - 14, z + 13, 0, 1]);
 }
 function R2() { return zuf() < .5; }
 

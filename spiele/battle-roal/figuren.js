@@ -278,7 +278,9 @@ export function lichtstrahl(farbe, radius, hoch, staerke = .45) {
   const m = new THREE.Mesh(strahlForm, strahlMat[farbe + '/' + staerke] ??= new THREE.MeshBasicMaterial({ color: farbe, map: lichtBild, transparent: true, opacity: staerke, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
   m.scale.set(radius, hoch, radius); return m;
 }
-export function baueTruhe() {
+const goldMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, color: 0xffe9a0, emissive: 0xb87a00, emissiveIntensity: .75 });
+export function baueTruhe(gold) {
+  if (gold) { const g = baueTruhe(), [u, o] = g.children, s = lichtstrahl(0xffc53a, .75, 2.6, .5); u.material = o.material = goldMat; s.position.y = .1; g.add(s); g.userData.schein = s; g.scale.setScalar(1.25); return g; }
   const g = new THREE.Group(), u = new THREE.Mesh(truheUnten, farbMat), o = new THREE.Mesh(truheOben, farbMat), l = lichtstrahl(0xffd76a, .5, 1.5, .5);
   o.position.set(0, .53, .35); u.castShadow = o.castShadow = true; l.scale.z = .3; l.position.y = .42; l.visible = false; g.add(u, o, l); g.userData = { deckel: o, licht: l }; return g;
 }
