@@ -146,7 +146,7 @@ export function autosStarten(S) {
     for (const b of liste) if (b !== a && b.fahrer && Math.abs(b.y - a.y) < 2) {
       const dx = a.x - b.x, dz = a.z - b.z, d = Math.hypot(dx, dz) || 1, m = 3.1 - d; if (m <= 0) continue; const nx = dx / d, nz = dz / d, rein = -((a.vx - b.vx) * nx + (a.vz - b.vz) * nz);
       if (!anstoss(a, a.x + nx * m, a.z + nz * m, drin)) { a.x += nx * m; a.z += nz * m; } if (rein <= 0) continue; a.vx += nx * rein * .8; a.vz += nz * rein * .8;
-      if (rein > 6 && !(a.bums > S.zeit())) { a.bums = S.zeit() + .5; if (mich) S.wackle(.5); S.zisch(700, .35, .7 * S.lautBei(a.x, a.z)); S.spritz(a.x - nx * 1.5, a.y + .8, a.z - nz * 1.5, [0xffd23f, 0xffffff], 9, 5, .1); if (!b.fahrer.fern && !S.freund(c, b.fahrer)) treffer(b, rein * t.wucht * .4, c); treffer(a, rein * 2, b.fahrer.fern ? null : b.fahrer); if (a.kaputt) return; }
+      if (rein > 6 && !(a.bums > S.zeit())) { a.bums = S.zeit() + .5; if (mich) S.wackle(.5); S.zisch(700, .35, .7 * S.lautBei(a.x, a.z)); S.spritz(a.x - nx * 1.5, a.y + .8, a.z - nz * 1.5, [0xffd23f, 0xffffff], 9, 5, .1); const bf = b.fahrer; if (!bf.fern && !S.freund(c, bf)) treffer(b, rein * t.wucht * .4, c); treffer(a, rein * 2, bf.fern ? null : bf); if (a.kaputt) return; }
     }
     a.x = klemm(a.x, -GRENZE, GRENZE); a.z = klemm(a.z, -GRENZE, GRENZE);
     // Hoch und runter: Über Kuppen hebt das Auto ab
