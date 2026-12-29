@@ -24,3 +24,4 @@
 - `assets/sounds/drache_besiegt_v1.ogg` – KI-Soundeffekt (Stable Audio 3), Prompt: "giant beast long falling groan fading out, then heavy body thud on the ground", Seed 1406305363, 2026-12-29
 - `assets/sounds/drache_besiegt_v2.ogg` – KI-Soundeffekt (Stable Audio 3), Prompt: "giant beast long falling groan fading out, then heavy body thud on the ground", Seed 392623691, 2026-12-29
 - `assets/sounds/drache_besiegt_v3.ogg` – KI-Soundeffekt (Stable Audio 3), Prompt: "giant beast long falling groan fading out, then heavy body thud on the ground", Seed 805239367, 2026-12-29
+- `assets/sounds/drache_bruellen_v4.ogg` – in der Werkbank bearbeitet aus `assets/sounds/drache_bruellen_v1.ogg`, 2026-12-29
