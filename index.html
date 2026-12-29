@@ -7,9 +7,20 @@
   <style>
     body { font-family: system-ui, sans-serif; background: #1b1f3a; color: #fff; max-width: 40rem; margin: 2rem auto; padding: 0 1rem; }
     a { color: #ffd166; font-size: 1.3rem; }
+    #werkbank { position: fixed; top: 1rem; right: 1rem; padding: 0.5rem 1rem; border: 2px solid #ffd166; border-radius: 0.6rem; background: #1b1f3a; font-size: 1.1rem; text-decoration: none; }
+    #werkbank[hidden] { display: none; }
   </style>
 </head>
 <body>
+  <!-- Nur auf dem eigenen PC sichtbar, im Internet bleibt der Link versteckt -->
+  <a id="werkbank" target="_blank" rel="noopener" hidden>🛠️ Werkbank</a>
+  <script>
+    if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
+      const link = document.getElementById('werkbank');
+      link.href = 'http://' + location.hostname + ':8090';
+      link.hidden = false;
+    }
+  </script>
   <h1>🎮 Spiele von Lukas</h1>
   <ul>
     <!-- Hier kommen die Links zu den Spielen hin, z. B. <li><a href="spiele/weltraum/">Weltraum</a></li> -->
