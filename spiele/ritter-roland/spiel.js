@@ -863,6 +863,11 @@ function ton(freq, dauer, typ = 'square', lautstaerke = 0.1, freqEnde) {
   o.start(); o.stop(audio.currentTime + dauer);
 }
 const melodie = (noten, abstand = 140, typ = 'sine') => noten.forEach((f, i) => setTimeout(() => ton(f, 0.3, typ, 0.15), i * abstand));
+// Drachen-Sounds aus Dateien
+const dracheToene = {};
+for (const [name, datei] of Object.entries({ bruellen: 'bruellen_v1', feuer: 'feuer_v1', aua: 'aua_v1', besiegt: 'besiegt_v3' }))
+  dracheToene[name] = new Audio(`assets/sounds/drache_${datei}.ogg`);
+function dracheTon(name) { dracheToene[name].cloneNode().play().catch(() => {}); }
 const sounds = {
   schwung: () => ton(600, 0.15, 'sawtooth', 0.05, 150),
   treffer: () => ton(200, 0.25, 'square', 0.1, 60),
@@ -1518,9 +1523,10 @@ function spielLogik(dt, zeit) {
           drache.hp--;
           drache.blink = 0.3;
           sounds.treffer();
+          if (drache.hp > 0) dracheTon('aua');
           if (drache.hp <= 0) {
             drache.lebt = false;
-            sounds.brüllen();
+            dracheTon('besiegt');
             nachricht('Der Drache ist besiegt! 🐉💫 Hol dir den Schlüssel!');
             neuerSchluessel(drache.mesh.position.x + 6, drache.mesh.position.z, 'drache');
             for (const f of feuerbaelle) szene.remove(f.mesh);
@@ -1671,7 +1677,7 @@ function spielLogik(dt, zeit) {
     const abstand = zuRoland.length();
     const warAktiv = drache.aktiv;
     drache.aktiv = abstand < 60;
-    if (drache.aktiv && !warAktiv) { sounds.brüllen(); nachricht('ROAAAR! 🐉🔥'); }
+    if (drache.aktiv && !warAktiv) { dracheTon('bruellen'); nachricht('ROAAAR! 🐉🔥'); }
     if (drache.aktiv) {
       // Zum Ritter drehen
       const zielWinkel = Math.atan2(zuRoland.x, zuRoland.z);
@@ -1694,7 +1700,7 @@ function spielLogik(dt, zeit) {
         mesh.position.copy(start);
         szene.add(mesh);
         feuerbaelle.push({ mesh, tempo: ziel.sub(start).normalize().multiplyScalar(22), zeit: 4 });
-        sounds.feuer();
+        dracheTon('feuer');
         drache.kiefer.rotation.x = 0.6;
       }
       // Beißen, wenn man zu nah ist
