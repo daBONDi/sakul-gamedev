@@ -600,6 +600,42 @@ for (const [bx, bz] of [[-0.4, 1], [0.4, 1], [-0.4, -1], [0.4, -1]]) {
   const huf = klotz(0.34, 0.25, 0.36, dunkel); huf.position.y = -1.27;
   gelenk.add(bein, huf); pferd.add(gelenk); pferdeBeine.push(gelenk);
 }
+// 3D-Pferd: die vier Beine werden abgeschnitten und an die Gelenke gehängt
+new GLTFLoader().load('assets/models/pferd_v1.glb', (gltf) => {
+  const modell = gltf.scene;
+  const licht = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment()).texture;
+  modell.traverse(o => { if (o.isMesh) { o.material.envMap = licht; o.material.envMapIntensity = 2.5; o.material.needsUpdate = true; } });
+  const kiste = new THREE.Box3().setFromObject(modell);
+  modell.scale.setScalar(3.6 / (kiste.max.y - kiste.min.y));
+  kiste.setFromObject(modell);
+  const mitte = kiste.getCenter(new THREE.Vector3());
+  modell.position.set(-mitte.x, -kiste.min.y, -mitte.z);
+  modell.updateMatrixWorld(true);
+
+  pferd.traverse(o => { if (o.isMesh) o.visible = false; });   // Klötzchen-Pferd verstecken
+  pferdeBeine.forEach((g, i) => g.position.set(i % 2 ? 0.3 : -0.3, 1.45, i < 2 ? 0.5 : -1.1));
+  modell.traverse(o => {
+    if (!o.isMesh) return;
+    const geo = o.geometry.clone().applyMatrix4(o.matrixWorld);
+    const p = geo.attributes.position, idx = geo.index.array;
+    const teile = [[], [], [], [], []];   // vorne links, vorne rechts, hinten links, hinten rechts, Rumpf
+    for (let i = 0; i < idx.length; i += 3) {
+      const d = [idx[i], idx[i + 1], idx[i + 2]];
+      const x = (p.getX(d[0]) + p.getX(d[1]) + p.getX(d[2])) / 3;
+      const y = (p.getY(d[0]) + p.getY(d[1]) + p.getY(d[2])) / 3;
+      const z = (p.getZ(d[0]) + p.getZ(d[1]) + p.getZ(d[2])) / 3;
+      const schweifTeil = z < -1.4 && Math.abs(x) < 0.22;
+      teile[y < 1.45 && !schweifTeil ? (z > -0.5 ? 0 : 2) + (x < 0 ? 0 : 1) : 4].push(...d);
+    }
+    teile.forEach((index, nr) => {
+      const g = geo.clone(); g.setIndex(index);
+      const mesh = new THREE.Mesh(g, o.material);
+      const gelenk = pferdeBeine[nr];
+      if (gelenk) g.translate(-gelenk.position.x, -gelenk.position.y, -gelenk.position.z);
+      (gelenk || pferd).add(mesh);
+    });
+  });
+});
 function pferdInDenStall() {
   pferd.position.set(STALL.x - 1, 0, STALL.z);
   pferd.rotation.y = -Math.PI / 2;
@@ -1362,7 +1398,7 @@ function aufAbsteigen() {
     roland.rotation.y = pferd.rotation.y;
     pferd.position.set(0, 0, 0); pferd.rotation.y = 0;
     roland.add(pferd);
-    figur.position.y = 1.3;
+    figur.position.y = 1.55;
     beine[0].rotation.set(-0.3, 0, -0.5); beine[1].rotation.set(-0.3, 0, 0.5);
     sounds.wiehern();
     nachricht('Hü-hott! 🐴 (E zum Absteigen)');
@@ -1642,10 +1678,10 @@ function spielLogik(dt, zeit) {
 
   if (vor !== 0) laufPhase += dt * (reitet ? 14 : 10); else laufPhase *= 0.8;
   if (reitet) {
-    pferdeBeine[0].rotation.x = Math.sin(laufPhase) * 0.7;
-    pferdeBeine[1].rotation.x = Math.sin(laufPhase + 0.5) * 0.7;
-    pferdeBeine[2].rotation.x = -Math.sin(laufPhase) * 0.7;
-    pferdeBeine[3].rotation.x = -Math.sin(laufPhase + 0.5) * 0.7;
+    pferdeBeine[0].rotation.x = Math.sin(laufPhase) * 0.5;
+    pferdeBeine[1].rotation.x = Math.sin(laufPhase + 0.5) * 0.5;
+    pferdeBeine[2].rotation.x = -Math.sin(laufPhase) * 0.5;
+    pferdeBeine[3].rotation.x = -Math.sin(laufPhase + 0.5) * 0.5;
     roland.position.y = Math.abs(Math.sin(laufPhase)) * 0.3;
     schweif.rotation.x = -0.3 - Math.abs(Math.sin(laufPhase)) * 0.5;
   } else {
