@@ -731,11 +731,60 @@ for (let n = 0; n < 110; n++) {
 function koboldAnziehen(k) {
   if (!koboldModell) return;
   for (const teil of k.koerperTeile) teil.visible = false;
-  k.mesh.add(koboldModell.clone());
+  k.figur = koboldModell.clone();
+  Object.assign(k, { schritt: 0, schwung: 0, altX: k.mesh.position.x, altZ: k.mesh.position.z });
+  k.mesh.add(k.figur);
   const krone = k.mesh.getObjectByName('krone');
   if (krone) {   // Krone und Zacken ein Stück höher, auf den neuen Kopf
     for (const teil of k.mesh.children) if (teil === krone || (teil.geometry?.type === 'ConeGeometry' && teil.position.y === 2.75)) teil.position.y += 0.15;
   }
+}
+// Das Modell ist aus einem Stück. Damit er laufen kann, schneiden wir die zwei Beine ab
+// und hängen jedes an ein eigenes Hüftgelenk.
+const HUEFTE = 0.8;   // Höhe der Hüfte (der Kobold ist 2.5 groß)
+function koboldZerlegen(modell) {
+  const figur = new THREE.Group();
+  const beine = { l: new THREE.Group(), r: new THREE.Group() };
+  beine.l.name = 'bein_l'; beine.r.name = 'bein_r';
+  beine.l.position.y = beine.r.position.y = HUEFTE;
+  figur.add(beine.l, beine.r);
+  modell.updateMatrixWorld(true);
+  modell.traverse(o => {
+    if (!o.isMesh) return;
+    const geo = o.geometry.clone().applyMatrix4(o.matrixWorld);
+    const p = geo.attributes.position, idx = geo.index.array;
+    const teile = { rumpf: [], l: [], r: [] };
+    for (let i = 0; i < idx.length; i += 3) {
+      const d = [idx[i], idx[i + 1], idx[i + 2]];
+      const x = (p.getX(d[0]) + p.getX(d[1]) + p.getX(d[2])) / 3;
+      const y = (p.getY(d[0]) + p.getY(d[1]) + p.getY(d[2])) / 3;
+      // Unten alles, weiter oben nur die Mitte (sonst gehen die Messer mit)
+      const bein = y < 0.58 || (y < HUEFTE && Math.abs(x) < 0.33);
+      teile[bein ? (x < 0 ? 'l' : 'r') : 'rumpf'].push(...d);
+    }
+    for (const [name, index] of Object.entries(teile)) {
+      const g = geo.clone(); g.setIndex(index);
+      const mesh = new THREE.Mesh(g, o.material);
+      if (name === 'rumpf') figur.add(mesh);
+      else { g.translate(0, -HUEFTE, 0); beine[name].add(mesh); }
+    }
+  });
+  return figur;
+}
+// Beine schwingen, wenn der Kobold sich bewegt
+function koboldLaufen(k, dt) {
+  const figur = k.figur;
+  if (!figur) return;
+  const weg = Math.hypot(k.mesh.position.x - k.altX, k.mesh.position.z - k.altZ);
+  k.altX = k.mesh.position.x; k.altZ = k.mesh.position.z;
+  const laeuftGerade = k.lebt && weg > dt * 0.5 && weg < 3;
+  k.schwung += ((laeuftGerade ? 1 : 0) - k.schwung) * Math.min(1, dt * 10);
+  if (laeuftGerade) k.schritt += weg * 2.6 / k.groesse;
+  const winkel = Math.sin(k.schritt) * 0.5 * k.schwung;
+  figur.getObjectByName('bein_l').rotation.x = winkel;
+  figur.getObjectByName('bein_r').rotation.x = -winkel;
+  figur.position.y = Math.abs(Math.cos(k.schritt)) * 0.1 * k.schwung;   // leichtes Hüpfen
+  figur.rotation.z = Math.sin(k.schritt) * 0.06 * k.schwung;            // wackeln
 }
 new GLTFLoader().load('assets/models/kobold_v1.glb', (gltf) => {
   const modell = gltf.scene;
@@ -746,7 +795,7 @@ new GLTFLoader().load('assets/models/kobold_v1.glb', (gltf) => {
   kiste.setFromObject(modell);
   const mitte = kiste.getCenter(new THREE.Vector3());
   modell.position.set(-mitte.x, -kiste.min.y, -mitte.z);
-  koboldModell = new THREE.Group().add(modell);
+  koboldModell = koboldZerlegen(modell);
   kobolde.forEach(koboldAnziehen);
 });
 
@@ -1796,6 +1845,7 @@ function schleife() {
 
   // Umgefallene Kobolde verschwinden, getroffene blinken
   for (const k of kobolde) {
+    koboldLaufen(k, dt);
     if (!k.lebt && k.mesh.parent) {
       k.umfallen += dt * 4;
       k.mesh.rotation.x = Math.min(k.umfallen, Math.PI / 2);
