@@ -517,6 +517,62 @@ const schulter = new THREE.Group(); schulter.position.set(0.8, 2.4, 0);
   schulter.add(arm, klinge, griff);
 }
 figur.add(schulter);
+const armLinks = new THREE.Group();
+figur.add(armLinks);
+
+// 3D-Ritter und 3D-Schwert. Die Arme und Beine werden aus dem Modell geschnitten und an die
+// Gelenke gehängt. Klappt das Laden nicht, bleiben die Klötzchen.
+Promise.all(['ritter_v1', 'schwert_v2'].map(n => new GLTFLoader().loadAsync(`assets/models/${n}.glb`))).then(([ritterDatei, schwertDatei]) => {
+  const licht = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment()).texture;
+  // Modell auf die gewünschte Höhe bringen, Füße auf 0, Mitte in die Mitte
+  function vorbereiten(modell, hoehe) {
+    modell.traverse(o => { if (o.isMesh) { o.material.envMap = licht; o.material.envMapIntensity = 1.6; o.material.needsUpdate = true; } });
+    const kiste = new THREE.Box3().setFromObject(modell);
+    modell.scale.setScalar(hoehe / (kiste.max.y - kiste.min.y));
+    kiste.setFromObject(modell);
+    const mitte = kiste.getCenter(new THREE.Vector3());
+    modell.position.set(-mitte.x, -kiste.min.y, -mitte.z);
+    modell.updateMatrixWorld(true);
+  }
+  const ritter = ritterDatei.scene, schwert = schwertDatei.scene;
+  vorbereiten(ritter, 3.6);
+  vorbereiten(schwert, 2.4);
+
+  // Klötzchen verstecken
+  figur.traverse(o => { if (o.isMesh) o.visible = false; });
+  const gelenke = { beinL: beine[0], beinR: beine[1], armL: armLinks, armR: schulter };
+  beine[0].position.set(-0.3, 1.35, 0); beine[1].position.set(0.3, 1.35, 0);
+  armLinks.position.set(-0.5, 2.75, 0); schulter.position.set(0.5, 2.75, 0);
+
+  ritter.traverse(o => {
+    if (!o.isMesh) return;
+    const geo = o.geometry.clone().applyMatrix4(o.matrixWorld);
+    const p = geo.attributes.position, idx = geo.index.array;
+    const teile = { rumpf: [], beinL: [], beinR: [], armL: [], armR: [] };
+    for (let i = 0; i < idx.length; i += 3) {
+      const d = [idx[i], idx[i + 1], idx[i + 2]];
+      const x = (p.getX(d[0]) + p.getX(d[1]) + p.getX(d[2])) / 3;
+      const y = (p.getY(d[0]) + p.getY(d[1]) + p.getY(d[2])) / 3;
+      const arm = y > 1.45 && y < 3 && Math.abs(x) > (y < 1.75 ? 0.54 : y < 2.2 ? 0.48 : 0.42);
+      teile[arm ? (x < 0 ? 'armL' : 'armR') : y < 1.25 ? (x < 0 ? 'beinL' : 'beinR') : 'rumpf'].push(...d);
+    }
+    for (const [name, index] of Object.entries(teile)) {
+      const g = geo.clone(); g.setIndex(index);
+      const mesh = new THREE.Mesh(g, o.material);
+      const gelenk = gelenke[name];
+      if (gelenk) g.translate(-gelenk.position.x, -gelenk.position.y, 0);
+      (gelenk || figur).add(mesh);
+    }
+  });
+
+  // Schwert in die Hand: am Griff festhalten, Spitze nach vorne
+  schwert.position.y -= 0.36;
+  const halter = new THREE.Group();
+  halter.add(schwert);
+  halter.rotation.x = Math.PI / 2;
+  halter.position.set(0.15, -1.1, 0.05);
+  schulter.add(halter);
+});
 const START = new THREE.Vector3(0, 0, 425);
 roland.position.copy(START);
 szene.add(roland);
@@ -1597,6 +1653,7 @@ function spielLogik(dt, zeit) {
     beine[0].rotation.x = Math.sin(laufPhase) * 0.6;
     beine[1].rotation.x = -Math.sin(laufPhase) * 0.6;
   }
+  armLinks.rotation.x = reitet ? -0.5 : -beine[0].rotation.x * 0.7;   // linker Arm schwingt mit
 
   // --- Schwert schwingen ---
   if (tasten.schlag && schlagZeit <= 0) {
