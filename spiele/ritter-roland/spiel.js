@@ -732,7 +732,7 @@ function koboldAnziehen(k) {
   if (!koboldModell) return;
   for (const teil of k.koerperTeile) teil.visible = false;
   k.figur = koboldModell.clone();
-  Object.assign(k, { schritt: 0, schwung: 0, altX: k.mesh.position.x, altZ: k.mesh.position.z });
+  Object.assign(k, { schritt: 0, schwung: 0, hau: 0, altX: k.mesh.position.x, altZ: k.mesh.position.z });
   k.mesh.add(k.figur);
   const krone = k.mesh.getObjectByName('krone');
   if (krone) {   // Krone und Zacken ein Stück höher, auf den neuen Kopf
@@ -741,36 +741,48 @@ function koboldAnziehen(k) {
 }
 // Das Modell ist aus einem Stück. Damit er laufen kann, schneiden wir die zwei Beine ab
 // und hängen jedes an ein eigenes Hüftgelenk.
+const SCHULTER = 1.5;
 const HUEFTE = 0.8;   // Höhe der Hüfte (der Kobold ist 2.5 groß)
 function koboldZerlegen(modell) {
   const figur = new THREE.Group();
   const beine = { l: new THREE.Group(), r: new THREE.Group() };
   beine.l.name = 'bein_l'; beine.r.name = 'bein_r';
   beine.l.position.y = beine.r.position.y = HUEFTE;
-  figur.add(beine.l, beine.r);
+  const arme = { al: new THREE.Group(), ar: new THREE.Group() };
+  arme.al.name = 'arm_l'; arme.ar.name = 'arm_r';
+  arme.al.position.set(-0.38, SCHULTER, 0); arme.ar.position.set(0.38, SCHULTER, 0);
+  figur.add(beine.l, beine.r, arme.al, arme.ar);
   modell.updateMatrixWorld(true);
   modell.traverse(o => {
     if (!o.isMesh) return;
     const geo = o.geometry.clone().applyMatrix4(o.matrixWorld);
     const p = geo.attributes.position, idx = geo.index.array;
-    const teile = { rumpf: [], l: [], r: [] };
+    const teile = { rumpf: [], l: [], r: [], al: [], ar: [] };
     for (let i = 0; i < idx.length; i += 3) {
       const d = [idx[i], idx[i + 1], idx[i + 2]];
       const x = (p.getX(d[0]) + p.getX(d[1]) + p.getX(d[2])) / 3;
       const y = (p.getY(d[0]) + p.getY(d[1]) + p.getY(d[2])) / 3;
       // Unten alles, weiter oben nur die Mitte (sonst gehen die Messer mit)
       const bein = y < 0.58 || (y < HUEFTE && Math.abs(x) < 0.33);
-      teile[bein ? (x < 0 ? 'l' : 'r') : 'rumpf'].push(...d);
+      // Arme mit Messern: je nach Höhe beginnt der Arm weiter innen oder außen
+      const rand = y < 0.75 ? 0.36 : y < 1.0 ? 0.42 : y < 1.4 ? 0.45 : 0.42;
+      const arm = Math.abs(x) > rand && y > 0.57 && y < 1.85;
+      teile[arm ? (x < 0 ? 'al' : 'ar') : bein ? (x < 0 ? 'l' : 'r') : 'rumpf'].push(...d);
     }
     for (const [name, index] of Object.entries(teile)) {
       const g = geo.clone(); g.setIndex(index);
       const mesh = new THREE.Mesh(g, o.material);
       if (name === 'rumpf') figur.add(mesh);
-      else { g.translate(0, -HUEFTE, 0); beine[name].add(mesh); }
+      else {
+        const gelenk = beine[name] || arme[name];
+        g.translate(-gelenk.position.x, -gelenk.position.y, 0);
+        gelenk.add(mesh);
+      }
     }
   });
   return figur;
 }
+const HAU_DAUER = 0.5;
 // Beine schwingen, wenn der Kobold sich bewegt
 function koboldLaufen(k, dt) {
   const figur = k.figur;
@@ -785,6 +797,18 @@ function koboldLaufen(k, dt) {
   figur.getObjectByName('bein_r').rotation.x = -winkel;
   figur.position.y = Math.abs(Math.cos(k.schritt)) * 0.1 * k.schwung;   // leichtes Hüpfen
   figur.rotation.z = Math.sin(k.schritt) * 0.06 * k.schwung;            // wackeln
+  // Zuhauen: erst ausholen, dann nach unten hauen, dann zurück
+  let arm = -winkel * 0.4, beugen = 0;
+  if (k.hau > 0) {
+    k.hau -= dt;
+    const p = 1 - Math.max(k.hau, 0) / HAU_DAUER;
+    if (p < 0.4) arm = -1.6 * (p / 0.4);
+    else if (p < 0.6) { const q = (p - 0.4) / 0.2; arm = -1.6 + 2.3 * q; beugen = 0.3 * q; }
+    else { const q = (p - 0.6) / 0.4; arm = 0.7 * (1 - q); beugen = 0.3 * (1 - q); }
+  }
+  figur.getObjectByName('arm_l').rotation.x = arm;
+  figur.getObjectByName('arm_r').rotation.x = k.hau > 0 ? arm : -arm;
+  figur.rotation.x = beugen;
 }
 new GLTFLoader().load('assets/models/kobold_v1.glb', (gltf) => {
   const modell = gltf.scene;
@@ -1740,6 +1764,7 @@ function spielLogik(dt, zeit) {
     }
     if (!k.flieht && abstand < 1.8 * k.groesse && k.schlagPause <= 0 && unverwundbar <= 0) {
       k.schlagPause = 1;
+      k.hau = HAU_DAUER;
       schaden();
       const stoss = zuRoland.clone().normalize().multiplyScalar(2.5);
       bewegen(roland, stoss.x, stoss.z, 0.7);
