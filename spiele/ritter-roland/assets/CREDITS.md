@@ -12,3 +12,15 @@
 - `assets/models/drache_v1.glb` – KI-3D-Modell (TRELLIS.2), Prompt: "aus assets/bilder/drache_v3.png", Seed 2005937047, 2026-12-29
 - `assets/models/drache_v2.glb` – KI-3D-Modell (TRELLIS.2), Prompt: "aus assets/bilder/drache_v1.png", Seed 302673655, 2026-12-29
 - `assets/models/drache_v3.glb` – KI-3D-Modell (TRELLIS.2), Prompt: "aus assets/bilder/drache_v2.png", Seed 702468702, 2026-12-29
+- `assets/sounds/drache_bruellen_v1.ogg` – KI-Soundeffekt (Stable Audio 3), Prompt: "huge fantasy dragon roaring loudly, deep powerful growling roar with echo in a mountain valley", Seed 27619633, 2026-12-29
+- `assets/sounds/drache_bruellen_v2.ogg` – KI-Soundeffekt (Stable Audio 3), Prompt: "huge fantasy dragon roaring loudly, deep powerful growling roar with echo in a mountain valley", Seed 1829784452, 2026-12-29
+- `assets/sounds/drache_bruellen_v3.ogg` – KI-Soundeffekt (Stable Audio 3), Prompt: "huge fantasy dragon roaring loudly, deep powerful growling roar with echo in a mountain valley", Seed 1624341680, 2026-12-29
+- `assets/sounds/drache_feuer_v1.ogg` – KI-Soundeffekt (Stable Audio 3), Prompt: "dragon spitting a fireball, short fiery whoosh with crackling flames", Seed 819817571, 2026-12-29
+- `assets/sounds/drache_feuer_v2.ogg` – KI-Soundeffekt (Stable Audio 3), Prompt: "dragon spitting a fireball, short fiery whoosh with crackling flames", Seed 221660649, 2026-12-29
+- `assets/sounds/drache_feuer_v3.ogg` – KI-Soundeffekt (Stable Audio 3), Prompt: "dragon spitting a fireball, short fiery whoosh with crackling flames", Seed 1345789120, 2026-12-29
+- `assets/sounds/drache_aua_v1.ogg` – KI-Soundeffekt (Stable Audio 3), Prompt: "large creature short painful grunt and yelp after being hit, deep monster voice", Seed 1508838620, 2026-12-29
+- `assets/sounds/drache_aua_v2.ogg` – KI-Soundeffekt (Stable Audio 3), Prompt: "large creature short painful grunt and yelp after being hit, deep monster voice", Seed 1117626772, 2026-12-29
+- `assets/sounds/drache_aua_v3.ogg` – KI-Soundeffekt (Stable Audio 3), Prompt: "large creature short painful grunt and yelp after being hit, deep monster voice", Seed 1038433675, 2026-12-29
+- `assets/sounds/drache_besiegt_v1.ogg` – KI-Soundeffekt (Stable Audio 3), Prompt: "giant beast long falling groan fading out, then heavy body thud on the ground", Seed 1406305363, 2026-12-29
+- `assets/sounds/drache_besiegt_v2.ogg` – KI-Soundeffekt (Stable Audio 3), Prompt: "giant beast long falling groan fading out, then heavy body thud on the ground", Seed 392623691, 2026-12-29
+- `assets/sounds/drache_besiegt_v3.ogg` – KI-Soundeffekt (Stable Audio 3), Prompt: "giant beast long falling groan fading out, then heavy body thud on the ground", Seed 805239367, 2026-12-29

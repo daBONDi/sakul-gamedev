@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 // =====================================================================
 //  RITTER ROLAND – eine riesige 3D-Welt mit Aufträgen
@@ -753,6 +755,24 @@ const drache = { lebt: true, hp: 12, maxHp: 12, schussPause: 3, beissPause: 0, b
   szene.add(g);
   Object.assign(drache, { mesh: g, kopf, kiefer, fluegel, start: g.position.clone() });
 }
+// 3D-Modell laden. Klappt das nicht, bleibt der Klötzchen-Drache.
+const DRACHE_MODELL = 'assets/models/drache_v1.glb';   // oder drache_v2.glb / drache_v3.glb
+const DRACHE_DREHUNG = 0;                              // damit er mit dem Kopf nach vorne schaut
+new GLTFLoader().load(DRACHE_MODELL, (gltf) => {
+  const modell = gltf.scene;
+  const licht = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment()).texture;
+  modell.traverse(o => { if (o.isMesh) { o.material.envMap = licht; o.material.needsUpdate = true; } });
+  modell.rotation.y = DRACHE_DREHUNG;
+  const kiste = new THREE.Box3().setFromObject(modell);
+  modell.scale.setScalar(8 / (kiste.max.y - kiste.min.y));   // 8 hoch
+  kiste.setFromObject(modell);
+  const mitte = kiste.getCenter(new THREE.Vector3());
+  modell.position.set(-mitte.x, -kiste.min.y, -mitte.z);     // Füße auf den Boden
+  for (const teil of drache.mesh.children) teil.visible = false;
+  drache.mesh.add(modell);
+  drache.modell = modell;
+  drache.kopf.position.set(0, 4.5, (kiste.max.z - kiste.min.z) / 2);   // hier kommt das Feuer raus
+});
 const feuerbaelle = [];
 const feuerGeo = new THREE.SphereGeometry(0.8, 12, 10);
 const feuerMat = new THREE.MeshBasicMaterial({ color: 0xff6d00 });
@@ -1760,6 +1780,7 @@ function schleife() {
     const f = Math.sin(zeit * (drache.aktiv ? 6 : 2)) * 0.5;
     drache.fluegel[0].rotation.z = -f; drache.fluegel[1].rotation.z = f;
     drache.kiefer.rotation.x *= 0.92;
+    if (drache.modell) drache.modell.scale.y = drache.modell.scale.x * (1 + Math.sin(zeit * (drache.aktiv ? 6 : 2)) * 0.03);   // atmen
     if (drache.blink > 0) { drache.blink -= dt; drache.mesh.visible = Math.floor(drache.blink * 20) % 2 === 0; }
     else drache.mesh.visible = true;
   } else if (drache.umfallen < Math.PI / 2) {
