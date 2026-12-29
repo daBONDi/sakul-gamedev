@@ -632,6 +632,7 @@ function neuerKobold(x, z, o = {}) {
   }
   const keule = klotz(0.25, 1.3, 0.25, 0x6d4c2f); keule.position.set(0.6, 1.2, 0.3); keule.rotation.x = 0.6;
   g.add(leib, k, keule);
+  const koerperTeile = [...g.children];   // das ersetzt später das 3D-Modell
   if (o.dieb) {   // Fips hat einen Sack auf dem Rücken
     const sack = kugel(0.45, 0x8d6e63); sack.position.set(0, 1.4, -0.5); g.add(sack);
   }
@@ -642,6 +643,7 @@ function neuerKobold(x, z, o = {}) {
     for (let i = 0; i < 5; i++) { const z = kegel(0.08, 0.25, 0xffd700, 4); const w = i / 5 * Math.PI * 2; z.position.set(Math.cos(w) * 0.35, 2.75, Math.sin(w) * 0.35); g.add(z); }
     const umhang = klotz(1.1, 1.4, 0.1, 0xb71c1c); umhang.position.set(0, 1.1, -0.38);
     g.add(kr, umhang);
+    kr.name = 'krone';
   }
   if (o.hauptmann) {
     const helm = kegel(0.5, 0.7, 0x757575); helm.position.y = 2.5;
@@ -653,12 +655,13 @@ function neuerKobold(x, z, o = {}) {
   g.position.set(x, 0, z);
   szene.add(g);
   const kobold = {
-    mesh: g, start: new THREE.Vector3(x, 0, z), lebt: true, umfallen: 0, zufallsWinkel: Math.random() * 6,
+    mesh: g, koerperTeile, start: new THREE.Vector3(x, 0, z), lebt: true, umfallen: 0, zufallsWinkel: Math.random() * 6,
     schlagPause: 0, trampelPause: 0, blink: 0, hp: o.hp || 1, maxHp: o.hp || 1, groesse,
     jagdRadius: o.jagd || 16, tempo: o.tempo || 5, beiTod: o.beiTod,
     flieht: !!o.dieb, istKoenig: !!o.koenig, rufPause: 3, gesprochen: false,
   };
   kobolde.push(kobold);
+  koboldAnziehen(kobold);   // für Kobolde, die erst später dazukommen
   return kobold;
 }
 // Feld-Kobolde (für Bauer Hans)
@@ -722,6 +725,30 @@ for (let n = 0; n < 110; n++) {
   if (Math.hypot(x - DORF.x, z - DORF.z) < 70 || sperrZonen.some(s => Math.hypot(x - s.x, z - s.z) < s.r)) continue;
   neuerKobold(x, z);
 }
+
+// 3D-Modell für alle Kobolde. Klappt das Laden nicht, bleiben die Klötzchen.
+let koboldModell = null;
+function koboldAnziehen(k) {
+  if (!koboldModell) return;
+  for (const teil of k.koerperTeile) teil.visible = false;
+  k.mesh.add(koboldModell.clone());
+  const krone = k.mesh.getObjectByName('krone');
+  if (krone) {   // Krone und Zacken ein Stück höher, auf den neuen Kopf
+    for (const teil of k.mesh.children) if (teil === krone || (teil.geometry?.type === 'ConeGeometry' && teil.position.y === 2.75)) teil.position.y += 0.15;
+  }
+}
+new GLTFLoader().load('assets/models/kobold_v1.glb', (gltf) => {
+  const modell = gltf.scene;
+  const licht = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment()).texture;
+  modell.traverse(o => { if (o.isMesh) { o.material.envMap = licht; o.material.needsUpdate = true; } });
+  const kiste = new THREE.Box3().setFromObject(modell);
+  modell.scale.setScalar(2.5 / (kiste.max.y - kiste.min.y));
+  kiste.setFromObject(modell);
+  const mitte = kiste.getCenter(new THREE.Vector3());
+  modell.position.set(-mitte.x, -kiste.min.y, -mitte.z);
+  koboldModell = new THREE.Group().add(modell);
+  kobolde.forEach(koboldAnziehen);
+});
 
 // ---------- Der Drache ----------
 const drache = { lebt: true, hp: 12, maxHp: 12, schussPause: 3, beissPause: 0, blink: 0, umfallen: 0, aktiv: false };
@@ -1778,7 +1805,7 @@ function schleife() {
     } else if (k.blink > 0) {
       k.blink -= dt;
       k.mesh.visible = Math.floor(k.blink * 20) % 2 === 0;
-    } else k.mesh.visible = true;
+    } else k.mesh.visible = k.mesh.position.distanceTo(roland.position) < 150;   // weit weg nicht zeichnen (ruckelt sonst)
   }
 
   // Drache: Flügel schlagen, blinken, umfallen
