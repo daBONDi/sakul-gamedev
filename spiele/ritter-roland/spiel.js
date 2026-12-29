@@ -616,6 +616,7 @@ function sisiInsDorf() {   // Sisi geht nach der Befreiung ins Dorf
 
 // ---------- Kobolde ----------
 const kobolde = [];
+let koboldModell = null;
 function neuerKobold(x, z, o = {}) {
   const groesse = o.groesse || 1;
   // Einen freien Platz suchen (nicht in einem Baum oder im Wasser)
@@ -646,7 +647,7 @@ function neuerKobold(x, z, o = {}) {
     kr.name = 'krone';
   }
   if (o.hauptmann) {
-    const helm = kegel(0.5, 0.7, 0x757575); helm.position.y = 2.5;
+    const helm = kegel(0.4, 0.6, 0x757575); helm.position.y = 2.75;
     const anhaenger = klotz(0.25, 0.35, 0.1, 0xffd700); anhaenger.position.set(0, 1.2, 0.36);
     anhaenger.material.emissive = new THREE.Color(0x664400);
     g.add(helm, anhaenger);
@@ -727,7 +728,6 @@ for (let n = 0; n < 110; n++) {
 }
 
 // 3D-Modell für alle Kobolde. Klappt das Laden nicht, bleiben die Klötzchen.
-let koboldModell = null;
 function koboldAnziehen(k) {
   if (!koboldModell) return;
   for (const teil of k.koerperTeile) teil.visible = false;
