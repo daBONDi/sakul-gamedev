@@ -968,6 +968,7 @@ const dracheToene = {};
 for (const [name, datei] of Object.entries({ bruellen: 'bruellen_v1', feuer: 'feuer_v1', aua: 'aua_v1', besiegt: 'besiegt_v3' }))
   dracheToene[name] = new Audio(`assets/sounds/drache_${datei}.ogg`);
 function dracheTon(name) { dracheToene[name].cloneNode().play().catch(() => {}); }
+const trinkTon = new Audio('assets/sounds/brunnen_trinken_v4.ogg');
 const sounds = {
   schwung: () => ton(600, 0.15, 'sawtooth', 0.05, 150),
   treffer: () => ton(200, 0.25, 'square', 0.1, 60),
@@ -1693,7 +1694,7 @@ function spielLogik(dt, zeit) {
   if (leben < MAX_LEBEN && heilPause <= 0 && Math.hypot(roland.position.x - DORF.x, roland.position.z - DORF.z) < 6.5) {
     leben = MAX_LEBEN;
     heilPause = 2;
-    sounds.heilen();
+    trinkTon.currentTime = 0; trinkTon.play().catch(() => {});
     nachricht('Das Brunnenwasser heilt dich! 💧❤️');
   }
 
