@@ -30,3 +30,4 @@
 - `assets/sounds/brunnen_trinken_v2.ogg` – KI-Soundeffekt (Stable Audio 3), Prompt: "person drinking water in big gulps, swallowing, then a short refreshed 'ahh' breath, close and clear", Seed 578286332, 2026-12-29
 - `assets/sounds/brunnen_trinken_v3.ogg` – KI-Soundeffekt (Stable Audio 3), Prompt: "person drinking water in big gulps, swallowing, then a short refreshed 'ahh' breath, close and clear", Seed 1674239965, 2026-12-29
 - `assets/sounds/brunnen_trinken_v4.ogg` – in der Werkbank bearbeitet aus `assets/sounds/brunnen_trinken_v3.ogg`, 2026-12-29
+- `assets/models/ritter_v1.glb` – KI-3D-Modell (TRELLIS.2), Prompt: "aus assets/bilder/ritter_vorlage_v1.png", Seed 1285820011, 2026-12-29
